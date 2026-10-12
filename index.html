@@ -12,8 +12,11 @@
   <meta name="apple-mobile-web-app-title" content="გონება">
 
   <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/x-icon" href="favicon.ico">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="16x16" href="icons/favicon-16.png">
   <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
-  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,7 +25,10 @@
     <!-- 1. HOME VIEW -->
     <section id="view-home" class="view active" aria-label="Home">
       <header class="home-topbar">
-        <div class="topbar-date" id="home-date"></div>
+        <div class="topbar-left">
+          <span class="topbar-brand">გონება</span>
+          <span class="topbar-date" id="home-date"></span>
+        </div>
         <div class="topbar-status">
           <div class="streak-indicator" title="Streak">
             <span class="streak-flame" aria-hidden="true">🔥</span>
@@ -32,6 +38,12 @@
             <span class="freeze-icon" aria-hidden="true">❄️</span>
             <span id="home-freeze-count" class="freeze-number">1</span>
           </div>
+          <button id="btn-quick-sound" class="icon-btn-quick" type="button" aria-label="ხმა" title="ხმა">
+            <span id="quick-sound-icon">🔊</span>
+          </button>
+          <button id="btn-quick-lang" class="icon-btn-quick lang-btn" type="button" aria-label="ენა" title="ენა">
+            <span id="quick-lang-label">GE</span>
+          </button>
         </div>
       </header>
       <main id="home-content" class="view-main"></main>
@@ -119,6 +131,67 @@
         </div>
       </div>
     </div>
+
+    <!-- FIT TEST OVERLAY MODAL -->
+    <div id="modal-fit-overlay" class="modal-backdrop fit-overlay" role="dialog" aria-modal="true" aria-label="Calibration">
+      <div class="modal-dialog card fit-modal-dialog">
+        <div id="fit-modal-content"></div>
+      </div>
+    </div>
+
+    <!-- GAME PREVIEW MODAL -->
+    <div id="modal-game-preview" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-preview-title">
+      <div class="modal-dialog card game-preview-dialog">
+        <button id="btn-close-game-preview" class="modal-close-btn" type="button" aria-label="Close">✕</button>
+        <div class="preview-header">
+          <span id="modal-preview-domain" class="domain-tag"></span>
+          <h3 id="modal-preview-title" class="preview-title"></h3>
+        </div>
+        <p id="modal-preview-desc" class="preview-desc"></p>
+        <div class="preview-stats-row">
+          <div class="preview-stat-item">
+            <span class="preview-stat-label" data-i18n="stats.rating"></span>
+            <span id="modal-preview-rating" class="preview-stat-val">1000</span>
+          </div>
+          <div class="preview-stat-item">
+            <span class="preview-stat-label" data-i18n="stats.best"></span>
+            <span id="modal-preview-best" class="preview-stat-val">0</span>
+          </div>
+          <div class="preview-stat-item">
+            <span class="preview-stat-label" data-i18n="result.level"></span>
+            <span id="modal-preview-level" class="preview-stat-val">1</span>
+          </div>
+        </div>
+        <div class="modal-actions-stacked">
+          <button id="btn-preview-quick-play" class="btn btn-primary btn-large" type="button">
+            ⚡ <span data-i18n="gameModal.quickPlay">სწრაფი თამაში</span>
+          </button>
+          <button id="btn-preview-level-map" class="btn btn-secondary" type="button">
+            🗺️ <span data-i18n="gameModal.levelMap">დონეების რუკა</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PERSISTENT BOTTOM TAB BAR -->
+    <nav id="bottom-tab-bar" class="bottom-tab-bar" aria-label="Primary Navigation">
+      <button class="tab-item active" type="button" data-view="view-home">
+        <span class="tab-icon">🏠</span>
+        <span class="tab-label" data-i18n="tabs.home">მთავარი</span>
+      </button>
+      <button class="tab-item" type="button" data-view="view-all-games">
+        <span class="tab-icon">🎮</span>
+        <span class="tab-label" data-i18n="tabs.games">თამაშები</span>
+      </button>
+      <button class="tab-item" type="button" data-view="view-stats">
+        <span class="tab-icon">📊</span>
+        <span class="tab-label" data-i18n="tabs.stats">სტატისტიკა</span>
+      </button>
+      <button class="tab-item" type="button" data-view="view-settings">
+        <span class="tab-icon">⚙️</span>
+        <span class="tab-label" data-i18n="tabs.settings">პარამეტრები</span>
+      </button>
+    </nav>
 
     <!-- TOAST NOTIFICATION -->
     <div id="toast-msg" class="toast-msg" aria-live="polite"></div>

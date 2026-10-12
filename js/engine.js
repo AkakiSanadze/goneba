@@ -1,8 +1,8 @@
 // Rating engine, item difficulty, daily session planner and streak logic
 // Elo + Glicko-lite, UTC-based dates
 
-import { DOMAINS } from './db.js';
-export { DOMAINS };
+import { DOMAINS, PLAYABLE_DOMAINS } from './db.js';
+export { DOMAINS, PLAYABLE_DOMAINS };
 
 export function getTodayUTC() {
   return new Date().toISOString().slice(0, 10);
@@ -103,8 +103,9 @@ function hashDayString(str) {
 // 5 games/day: two from lowest-rated domains, two moderate/developing, one rotating;
 // deterministic per UTC day (seed = dayUTC).
 export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
+  const domainsPool = (PLAYABLE_DOMAINS && PLAYABLE_DOMAINS.length > 0) ? PLAYABLE_DOMAINS : DOMAINS;
   const map = new Map();
-  for (const domain of DOMAINS) {
+  for (const domain of domainsPool) {
     map.set(domain, { domain, rating: 1000, played: 0 });
   }
   for (const sk of skillsList) {

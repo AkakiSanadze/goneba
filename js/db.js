@@ -4,7 +4,17 @@
 const DB_NAME = 'gonis';
 const DB_VERSION = 1;
 
-export const DOMAINS = ['memory', 'attention', 'speed', 'logic', 'spatial', 'flexibility', 'math', 'nback', 'divided', 'language'];
+export const PLAYABLE_DOMAINS = [
+  'memory', 'attention', 'speed', 'logic', 'spatial',
+  'flexibility', 'math', 'nback', 'divided', 'language'
+];
+
+export const DOMAINS = [
+  'memory', 'attention', 'speed', 'logic', 'spatial',
+  'flexibility', 'math', 'nback', 'divided', 'language',
+  'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
+  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer'
+];
 
 let dbInstance = null;
 

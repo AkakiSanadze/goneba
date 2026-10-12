@@ -17,7 +17,8 @@ import {
   exportAllData,
   importAllData,
   resetAllData,
-  DOMAINS
+  DOMAINS,
+  PLAYABLE_DOMAINS
 } from './db.js';
 import {
   getTodayUTC,
@@ -30,7 +31,7 @@ import {
 } from './engine.js';
 import { syncSoundSetting, setSoundEnabled, playTone } from './games/base.js';
 import { clampLevel, tierOf, starsFor, MAX_LEVEL, getLevelConfig } from './levels.js';
-import { startFitTest } from './fit.js';
+import { startFitTest, skipFitTest } from './fit.js';
 
 import * as memoryGame from './games/memory.js';
 import * as attentionGame from './games/attention.js';
@@ -42,6 +43,9 @@ import * as mathGame from './games/math.js';
 import * as nbackGame from './games/nback.js';
 import * as dividedGame from './games/divided.js';
 import * as languageGame from './games/language.js';
+import * as visualSearchGame from './games/visual_search.js';
+import * as memoryFacesGame from './games/memory_faces.js';
+import * as inhibitionGame from './games/inhibition.js';
 
 const GAME_MODULES = {
   memory: memoryGame,
@@ -53,7 +57,10 @@ const GAME_MODULES = {
   math: mathGame,
   nback: nbackGame,
   divided: dividedGame,
-  language: languageGame
+  language: languageGame,
+  visual_search: visualSearchGame,
+  memory_faces: memoryFacesGame,
+  inhibition: inhibitionGame
 };
 
 let activeGameUnmount = null;
@@ -68,7 +75,42 @@ export function showView(viewId) {
       view.classList.remove('active');
     }
   });
+
+  // Sync bottom tab bar visibility & active state
+  const bottomBar = document.getElementById('bottom-tab-bar');
+  if (bottomBar) {
+    if (viewId === 'view-game') {
+      bottomBar.classList.add('hidden');
+    } else {
+      bottomBar.classList.remove('hidden');
+    }
+
+    bottomBar.querySelectorAll('.tab-item').forEach(tab => {
+      if (tab.dataset.view === viewId) {
+        tab.classList.add('active');
+      } else {
+        tab.classList.remove('active');
+      }
+    });
+  }
+
   window.scrollTo(0, 0);
+}
+
+// Quick Header Controls Sync
+export function syncQuickControls(profile = null) {
+  const soundIcon = document.getElementById('quick-sound-icon');
+  const langLabel = document.getElementById('quick-lang-label');
+  const curLang = getLang();
+
+  if (langLabel) {
+    langLabel.textContent = curLang === 'ka' ? 'GE' : 'EN';
+  }
+
+  if (soundIcon) {
+    const isSoundOn = profile && profile.settings ? profile.settings.soundOn !== false : true;
+    soundIcon.textContent = isSoundOn ? '🔊' : '🔇';
+  }
 }
 
 // Sparkline SVG generator for last 20 sessions
@@ -117,7 +159,97 @@ function formatTodayDate() {
   }).format(now);
 }
 
-// HOME VIEW
+// Game Preview Modal
+export async function openGamePreview(gameId) {
+  const modal = document.getElementById('modal-game-preview');
+  if (!modal) {
+    launchGame(gameId, false);
+    return;
+  }
+
+  const skill = await getSkill(gameId);
+  const recLevel = selectLevel(skill);
+
+  const domainEl = document.getElementById('modal-preview-domain');
+  const titleEl = document.getElementById('modal-preview-title');
+  const descEl = document.getElementById('modal-preview-desc');
+  const ratingEl = document.getElementById('modal-preview-rating');
+  const bestEl = document.getElementById('modal-preview-best');
+  const levelEl = document.getElementById('modal-preview-level');
+
+  if (domainEl) domainEl.textContent = t('domains.' + gameId);
+  if (titleEl) titleEl.textContent = t('games.names.' + gameId);
+  if (descEl) descEl.textContent = t('games.desc.' + gameId);
+  if (ratingEl) ratingEl.textContent = `${skill.rating || 1000}`;
+  if (bestEl) bestEl.textContent = `${skill.bestScore || 0}`;
+  if (levelEl) levelEl.textContent = `L${recLevel}`;
+
+  const quickPlayBtn = document.getElementById('btn-preview-quick-play');
+  const levelMapBtn = document.getElementById('btn-preview-level-map');
+  const closeBtn = document.getElementById('btn-close-game-preview');
+
+  const closeModal = () => {
+    modal.classList.remove('active');
+  };
+
+  if (closeBtn) closeBtn.onclick = closeModal;
+  modal.onclick = (e) => {
+    if (e.target === modal) closeModal();
+  };
+
+  if (quickPlayBtn) {
+    quickPlayBtn.onclick = () => {
+      closeModal();
+      launchGame(gameId, false);
+    };
+  }
+
+  if (levelMapBtn) {
+    levelMapBtn.onclick = () => {
+      closeModal();
+      renderLevelMap(gameId);
+    };
+  }
+
+  modal.classList.add('active');
+}
+
+// In-Page Calibration Overlay
+let activeFitAbort = null;
+export function launchFitTestOverlay() {
+  const overlay = document.getElementById('modal-fit-overlay');
+  const content = document.getElementById('fit-modal-content');
+  if (!overlay || !content) {
+    launchFitTest();
+    return;
+  }
+
+  overlay.classList.add('active');
+  content.innerHTML = '';
+
+  const closeOverlay = async () => {
+    if (activeFitAbort) {
+      activeFitAbort();
+      activeFitAbort = null;
+    }
+    overlay.classList.remove('active');
+    content.innerHTML = '';
+    await renderHome();
+  };
+
+  activeFitAbort = startFitTest(
+    content,
+    async () => {
+      showToast('✓ ' + (t('fit.calibrated') || 'Calibrated'));
+      await closeOverlay();
+    },
+    async () => {
+      await closeOverlay();
+    }
+  );
+}
+
+// HOME VIEW (Hybrid Dashboard)
 export async function renderHome() {
   const profile = await getProfile();
   let streak = await getStreak();
@@ -144,47 +276,85 @@ export async function renderHome() {
     freezeEl.title = t('streak.freezesLeft', { count: streak.freezesLeft || 0 });
   }
 
+  syncQuickControls(profile);
+
   const container = document.getElementById('home-content');
   if (!container) return;
   container.innerHTML = '';
 
-  // Case 1: Fit test not completed yet
+  // 1. GREETING & MOTIVATION BANNER
+  const greetingCard = document.createElement('div');
+  greetingCard.className = 'card home-greeting-card';
+  greetingCard.innerHTML = `
+    <div class="greeting-text-wrap">
+      <h2 class="greeting-title">${t('home.greeting')}</h2>
+      <p class="greeting-sub">${t('home.greetingSub')}</p>
+    </div>
+  `;
+  container.appendChild(greetingCard);
+
+  // 2. CALIBRATION BANNER / WIDGET
+  const calCard = document.createElement('div');
+  calCard.className = 'card home-calibration-card';
   if (!profile.fitDone) {
-    const heroCard = document.createElement('div');
-    heroCard.className = 'card hero-card';
-    heroCard.innerHTML = `
-      <div class="hero-badge">Mind Gym</div>
-      <h1 class="hero-title">${t('app.name')}</h1>
-      <p class="hero-tagline">${t('tagline')}</p>
-      <div class="hero-text-block">
-        <p>${t('intro.p1')}</p>
-        <p class="text-secondary">${t('intro.p2')}</p>
+    calCard.innerHTML = `
+      <div class="cal-card-content">
+        <div class="cal-badge-pill">${t('fit.badge')}</div>
+        <h3 class="cal-title">${t('fit.promptTitle')}</h3>
+        <p class="cal-desc">${t('fit.promptDesc')}</p>
+        <div class="cal-actions">
+          <button id="btn-home-fit-start" class="btn btn-primary" type="button">
+            ${t('fit.start')}
+          </button>
+          <button id="btn-home-fit-skip" class="btn btn-secondary" type="button">
+            ${t('fit.skip')}
+          </button>
+        </div>
       </div>
-      <div class="hero-actions">
-        <button id="btn-start-fit" class="btn btn-primary btn-large" type="button">
-          ${t('fit.start')}
+    `;
+    container.appendChild(calCard);
+
+    calCard.querySelector('#btn-home-fit-start').addEventListener('click', () => {
+      launchFitTestOverlay();
+    });
+
+    calCard.querySelector('#btn-home-fit-skip').addEventListener('click', async () => {
+      await skipFitTest();
+      showToast('✓ ' + (t('fit.calibrated') || 'Calibrated'));
+      await renderHome();
+    });
+  } else {
+    calCard.classList.add('cal-card-compact');
+    calCard.innerHTML = `
+      <div class="cal-compact-row">
+        <div class="cal-status-info">
+          <span class="cal-check-icon">✓</span>
+          <span class="cal-status-text">${t('fit.calibrated')}</span>
+        </div>
+        <button id="btn-home-recalibrate" class="btn btn-secondary btn-sm" type="button">
+          ${t('home.recalibrate')}
         </button>
       </div>
     `;
-    container.appendChild(heroCard);
+    container.appendChild(calCard);
 
-    const startFitBtn = heroCard.querySelector('#btn-start-fit');
-    if (startFitBtn) {
-      startFitBtn.addEventListener('click', () => {
-        launchFitTest();
-      });
-    }
-    return;
+    calCard.querySelector('#btn-home-recalibrate').addEventListener('click', () => {
+      launchFitTestOverlay();
+    });
   }
 
-  // Case 2: Fit test completed -> Show Today's Workout
+  // Skills & Inactivity decay
   let skills = await getSkills();
-  // Apply lazy inactivity decay to skills
   for (const sk of skills) {
     applyInactivityDecay(sk, todayUTC);
     await saveSkill(sk);
   }
 
+  const activeDomains = (PLAYABLE_DOMAINS && PLAYABLE_DOMAINS.length > 0) ? PLAYABLE_DOMAINS : DOMAINS.slice(0, 10);
+  const playableSkills = skills.filter(s => activeDomains.includes(s.domain));
+  const skillMap = new Map(skills.map(s => [s.domain, s]));
+
+  // 3. TODAY'S WORKOUT PLAN
   let dailyPlan = await getDailyPlan(todayUTC);
   if (!dailyPlan) {
     dailyPlan = generateDailyPlan(skills, todayUTC);
@@ -204,7 +374,7 @@ export async function renderHome() {
   `;
   workoutCard.appendChild(cardHeader);
 
-  // List of today's 3 games
+  // List of today's games
   const gamesListEl = document.createElement('div');
   gamesListEl.className = 'workout-games-list';
 
@@ -232,7 +402,6 @@ export async function renderHome() {
       </div>
     `;
 
-    // Click on ready game to launch directly
     if (!isDone) {
       itemEl.style.cursor = 'pointer';
       itemEl.addEventListener('click', () => {
@@ -258,7 +427,6 @@ export async function renderHome() {
     });
     actionWrap.appendChild(playBtn);
   } else {
-    // All done for today
     const doneNotice = document.createElement('p');
     doneNotice.className = 'workout-done-notice';
     doneNotice.textContent = t('home.done');
@@ -275,40 +443,111 @@ export async function renderHome() {
     actionWrap.appendChild(practiceBtn);
   }
   workoutCard.appendChild(actionWrap);
-
   container.appendChild(workoutCard);
 
-  // Quick navigation row below
-  const navRow = document.createElement('div');
-  navRow.className = 'home-quick-nav';
-  navRow.innerHTML = `
-    <button class="nav-chip" type="button" data-view="view-stats">${t('ui.stats')}</button>
-    <button class="nav-chip" type="button" data-view="view-all-games">${t('ui.games')}</button>
-    <button class="nav-chip" type="button" data-view="view-settings">${t('ui.settings')}</button>
-  `;
-  container.appendChild(navRow);
+  // 4. BRAIN INDEX / MINI STATS
+  const allSessions = await getAllSessions();
+  const totalSessionsCount = allSessions.length;
+  let avgRating = 1000;
+  let topSkill = { domain: activeDomains[0], rating: 1000 };
 
-  navRow.querySelectorAll('.nav-chip').forEach(btn => {
-    btn.addEventListener('click', () => {
-      const target = btn.dataset.view;
-      showView(target);
-      if (target === 'view-stats') renderStats();
-      if (target === 'view-all-games') renderAllGames();
-      if (target === 'view-settings') renderSettings();
+  if (playableSkills.length > 0) {
+    const sumRatings = playableSkills.reduce((acc, s) => acc + (s.rating || 1000), 0);
+    avgRating = Math.round(sumRatings / playableSkills.length);
+    playableSkills.forEach(s => {
+      if ((s.rating || 1000) > (topSkill.rating || 1000)) {
+        topSkill = s;
+      }
     });
+  }
+
+  const brainIndexCard = document.createElement('div');
+  brainIndexCard.className = 'card brain-index-card';
+  brainIndexCard.innerHTML = `
+    <div class="brain-index-header">
+      <h3 class="brain-index-title">🧠 ${t('home.brainIndex')}</h3>
+    </div>
+    <div class="brain-index-grid">
+      <div class="brain-stat-box">
+        <span class="brain-stat-val">${avgRating}</span>
+        <span class="brain-stat-lbl">${t('home.avgRating')}</span>
+      </div>
+      <div class="brain-stat-box">
+        <span class="brain-stat-val">${totalSessionsCount}</span>
+        <span class="brain-stat-lbl">${t('home.sessionsCount')}</span>
+      </div>
+      <div class="brain-stat-box">
+        <span class="brain-stat-val">${t('domains.' + topSkill.domain)}</span>
+        <span class="brain-stat-lbl">${t('home.topSkill')}</span>
+      </div>
+    </div>
+  `;
+  container.appendChild(brainIndexCard);
+
+  // 5. GAMES CATALOG GRID (10 GAMES)
+  const catalogSection = document.createElement('div');
+  catalogSection.className = 'home-catalog-section';
+  catalogSection.innerHTML = `
+    <div class="section-header-row">
+      <div>
+        <h3 class="section-title">🎮 ${t('home.catalogTitle')}</h3>
+        <p class="section-sub">${t('home.catalogSubtitle')}</p>
+      </div>
+    </div>
+  `;
+
+  const grid = document.createElement('div');
+  grid.className = 'home-games-grid';
+
+  activeDomains.forEach(domain => {
+    const sk = skillMap.get(domain) || { rating: 1000, bestScore: 0 };
+    const card = document.createElement('div');
+    card.className = 'card home-game-card';
+    card.setAttribute('role', 'button');
+    card.setAttribute('tabindex', '0');
+
+    card.innerHTML = `
+      <div class="home-game-card-top">
+        <span class="game-domain-badge">${t('domains.' + domain)}</span>
+        <span class="game-rating-badge">★ ${sk.rating || 1000}</span>
+      </div>
+      <h4 class="home-game-name">${t('games.names.' + domain)}</h4>
+      <p class="home-game-desc">${t('games.desc.' + domain)}</p>
+    `;
+
+    const handleCardOpen = () => openGamePreview(domain);
+    card.addEventListener('click', handleCardOpen);
+    card.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handleCardOpen();
+      }
+    });
+
+    grid.appendChild(card);
   });
+
+  catalogSection.appendChild(grid);
+  container.appendChild(catalogSection);
 }
 
-// FIT TEST LAUNCH
+// FIT TEST LAUNCH (Fallback to full view)
 export function launchFitTest() {
   showView('view-fit');
   const container = document.getElementById('fit-content');
   if (!container) return;
 
-  startFitTest(container, async () => {
-    showView('view-home');
-    await renderHome();
-  });
+  startFitTest(
+    container,
+    async () => {
+      showView('view-home');
+      await renderHome();
+    },
+    async () => {
+      showView('view-home');
+      await renderHome();
+    }
+  );
 }
 
 // TOAST HELPER
@@ -827,7 +1066,9 @@ export async function renderAllGames() {
   const list = document.createElement('div');
   list.className = 'all-games-list';
 
-  DOMAINS.forEach(domain => {
+  const activeDomains = (PLAYABLE_DOMAINS && PLAYABLE_DOMAINS.length > 0) ? PLAYABLE_DOMAINS : DOMAINS.slice(0, 10);
+
+  activeDomains.forEach(domain => {
     const sk = skillMap.get(domain) || { rating: 1000, bestScore: 0 };
     const card = document.createElement('div');
     card.className = 'card all-game-card';
@@ -1042,8 +1283,49 @@ export function initUI() {
     });
   }
 
+  // Persistent bottom tab bar listeners
+  document.querySelectorAll('#bottom-tab-bar .tab-item').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const target = btn.dataset.view;
+      showView(target);
+      if (target === 'view-home') renderHome();
+      else if (target === 'view-all-games') renderAllGames();
+      else if (target === 'view-stats') renderStats();
+      else if (target === 'view-settings') renderSettings();
+    });
+  });
+
+  // Quick Sound toggle in header
+  const quickSoundBtn = document.getElementById('btn-quick-sound');
+  if (quickSoundBtn) {
+    quickSoundBtn.addEventListener('click', async () => {
+      const profile = await getProfile();
+      if (!profile.settings) profile.settings = {};
+      const cur = profile.settings.soundOn !== false;
+      const next = !cur;
+      profile.settings.soundOn = next;
+      setSoundEnabled(next);
+      await saveProfile(profile);
+      syncQuickControls(profile);
+      showToast(next ? (t('settings.soundOn') || 'ხმა ჩართულია') : (t('settings.soundOff') || 'ხმა გამორთულია'));
+    });
+  }
+
+  // Quick Language toggle in header
+  const quickLangBtn = document.getElementById('btn-quick-lang');
+  if (quickLangBtn) {
+    quickLangBtn.addEventListener('click', () => {
+      const cur = getLang();
+      const next = cur === 'ka' ? 'en' : 'ka';
+      setLang(next);
+    });
+  }
+
   // Langchange listener: re-render currently active view
-  window.addEventListener('gonis:langchange', () => {
+  window.addEventListener('gonis:langchange', async () => {
+    const profile = await getProfile();
+    syncQuickControls(profile);
+
     const activeView = document.querySelector('.view.active');
     if (activeView) {
       if (activeView.id === 'view-home') renderHome();

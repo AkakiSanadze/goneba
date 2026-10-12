@@ -1,12 +1,14 @@
 // Fit Test (საწყისი კალიბრაცია)
 // 5-step initial calibration flow (3 trials each, level 2)
 import { t } from './i18n.js';
-import { getProfile, saveProfile, saveSkill, addSession, DOMAINS } from './db.js';
+import { getProfile, saveProfile, getSkill, saveSkill, addSession, DOMAINS } from './db.js';
 import * as memoryGame from './games/memory.js';
 import * as attentionGame from './games/attention.js';
 import * as speedGame from './games/speed.js';
 import * as logicGame from './games/logic.js';
 import * as spatialGame from './games/spatial.js';
+
+const FIT_DOMAINS = ['memory', 'attention', 'speed', 'logic', 'spatial'];
 
 const GAME_MODULES = {
   memory: memoryGame,
@@ -16,7 +18,27 @@ const GAME_MODULES = {
   spatial: spatialGame
 };
 
-export function startFitTest(container, onFinished) {
+export async function skipFitTest() {
+  const profile = await getProfile();
+  profile.fitDone = true;
+  await saveProfile(profile);
+
+  for (const domain of DOMAINS) {
+    const existing = await getSkill(domain);
+    if (!existing || !existing.rating) {
+      await saveSkill({
+        domain,
+        rating: 1000,
+        rd: 200,
+        played: 0,
+        lastPlayedAt: null,
+        bestScore: 0
+      });
+    }
+  }
+}
+
+export function startFitTest(container, onFinished, onCancel) {
   let currentStep = 0;
   const results = {};
   let currentUnmount = null;
@@ -24,21 +46,38 @@ export function startFitTest(container, onFinished) {
   function renderStep() {
     container.innerHTML = '';
 
-    if (currentStep >= DOMAINS.length) {
+    if (currentStep >= FIT_DOMAINS.length) {
       completeFitTest();
       return;
     }
 
-    const domain = DOMAINS[currentStep];
+    const domain = FIT_DOMAINS[currentStep];
     const gameModule = GAME_MODULES[domain];
 
     // Calibration header
     const headerEl = document.createElement('div');
     headerEl.className = 'fit-test-header';
 
+    const topRow = document.createElement('div');
+    topRow.className = 'fit-header-top-row';
+
     const stepBadge = document.createElement('div');
     stepBadge.className = 'fit-step-badge';
-    stepBadge.textContent = t('fit.step', { current: currentStep + 1, total: DOMAINS.length });
+    stepBadge.textContent = t('fit.step', { current: currentStep + 1, total: FIT_DOMAINS.length });
+
+    const closeBtn = document.createElement('button');
+    closeBtn.className = 'fit-header-close-btn';
+    closeBtn.type = 'button';
+    closeBtn.setAttribute('aria-label', t('ui.close') || 'Close');
+    closeBtn.innerHTML = '✕';
+    closeBtn.addEventListener('click', () => {
+      if (currentUnmount) currentUnmount();
+      if (onCancel) onCancel();
+    });
+
+    topRow.appendChild(stepBadge);
+    topRow.appendChild(closeBtn);
+    headerEl.appendChild(topRow);
 
     const titleEl = document.createElement('h2');
     titleEl.className = 'fit-step-title';
@@ -48,7 +87,6 @@ export function startFitTest(container, onFinished) {
     descEl.className = 'fit-step-desc';
     descEl.textContent = t('games.desc.' + domain);
 
-    headerEl.appendChild(stepBadge);
     headerEl.appendChild(titleEl);
     headerEl.appendChild(descEl);
     container.appendChild(headerEl);
@@ -80,7 +118,7 @@ export function startFitTest(container, onFinished) {
 
     // Calculate & persist seeded ratings
     const calculatedSkills = {};
-    for (const domain of DOMAINS) {
+    for (const domain of FIT_DOMAINS) {
       const res = results[domain] || { correctRatio: 0.5, medianRtMs: 1500, score: 50 };
       const rawRating = 760 + 240 * (res.correctRatio || 0);
       const rating = Math.min(1300, Math.max(800, Math.round(rawRating)));
@@ -112,6 +150,23 @@ export function startFitTest(container, onFinished) {
       });
     }
 
+    // Initialize any other unseeded domains to 1000
+    for (const domain of DOMAINS) {
+      if (!calculatedSkills[domain]) {
+        const existing = await getSkill(domain);
+        if (!existing || !existing.rating) {
+          await saveSkill({
+            domain,
+            rating: 1000,
+            rd: 200,
+            played: 0,
+            lastPlayedAt: null,
+            bestScore: 0
+          });
+        }
+      }
+    }
+
     // Update profile
     const profile = await getProfile();
     profile.fitDone = true;
@@ -134,7 +189,7 @@ export function startFitTest(container, onFinished) {
     const list = document.createElement('div');
     list.className = 'fit-results-list';
 
-    for (const domain of DOMAINS) {
+    for (const domain of FIT_DOMAINS) {
       const skill = calculatedSkills[domain];
       const item = document.createElement('div');
       item.className = 'fit-result-item';
