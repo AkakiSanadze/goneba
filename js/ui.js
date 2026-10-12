@@ -46,6 +46,9 @@ import * as languageGame from './games/language.js';
 import * as visualSearchGame from './games/visual_search.js';
 import * as memoryFacesGame from './games/memory_faces.js';
 import * as inhibitionGame from './games/inhibition.js';
+import * as spatialPathGame from './games/spatial_path.js';
+import * as estimationGame from './games/estimation.js';
+import * as wordChainsGame from './games/word_chains.js';
 
 const GAME_MODULES = {
   memory: memoryGame,
@@ -60,7 +63,10 @@ const GAME_MODULES = {
   language: languageGame,
   visual_search: visualSearchGame,
   memory_faces: memoryFacesGame,
-  inhibition: inhibitionGame
+  inhibition: inhibitionGame,
+  spatial_path: spatialPathGame,
+  estimation: estimationGame,
+  word_chains: wordChainsGame
 };
 
 let activeGameUnmount = null;

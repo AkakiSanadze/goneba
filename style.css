@@ -3176,5 +3176,210 @@ input:checked + .slider:before {
   justify-content: center;
 }
 
+/* ==========================================================================
+   GAME 14: Spatial Path (Maze Route Planner)
+   ========================================================================== */
+.spatial-path-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+}
+
+.sp-canvas-wrap {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  background: var(--panel, #1e293b);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  max-width: 360px;
+  width: 100%;
+}
+
+.sp-canvas-wrap canvas {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 12px;
+}
+
+.sp-dpad-wrap {
+  width: 100%;
+  max-width: 260px;
+  margin-top: 4px;
+}
+
+.sp-dpad {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-dpad-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sp-dpad-btn {
+  width: 68px;
+  height: 56px;
+  font-size: 1.4rem;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ==========================================================================
+   GAME 15: Estimation (Number Sense & ANS)
+   ========================================================================== */
+.estimation-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.est-canvas-card {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  background: var(--panel, #1e293b);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  max-width: 360px;
+  width: 100%;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.est-canvas-card canvas {
+  width: 100%;
+  max-width: 340px;
+  height: auto;
+  aspect-ratio: 340 / 280;
+  border-radius: 12px;
+}
+
+.est-controls-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.est-choice-btn {
+  flex: 1;
+  min-width: 110px;
+  min-height: 54px;
+  font-size: 1rem;
+  font-weight: 700;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: var(--card, #334155);
+  border: 1px solid var(--border);
+  color: var(--tx);
+}
+
+.est-dot-indicator {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.est-btn-blue:active { background: rgba(10, 132, 255, 0.3); }
+.est-btn-gold:active { background: rgba(245, 158, 11, 0.3); }
+.est-btn-green:active { background: rgba(34, 197, 94, 0.3); }
+
+/* ==========================================================================
+   GAME 16: Word Categories (Semantic Rush)
+   ========================================================================== */
+.word-chains-game {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+}
+
+.wc-word-card {
+  width: 100%;
+  max-width: 360px;
+  min-height: 130px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--panel, #1e293b);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.wc-word-label {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--tx);
+  letter-spacing: -0.01em;
+  text-align: center;
+  animation: wordCardSlide 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes wordCardSlide {
+  0% { transform: translateY(-16px); opacity: 0; }
+  100% { transform: translateY(0); opacity: 1; }
+}
+
+.wc-bins-box {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 360px;
+}
+
+.wc-cols-2 { grid-template-columns: 1fr 1fr; }
+.wc-cols-3 { grid-template-columns: repeat(3, 1fr); }
+.wc-cols-4 { grid-template-columns: repeat(2, 1fr); }
+
+.wc-bin-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 14px 8px;
+  min-height: 60px;
+  border-radius: 14px;
+}
+
+.wc-bin-num {
+  font-size: 0.75rem;
+  opacity: 0.6;
+}
+
+.wc-bin-name {
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+
 
 

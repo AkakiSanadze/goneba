@@ -6,7 +6,9 @@ const DB_VERSION = 1;
 
 export const PLAYABLE_DOMAINS = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
-  'flexibility', 'math', 'nback', 'divided', 'language'
+  'flexibility', 'math', 'nback', 'divided', 'language',
+  'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
+  'word_chains'
 ];
 
 export const DOMAINS = [
