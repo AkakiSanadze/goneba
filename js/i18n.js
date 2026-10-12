@@ -109,7 +109,7 @@ export const catalogs = {
     'gameplay.stroopPrompt': 'შეარჩიე შრიფტის ფერი:',
     'gameplay.speedPrompt': 'შეეხე წრეს!',
     'gameplay.logicPrompt': 'რა რიცხვი უნდა იყოს შემდეგი?',
-    'gameplay.spatialPrompt': 'რომელია იგივე ფიგურა (ნებისმიერი კუთხით მობრუნებული — სარკის ასახვა არ ითვლება)?',
+    'gameplay.spatialPrompt': 'რომელია იგივე ფიგურა? (ფიგურა შეიძლება შემობრუნდეს ნებისმიერი კუთხით, მაგრამ არ უნდა „გადაბრუნდეს“ როგორც სარკეში)',
     'spatial.refLabel': 'საცნაური ფიგურა',
     'gameplay.tapWhenReady': 'დააკვირდი ბადეს...'
   },
@@ -219,7 +219,7 @@ export const catalogs = {
     'gameplay.stroopPrompt': 'Select the INK color:',
     'gameplay.speedPrompt': 'Tap the circle!',
     'gameplay.logicPrompt': 'Which number comes next?',
-    'gameplay.spatialPrompt': 'Which figure is the same, rotated at any angle? (A mirrored flip does not count)',
+    'gameplay.spatialPrompt': 'Which figure matches? (It may be rotated to any angle, but not flipped like a mirror image)',
     'spatial.refLabel': 'Reference shape',
     'gameplay.tapWhenReady': 'Watch the tiles...'
   }
