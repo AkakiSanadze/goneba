@@ -15,7 +15,9 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 
 const ALL_GAMES = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
-  'flexibility', 'math', 'nback', 'divided', 'language'
+  'flexibility', 'math', 'nback', 'divided', 'language',
+  'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
+  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer'
 ];
 
 const MIME_TYPES = {

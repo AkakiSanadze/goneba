@@ -1069,6 +1069,8 @@ export async function renderLevelMap(gameId) {
 }
 
 // ALL GAMES VIEW
+let currentCatalogCategory = 'all';
+
 export async function renderAllGames() {
   const container = document.getElementById('all-games-content');
   if (!container) return;
@@ -1077,15 +1079,48 @@ export async function renderAllGames() {
   const skills = await getSkills();
   const skillMap = new Map(skills.map(s => [s.domain, s]));
 
+  const CATEGORY_CLUSTERS = [
+    { id: 'all', key: 'categories.all', games: PLAYABLE_DOMAINS },
+    { id: 'memory', key: 'categories.memory', games: ['memory', 'nback', 'memory_faces', 'spatial_path'] },
+    { id: 'attention', key: 'categories.attention', games: ['attention', 'speed', 'visual_search', 'inhibition'] },
+    { id: 'flexibility', key: 'categories.flexibility', games: ['flexibility', 'divided', 'color_flow', 'prioritizer'] },
+    { id: 'logic', key: 'categories.logic', games: ['logic', 'math', 'estimation', 'spatial_folding'] },
+    { id: 'language', key: 'categories.language', games: ['language', 'spatial', 'word_chains', 'rhythm_tempo'] }
+  ];
+
+  // Filter bar
+  const filterBar = document.createElement('div');
+  filterBar.className = 'catalog-filter-bar';
+  filterBar.setAttribute('role', 'tablist');
+
+  CATEGORY_CLUSTERS.forEach(cat => {
+    const pill = document.createElement('button');
+    pill.type = 'button';
+    pill.className = `catalog-filter-pill ${cat.id === currentCatalogCategory ? 'active' : ''}`;
+    pill.dataset.cat = cat.id;
+    pill.textContent = `${t(cat.key)} (${cat.games.length})`;
+
+    pill.addEventListener('click', () => {
+      currentCatalogCategory = cat.id;
+      filterBar.querySelectorAll('.catalog-filter-pill').forEach(p => {
+        p.classList.toggle('active', p.dataset.cat === cat.id);
+      });
+      applyFilter();
+    });
+
+    filterBar.appendChild(pill);
+  });
+
+  container.appendChild(filterBar);
+
   const list = document.createElement('div');
   list.className = 'all-games-list';
 
-  const activeDomains = (PLAYABLE_DOMAINS && PLAYABLE_DOMAINS.length > 0) ? PLAYABLE_DOMAINS : DOMAINS.slice(0, 10);
-
-  activeDomains.forEach(domain => {
+  PLAYABLE_DOMAINS.forEach(domain => {
     const sk = skillMap.get(domain) || { rating: 1000, bestScore: 0 };
     const card = document.createElement('div');
     card.className = 'card all-game-card';
+    card.dataset.game = domain;
     card.style.cursor = 'pointer';
 
     card.innerHTML = `
@@ -1113,6 +1148,21 @@ export async function renderAllGames() {
   });
 
   container.appendChild(list);
+
+  function applyFilter() {
+    const cluster = CATEGORY_CLUSTERS.find(c => c.id === currentCatalogCategory) || CATEGORY_CLUSTERS[0];
+    const cards = list.querySelectorAll('.all-game-card');
+    cards.forEach(card => {
+      const gId = card.dataset.game;
+      if (cluster.id === 'all' || cluster.games.includes(gId)) {
+        card.style.display = 'flex';
+      } else {
+        card.style.display = 'none';
+      }
+    });
+  }
+
+  applyFilter();
 }
 
 // SETTINGS VIEW
