@@ -29,6 +29,7 @@ import {
   recordPlanCompletion
 } from './engine.js';
 import { syncSoundSetting, setSoundEnabled } from './games/base.js';
+import { clampLevel } from './levels.js';
 import { startFitTest } from './fit.js';
 
 import * as memoryGame from './games/memory.js';
@@ -311,12 +312,12 @@ export function launchFitTest() {
 }
 
 // GAME LAUNCH
-export async function launchGame(gameId, isPractice = false) {
+export async function launchGame(gameId, isPractice = false, forcedLevel = null) {
   const gameModule = GAME_MODULES[gameId];
   if (!gameModule) return;
 
   const skill = await getSkill(gameId);
-  const level = selectLevel(skill);
+  const level = forcedLevel ? clampLevel(forcedLevel) : selectLevel(skill);
 
   currentGameContext = {
     gameId,

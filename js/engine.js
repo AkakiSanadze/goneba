@@ -1,7 +1,8 @@
 // Rating engine, item difficulty, daily session planner and streak logic
 // Elo + Glicko-lite, UTC-based dates
 
-export const DOMAINS = ['memory', 'attention', 'speed', 'logic', 'spatial'];
+import { DOMAINS } from './db.js';
+export { DOMAINS };
 
 export function getTodayUTC() {
   return new Date().toISOString().slice(0, 10);
@@ -22,7 +23,7 @@ export function getPreviousDayUTC(dateStr) {
 
 // Ri = 940 + L * 40
 export function getItemRating(level) {
-  const L = Math.min(10, Math.max(1, Math.round(level)));
+  const L = Math.min(15, Math.max(1, Math.round(level)));
   return 940 + L * 40;
 }
 
@@ -40,13 +41,13 @@ export function selectLevel(skill) {
     return 2;
   }
   const R = skill.rating || 1000;
-  for (let L = 1; L <= 10; L++) {
+  for (let L = 1; L <= 15; L++) {
     const E = expectedScore(R, L);
     if (E <= 0.75) {
       return L;
     }
   }
-  return 10;
+  return 15;
 }
 
 // Rating update: R' = R + K * (A - E) with K = 24
