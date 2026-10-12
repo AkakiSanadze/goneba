@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ka">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>გონების სავარჯიშო</title>
+  
+  <meta name="description" content="შენი გონება — შენს მოწყობილობაზე. უფასო, პირადი გონების სავარჯიშო ვებ-აპლიკაცია.">
+  <meta name="theme-color" content="#0a84ff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="გონება">
+
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
+  <link rel="apple-touch-icon" href="icons/icon.svg">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    
+    <!-- 1. HOME VIEW -->
+    <section id="view-home" class="view active" aria-label="Home">
+      <header class="home-topbar">
+        <div class="topbar-date" id="home-date"></div>
+        <div class="topbar-status">
+          <div class="streak-indicator" title="Streak">
+            <span class="streak-flame" aria-hidden="true">🔥</span>
+            <span id="home-streak-count" class="streak-number">0</span>
+          </div>
+          <div class="freeze-indicator" title="Freeze">
+            <span class="freeze-icon" aria-hidden="true">❄️</span>
+            <span id="home-freeze-count" class="freeze-number">1</span>
+          </div>
+        </div>
+      </header>
+      <main id="home-content" class="view-main"></main>
+    </section>
+
+    <!-- 2. FIT TEST VIEW -->
+    <section id="view-fit" class="view" aria-label="Calibration">
+      <main id="fit-content" class="view-main"></main>
+    </section>
+
+    <!-- 3. GAME VIEW -->
+    <section id="view-game" class="view" aria-label="Game">
+      <header class="game-topbar">
+        <button id="btn-game-abort" class="icon-btn-abort" type="button" data-i18n-aria="ui.cancel">
+          <span aria-hidden="true">✕</span>
+        </button>
+        <div class="game-meta-center">
+          <div class="game-meta-tags">
+            <span id="game-header-domain" class="domain-tag"></span>
+            <span id="game-header-level" class="level-tag"></span>
+          </div>
+          <h1 id="game-header-title" class="game-nav-title"></h1>
+        </div>
+        <div id="game-header-progress" class="game-meta-progress" aria-live="polite"></div>
+      </header>
+      <main id="game-mount-area" class="view-main game-main-area"></main>
+    </section>
+
+    <!-- 4. RESULT VIEW -->
+    <section id="view-result" class="view" aria-label="Result">
+      <main id="result-content" class="view-main"></main>
+    </section>
+
+    <!-- 5. STATS VIEW -->
+    <section id="view-stats" class="view" aria-label="Stats">
+      <header class="subview-header">
+        <button class="nav-back-btn" type="button" data-nav-back data-i18n-aria="ui.homeBtn">
+          ‹ <span data-i18n="ui.home"></span>
+        </button>
+        <h2 class="subview-title" data-i18n="stats.title"></h2>
+      </header>
+      <main id="stats-content" class="view-main"></main>
+    </section>
+
+    <!-- 6. ALL GAMES VIEW -->
+    <section id="view-all-games" class="view" aria-label="All games">
+      <header class="subview-header">
+        <button class="nav-back-btn" type="button" data-nav-back data-i18n-aria="ui.homeBtn">
+          ‹ <span data-i18n="ui.home"></span>
+        </button>
+        <h2 class="subview-title" data-i18n="ui.games"></h2>
+      </header>
+      <main id="all-games-content" class="view-main"></main>
+    </section>
+
+    <!-- 7. SETTINGS VIEW -->
+    <section id="view-settings" class="view" aria-label="Settings">
+      <header class="subview-header">
+        <button class="nav-back-btn" type="button" data-nav-back data-i18n-aria="ui.homeBtn">
+          ‹ <span data-i18n="ui.home"></span>
+        </button>
+        <h2 class="subview-title" data-i18n="settings.title"></h2>
+      </header>
+      <main id="settings-content" class="view-main"></main>
+    </section>
+
+    <!-- ABORT CONFIRMATION MODAL -->
+    <div id="modal-abort-confirm" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-abort-text">
+      <div class="modal-dialog card">
+        <p id="modal-abort-text" class="modal-message" data-i18n="ui.exitConfirm"></p>
+        <div class="modal-actions">
+          <button id="btn-cancel-abort" class="btn btn-secondary" type="button" data-i18n="ui.cancel"></button>
+          <button id="btn-confirm-abort" class="btn btn-danger" type="button" data-i18n="ui.abort"></button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script type="module">
+    import { initUI, renderHome } from './js/ui.js';
+    import { openDB } from './js/db.js';
+
+    async function bootstrap() {
+      try {
+        await openDB();
+        initUI();
+        await renderHome();
+      } catch (err) {
+        console.error('Bootstrap failed:', err);
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', bootstrap);
+    } else {
+      bootstrap();
+    }
+
+    // Register Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "name": "გონების სავარჯიშო",
+  "short_name": "გონება",
+  "description": "შენი გონება — შენს მოწყობილობაზე. უფასო, პირადი გონების სავარჯიშო ვებ-აპლიკაცია.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#fafafa",
+  "theme_color": "#0a84ff",
+  "icons": [
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}

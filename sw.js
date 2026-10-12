@@ -1,0 +1,73 @@
+// Service Worker for „გონების სავარჯიშო“ (Mind Gym)
+// Cache-first strategy for full offline capability
+
+const CACHE_NAME = 'gonis-v1';
+
+const PRECACHE_ASSETS = [
+  './',
+  './index.html',
+  './style.css',
+  './manifest.json',
+  './icons/icon.svg',
+  './js/i18n.js',
+  './js/db.js',
+  './js/engine.js',
+  './js/fit.js',
+  './js/ui.js',
+  './js/games/base.js',
+  './js/games/memory.js',
+  './js/games/attention.js',
+  './js/games/speed.js',
+  './js/games/logic.js',
+  './js/games/spatial.js'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((keys) => {
+        return Promise.all(
+          keys.map((key) => {
+            if (key !== CACHE_NAME) {
+              return caches.delete(key);
+            }
+          })
+        );
+      })
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  // Only handle GET requests
+  if (event.request.method !== 'GET') return;
+
+  event.respondWith(
+    caches.match(event.request).then((cachedResponse) => {
+      if (cachedResponse) {
+        return cachedResponse;
+      }
+
+      return fetch(event.request).then((networkResponse) => {
+        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+          return networkResponse;
+        }
+
+        const responseToCache = networkResponse.clone();
+        caches.open(CACHE_NAME).then((cache) => {
+          cache.put(event.request, responseToCache);
+        });
+
+        return networkResponse;
+      });
+    })
+  );
+});
