@@ -7,6 +7,29 @@
   
   <meta name="description" content="შენი გონება — შენს მოწყობილობაზე. უფასო, პირადი გონების სავარჯიშო ვებ-აპლიკაცია.">
   <meta name="theme-color" content="#0a84ff">
+  <script>
+    (function() {
+      try {
+        var th = localStorage.getItem('gonis_theme') || 'system';
+        if (th && th !== 'system') {
+          document.documentElement.setAttribute('data-theme', th);
+        }
+        var metaColors = {
+          system: window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? '#121214' : '#ffffff',
+          light: '#ffffff',
+          dark: '#121214',
+          cyberpunk: '#0d0221',
+          gameboy: '#8bac0f',
+          midnight: '#000000',
+          zen: '#0f1f17'
+        };
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta && metaColors[th]) {
+          meta.setAttribute('content', metaColors[th]);
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="გონება">
@@ -40,6 +63,9 @@
           </div>
           <button id="btn-quick-sound" class="icon-btn-quick" type="button" aria-label="ხმა" title="ხმა">
             <span id="quick-sound-icon">🔊</span>
+          </button>
+          <button id="btn-quick-theme" class="icon-btn-quick theme-btn" type="button" aria-label="თემა" title="თემა">
+            <span id="quick-theme-icon">🎨</span>
           </button>
           <button id="btn-quick-lang" class="icon-btn-quick lang-btn" type="button" aria-label="ენა" title="ენა">
             <span id="quick-lang-label">GE</span>

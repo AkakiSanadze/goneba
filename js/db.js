@@ -76,7 +76,8 @@ async function seedDefaults(db) {
       seenTwists: [],
       settings: {
         reduceMotionAuto: true,
-        soundOn: true
+        soundOn: true,
+        theme: 'system'
       }
     });
   }

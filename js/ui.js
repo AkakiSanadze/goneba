@@ -112,10 +112,96 @@ export function showView(viewId) {
   window.scrollTo(0, 0);
 }
 
+// THEMES CONFIGURATION & MANAGEMENT
+export const THEMES = [
+  { id: 'system', icon: '💻', nameKa: 'სისტემური', nameEn: 'System', metaColor: '#0a84ff', previewColors: ['#0a84ff', '#ffffff', '#121214'] },
+  { id: 'light', icon: '☀️', nameKa: 'ღია', nameEn: 'Light', metaColor: '#ffffff', previewColors: ['#fafafa', '#ffffff', '#0a84ff'] },
+  { id: 'dark', icon: '🌙', nameKa: 'მუქი', nameEn: 'Dark', metaColor: '#121214', previewColors: ['#121214', '#1c1c1e', '#0a84ff'] },
+  { id: 'cyberpunk', icon: '⚡', nameKa: 'Cyberpunk Neon', nameEn: 'Cyberpunk Neon', metaColor: '#0d0221', previewColors: ['#0d0221', '#1e0d42', '#00f0ff'] },
+  { id: 'gameboy', icon: '👾', nameKa: 'Retro GameBoy', nameEn: 'Retro GameBoy', metaColor: '#8bac0f', previewColors: ['#8bac0f', '#9bbc0f', '#0f380f'] },
+  { id: 'midnight', icon: '🌌', nameKa: 'Midnight AMOLED', nameEn: 'Midnight AMOLED', metaColor: '#000000', previewColors: ['#000000', '#101014', '#38bdf8'] },
+  { id: 'zen', icon: '🌿', nameKa: 'Zen Forest', nameEn: 'Zen Forest', metaColor: '#0f1f17', previewColors: ['#0f1f17', '#1c3529', '#34d399'] }
+];
+
+export function getSavedTheme() {
+  return localStorage.getItem('gonis_theme') || 'system';
+}
+
+export async function applyTheme(themeId, smooth = false) {
+  const valid = THEMES.some(t => t.id === themeId);
+  const targetTheme = valid ? themeId : 'system';
+
+  if (smooth) {
+    document.documentElement.classList.add('theme-transitioning');
+    window.clearTimeout(window.__themeTransitionTimer);
+    window.__themeTransitionTimer = setTimeout(() => {
+      document.documentElement.classList.remove('theme-transitioning');
+    }, 280);
+  }
+
+  if (targetTheme === 'system') {
+    document.documentElement.removeAttribute('data-theme');
+  } else {
+    document.documentElement.setAttribute('data-theme', targetTheme);
+  }
+
+  localStorage.setItem('gonis_theme', targetTheme);
+
+  // Update <meta name="theme-color">
+  const themeObj = THEMES.find(t => t.id === targetTheme);
+  let metaColor = themeObj ? themeObj.metaColor : '#0a84ff';
+  if (targetTheme === 'system') {
+    const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+    metaColor = isDark ? '#121214' : '#ffffff';
+  }
+  const metaEl = document.querySelector('meta[name="theme-color"]');
+  if (metaEl) {
+    metaEl.setAttribute('content', metaColor);
+  }
+
+  // Update quick theme icon in header
+  const quickThemeIcon = document.getElementById('quick-theme-icon');
+  if (quickThemeIcon && themeObj) {
+    quickThemeIcon.textContent = themeObj.icon;
+  }
+
+  // Sync with IndexedDB profile if loaded
+  try {
+    const profile = await getProfile();
+    if (profile) {
+      if (!profile.settings) profile.settings = {};
+      if (profile.settings.theme !== targetTheme) {
+        profile.settings.theme = targetTheme;
+        await saveProfile(profile);
+      }
+    }
+  } catch (e) {
+    // DB may not be initialized yet
+  }
+}
+
+export async function cycleTheme() {
+  const current = getSavedTheme();
+  const currentIndex = THEMES.findIndex(t => t.id === current);
+  const nextIndex = (currentIndex + 1) % THEMES.length;
+  const nextTheme = THEMES[nextIndex];
+  await applyTheme(nextTheme.id, true);
+
+  const lang = getLang();
+  const themeName = lang === 'en' ? nextTheme.nameEn : nextTheme.nameKa;
+  showToast(t('theme.switched', { name: themeName }));
+
+  const activeView = document.querySelector('.view.active');
+  if (activeView && activeView.id === 'view-settings') {
+    renderSettings();
+  }
+}
+
 // Quick Header Controls Sync
 export function syncQuickControls(profile = null) {
   const soundIcon = document.getElementById('quick-sound-icon');
   const langLabel = document.getElementById('quick-lang-label');
+  const themeIcon = document.getElementById('quick-theme-icon');
   const curLang = getLang();
 
   if (langLabel) {
@@ -125,6 +211,12 @@ export function syncQuickControls(profile = null) {
   if (soundIcon) {
     const isSoundOn = profile && profile.settings ? profile.settings.soundOn !== false : true;
     soundIcon.textContent = isSoundOn ? '🔊' : '🔇';
+  }
+
+  if (themeIcon) {
+    const curThemeId = getSavedTheme();
+    const th = THEMES.find(t => t.id === curThemeId);
+    if (th) themeIcon.textContent = th.icon;
   }
 }
 
@@ -1191,6 +1283,7 @@ export async function renderSettings() {
 
   const profile = await getProfile();
   const currentLang = getLang();
+  const currentTheme = getSavedTheme();
   const isSoundOn = profile.settings ? profile.settings.soundOn !== false : true;
 
   container.innerHTML = `
@@ -1203,6 +1296,26 @@ export async function renderSettings() {
         <button type="button" class="btn ${currentLang === 'en' ? 'btn-primary' : 'btn-secondary'}" id="btn-lang-en">
           English
         </button>
+      </div>
+    </div>
+
+    <div class="settings-group card">
+      <h3 class="settings-section-title">${t('settings.theme')}</h3>
+      <div class="theme-grid">
+        ${THEMES.map(th => {
+          const isActive = th.id === currentTheme;
+          const name = currentLang === 'en' ? th.nameEn : th.nameKa;
+          return `
+            <div class="theme-card ${isActive ? 'active' : ''}" data-theme-id="${th.id}" role="button" tabindex="0" aria-label="${name}">
+              <div class="theme-card-icon">${th.icon}</div>
+              <div class="theme-card-title">${name}</div>
+              <div class="theme-swatches">
+                ${th.previewColors.map(c => `<span class="theme-swatch" style="background:${c}"></span>`).join('')}
+              </div>
+              ${isActive ? '<span class="theme-badge-active">✓</span>' : ''}
+            </div>
+          `;
+        }).join('')}
       </div>
     </div>
 
@@ -1245,6 +1358,15 @@ export async function renderSettings() {
       <p>🔒 ${t('settings.privacy')}</p>
     </div>
   `;
+
+  // Theme switch handlers
+  container.querySelectorAll('.theme-card').forEach(card => {
+    card.addEventListener('click', async () => {
+      const thId = card.dataset.themeId;
+      await applyTheme(thId, true);
+      renderSettings();
+    });
+  });
 
   // Language switch handlers
   document.getElementById('btn-lang-ka').addEventListener('click', () => {
@@ -1318,6 +1440,15 @@ export async function renderSettings() {
 // SETUP GLOBAL EVENT LISTENERS & MODALS
 export function initUI() {
   syncSoundSetting();
+  applyTheme(getSavedTheme(), false);
+
+  if (window.matchMedia) {
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+      if (getSavedTheme() === 'system') {
+        applyTheme('system', false);
+      }
+    });
+  }
 
   // Navigation clicks (Header back buttons & bottom tabs)
   document.querySelectorAll('[data-nav-back]').forEach(btn => {
@@ -1391,6 +1522,14 @@ export function initUI() {
       await saveProfile(profile);
       syncQuickControls(profile);
       showToast(next ? (t('settings.soundOn') || 'ხმა ჩართულია') : (t('settings.soundOff') || 'ხმა გამორთულია'));
+    });
+  }
+
+  // Quick Theme toggle in header
+  const quickThemeBtn = document.getElementById('btn-quick-theme');
+  if (quickThemeBtn) {
+    quickThemeBtn.addEventListener('click', () => {
+      cycleTheme();
     });
   }
 

@@ -214,6 +214,7 @@ export const catalogs = {
 
     'settings.title': 'პარამეტრები',
     'settings.lang': 'ენა',
+    'settings.theme': 'ვიზუალური თემა',
     'settings.sound': 'ხმა',
     'settings.soundOn': 'ჩართული',
     'settings.soundOff': 'გამორთული',
@@ -224,6 +225,15 @@ export const catalogs = {
     'settings.reset': 'ყველაფრის წაშლა',
     'settings.resetConfirm': 'დარწმუნებული ხარ? ეს შეუქცევადია.',
     'settings.privacy': 'მთელი მონაცემები ინახება მხოლოდ ამ მოწყობილობაზე. არავითარი ანგარიში, არავითარი გადაგზავნა.',
+
+    'theme.system': 'სისტემური',
+    'theme.light': 'ღია',
+    'theme.dark': 'მუქი',
+    'theme.cyberpunk': 'Cyberpunk Neon',
+    'theme.gameboy': 'Retro GameBoy',
+    'theme.midnight': 'Midnight AMOLED',
+    'theme.zen': 'Zen Forest',
+    'theme.switched': 'თემა: {name}',
 
     'misc.days': 'დღე',
     'misc.ms': 'მწმ',
@@ -573,6 +583,7 @@ export const catalogs = {
 
     'settings.title': 'Settings',
     'settings.lang': 'Language',
+    'settings.theme': 'Theme',
     'settings.sound': 'Sound',
     'settings.soundOn': 'On',
     'settings.soundOff': 'Off',
@@ -583,6 +594,15 @@ export const catalogs = {
     'settings.reset': 'Delete everything',
     'settings.resetConfirm': 'Are you sure? This cannot be undone.',
     'settings.privacy': 'All data is stored only on this device. No account, no transmission.',
+
+    'theme.system': 'System',
+    'theme.light': 'Light',
+    'theme.dark': 'Dark',
+    'theme.cyberpunk': 'Cyberpunk Neon',
+    'theme.gameboy': 'Retro GameBoy',
+    'theme.midnight': 'Midnight AMOLED',
+    'theme.zen': 'Zen Forest',
+    'theme.switched': 'Theme: {name}',
 
     'misc.days': 'days',
     'misc.ms': 'ms',

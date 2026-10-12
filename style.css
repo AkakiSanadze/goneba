@@ -1,5 +1,5 @@
 /* ==========================================================================
-   Design Tokens & Apple-Minimal Base Theme
+   Design Tokens & Themes
    ========================================================================== */
 :root {
   --bg: #fafafa;
@@ -27,9 +27,11 @@
   --transition-fast: 250ms ease-out;
 }
 
+/* System Dark Mode (Active when no explicit theme is set or theme is 'system') */
 @media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #000000;
+  :root:not([data-theme]),
+  [data-theme="system"] {
+    --bg: #121214;
     --bg2: #1c1c1e;
     --panel: #1c1c1e;
     --tx: #f5f5f7;
@@ -48,6 +50,156 @@
     --stroop-green: #32d74b;
     --stroop-yellow: #ffd60a;
   }
+}
+
+/* Explicit Light Theme */
+[data-theme="light"] {
+  --bg: #fafafa;
+  --bg2: #f2f2f7;
+  --panel: #ffffff;
+  --tx: #1d1d1f;
+  --tx2: #6e6e73;
+  --accent: #0a84ff;
+  --accent-light: rgba(10, 132, 255, 0.12);
+  --ok: #34c759;
+  --ok-light: rgba(52, 199, 89, 0.12);
+  --warn: #ff9f0a;
+  --danger: #ff3b30;
+  --danger-light: rgba(255, 59, 48, 0.12);
+  --border: 1px solid rgba(0, 0, 0, 0.08);
+
+  --stroop-red: #e02424;
+  --stroop-blue: #0066cc;
+  --stroop-green: #15803d;
+  --stroop-yellow: #a16207;
+}
+
+/* Explicit Dark Theme */
+[data-theme="dark"] {
+  --bg: #121214;
+  --bg2: #1c1c1e;
+  --panel: #1c1c1e;
+  --tx: #f5f5f7;
+  --tx2: #98989d;
+  --accent: #0a84ff;
+  --accent-light: rgba(10, 132, 255, 0.22);
+  --ok: #32d74b;
+  --ok-light: rgba(50, 215, 75, 0.2);
+  --warn: #ffd60a;
+  --danger: #ff453a;
+  --danger-light: rgba(255, 69, 58, 0.2);
+  --border: 1px solid rgba(255, 255, 255, 0.12);
+
+  --stroop-red: #ff453a;
+  --stroop-blue: #0a84ff;
+  --stroop-green: #32d74b;
+  --stroop-yellow: #ffd60a;
+}
+
+/* Midnight AMOLED Theme (Pure pitch black for OLED) */
+[data-theme="midnight"] {
+  --bg: #000000;
+  --bg2: #09090b;
+  --panel: #101014;
+  --tx: #ffffff;
+  --tx2: #94a3b8;
+  --accent: #38bdf8;
+  --accent-light: rgba(56, 189, 248, 0.2);
+  --ok: #4ade80;
+  --ok-light: rgba(74, 222, 128, 0.2);
+  --warn: #facc15;
+  --danger: #f87171;
+  --danger-light: rgba(248, 113, 113, 0.2);
+  --border: 1px solid rgba(255, 255, 255, 0.16);
+
+  --stroop-red: #f87171;
+  --stroop-blue: #38bdf8;
+  --stroop-green: #4ade80;
+  --stroop-yellow: #facc15;
+}
+
+/* Cyberpunk Neon Theme (Arcade / Synthwave) */
+[data-theme="cyberpunk"] {
+  --bg: #0d0221;
+  --bg2: #160833;
+  --panel: #1e0d42;
+  --tx: #f8fafc;
+  --tx2: #c084fc;
+  --accent: #00f0ff;
+  --accent-light: rgba(0, 240, 255, 0.22);
+  --ok: #00ff88;
+  --ok-light: rgba(0, 255, 136, 0.22);
+  --warn: #ffd000;
+  --danger: #ff007f;
+  --danger-light: rgba(255, 0, 127, 0.25);
+  --border: 1px solid rgba(0, 240, 255, 0.28);
+
+  --stroop-red: #ff007f;
+  --stroop-blue: #00f0ff;
+  --stroop-green: #00ff88;
+  --stroop-yellow: #ffd000;
+}
+
+[data-theme="cyberpunk"] .btn-primary {
+  color: #0d0221;
+  font-weight: 700;
+}
+
+/* Retro GameBoy Theme (DMG 4-color LCD palette) */
+[data-theme="gameboy"] {
+  --bg: #8bac0f;
+  --bg2: #9bbc0f;
+  --panel: #9bbc0f;
+  --tx: #0f380f;
+  --tx2: #306230;
+  --accent: #0f380f;
+  --accent-light: rgba(15, 56, 15, 0.22);
+  --ok: #306230;
+  --ok-light: rgba(48, 98, 48, 0.22);
+  --warn: #306230;
+  --danger: #0f380f;
+  --danger-light: rgba(15, 56, 15, 0.25);
+  --border: 2px solid #0f380f;
+
+  --stroop-red: #0f380f;
+  --stroop-blue: #306230;
+  --stroop-green: #306230;
+  --stroop-yellow: #0f380f;
+}
+
+[data-theme="gameboy"] .btn-primary {
+  color: #9bbc0f;
+  font-weight: 700;
+}
+
+/* Zen Forest Theme (Moss / Matcha natural calm) */
+[data-theme="zen"] {
+  --bg: #0f1f17;
+  --bg2: #162a20;
+  --panel: #1c3529;
+  --tx: #ecfdf5;
+  --tx2: #a7f3d0;
+  --accent: #34d399;
+  --accent-light: rgba(52, 211, 153, 0.2);
+  --ok: #4ade80;
+  --ok-light: rgba(74, 222, 128, 0.2);
+  --warn: #fcd34d;
+  --danger: #f87171;
+  --danger-light: rgba(248, 113, 113, 0.2);
+  --border: 1px solid rgba(52, 211, 153, 0.22);
+
+  --stroop-red: #f87171;
+  --stroop-blue: #38bdf8;
+  --stroop-green: #34d399;
+  --stroop-yellow: #fcd34d;
+}
+
+/* Smooth Cross-fade Transition */
+.theme-transitioning,
+.theme-transitioning *,
+.theme-transitioning *::before,
+.theme-transitioning *::after {
+  transition: background-color 260ms ease, color 260ms ease, border-color 260ms ease !important;
 }
 
 /* Reduced Motion */
@@ -1304,6 +1456,87 @@ body {
 
 .lang-toggle-wrap .btn {
   flex: 1;
+}
+
+/* Theme Selector Grid */
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  gap: 10px;
+}
+
+.theme-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 12px 8px;
+  background: var(--bg2);
+  border: 2px solid transparent;
+  border-radius: 14px;
+  cursor: pointer;
+  transition: transform 120ms ease, border-color var(--transition-fast), background-color var(--transition-fast);
+  user-select: none;
+}
+
+.theme-card:hover {
+  transform: translateY(-2px);
+}
+
+.theme-card:active {
+  transform: scale(0.96);
+}
+
+.theme-card.active {
+  border-color: var(--accent);
+  background: var(--accent-light);
+}
+
+.theme-card-icon {
+  font-size: 1.5rem;
+  margin-bottom: 4px;
+}
+
+.theme-card-title {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--tx);
+  margin-bottom: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.theme-swatches {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+}
+
+.theme-swatch {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+
+.theme-badge-active {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 800;
 }
 
 .settings-toggle-row {
