@@ -1,3 +1,4 @@
 .e2e-profile/
 node_modules/
 *.log
+.vercel

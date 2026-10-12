@@ -193,7 +193,7 @@ export function mount(root, params, onFinish) {
 
     // Reference shape
     refCardEl.innerHTML = `
-      <div class="ref-label">${t('gameplay.spatialPrompt')}</div>
+      <div class="ref-label">${t('spatial.refLabel')}</div>
       <div class="ref-svg-container">${renderShapeSVG(trial.basePoly.blocks, trial.refAngle, false, 130)}</div>
     `;
 
