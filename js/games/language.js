@@ -4,6 +4,7 @@ import {
   runCountdown,
   playCorrect,
   playWrong,
+  playTone,
   playComboMilestone,
   playComplete,
   calculateMedian,
@@ -180,16 +181,30 @@ export function mount(root, params, onFinish) {
     const currentWord = selectedIndices.map(idx => scrambledLetters[idx]).join('');
 
     for (let i = 0; i < currentTargetWord.length; i++) {
-      const box = document.createElement('div');
-      box.className = 'anagram-tile';
       if (i < currentWord.length) {
+        const box = document.createElement('button');
+        box.type = 'button';
+        box.className = 'anagram-tile slot-filled';
         box.textContent = currentWord[i];
+        box.setAttribute('aria-label', currentWord[i]);
+        box.addEventListener('click', () => {
+          if (!trialActive) return;
+          const removedIdx = selectedIndices.splice(i, 1)[0];
+          if (currentTileElements[removedIdx]) {
+            currentTileElements[removedIdx].classList.remove('used');
+          }
+          playTone(420, 'sine', 0.04, 0.04);
+          updateTargetSlot();
+        });
+        targetSlot.appendChild(box);
       } else {
+        const box = document.createElement('div');
+        box.className = 'anagram-tile';
         box.textContent = '';
         box.style.borderStyle = 'dashed';
         box.style.opacity = '0.5';
+        targetSlot.appendChild(box);
       }
-      targetSlot.appendChild(box);
     }
 
     // Check if word completed
@@ -238,7 +253,16 @@ export function mount(root, params, onFinish) {
   }
 
   function handleTileClick(index, tileEl) {
-    if (!trialActive || selectedIndices.includes(index)) return;
+    if (!trialActive) return;
+    if (selectedIndices.includes(index)) {
+      // Toggle unselect if clicked again
+      const pos = selectedIndices.indexOf(index);
+      selectedIndices.splice(pos, 1);
+      tileEl.classList.remove('used');
+      playTone(420, 'sine', 0.04, 0.04);
+      updateTargetSlot();
+      return;
+    }
     selectedIndices.push(index);
     tileEl.classList.add('used');
     playTone(520 + selectedIndices.length * 60, 'sine', 0.04, 0.04);

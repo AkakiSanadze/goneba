@@ -1871,9 +1871,16 @@ input:checked + .slider:before {
 }
 
 .anagram-tile.used {
-  opacity: 0.25;
-  cursor: not-allowed;
+  opacity: 0.35;
+  cursor: pointer;
   transform: scale(0.9);
+}
+
+.anagram-tile.slot-filled {
+  background: var(--panel);
+  border-color: var(--accent);
+  color: var(--accent);
+  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.15);
 }
 
 .anagram-rack {
