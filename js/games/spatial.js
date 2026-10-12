@@ -1,6 +1,18 @@
 // Game: Spatial (სივრცითი — Mind Rotation)
 import { t } from '../i18n.js';
-import { runCountdown, playCorrect, playWrong, playComplete, calculateMedian } from './base.js';
+import {
+  runCountdown,
+  playCorrect,
+  playWrong,
+  playComboMilestone,
+  playComplete,
+  calculateMedian,
+  ScoreTracker,
+  showFloatingScore,
+  triggerScreenShake,
+  triggerHaptic,
+  triggerConfetti
+} from './base.js';
 
 export const id = 'spatial';
 export const domain = 'spatial';
@@ -57,6 +69,7 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
+  const tracker = new ScoreTracker(130);
   let currentTrialIndex = 0;
   let correctCount = 0;
   const reactionTimes = [];
@@ -69,6 +82,39 @@ export function mount(root, params, onFinish) {
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace spatial-game';
+
+  // In-Game Arcade HUD bar
+  const hudBar = document.createElement('div');
+  hudBar.className = 'game-hud-bar';
+  hudBar.innerHTML = `
+    <div class="game-hud-score">
+      <span class="game-hud-score-label">${t('gameplay.score')}</span>
+      <span id="spa-hud-score" class="game-hud-score-val">0</span>
+    </div>
+    <div id="spa-hud-combo" class="game-hud-combo">
+      <span>🔥</span>
+      <span id="spa-hud-combo-val">1x</span>
+    </div>
+  `;
+  container.appendChild(hudBar);
+
+  const scoreValEl = hudBar.querySelector('#spa-hud-score');
+  const comboEl = hudBar.querySelector('#spa-hud-combo');
+  const comboValEl = hudBar.querySelector('#spa-hud-combo-val');
+
+  function updateHUD(multiplier) {
+    if (scoreValEl) scoreValEl.textContent = tracker.score;
+    if (comboValEl) comboValEl.textContent = `${multiplier}x`;
+    if (comboEl) {
+      if (multiplier >= 4) {
+        comboEl.className = 'game-hud-combo active max-combo';
+      } else if (multiplier > 1) {
+        comboEl.className = 'game-hud-combo active';
+      } else {
+        comboEl.className = 'game-hud-combo';
+      }
+    }
+  }
 
   // Instructions
   const promptEl = document.createElement('div');
@@ -96,10 +142,8 @@ export function mount(root, params, onFinish) {
 
   // Generate SVG string for polyomino
   function renderShapeSVG(blocks, rotationAngle = 0, isMirrored = false, size = 120) {
-    // Transform blocks: mirror horizontally if needed
     let transformed = blocks.map(([x, y]) => [isMirrored ? -x : x, y]);
 
-    // Find bounding box
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     transformed.forEach(([x, y]) => {
       if (x < minX) minX = x;
@@ -133,40 +177,27 @@ export function mount(root, params, onFinish) {
     `;
   }
 
-  // Get rotation angle set based on level
   function pickRotationAngle() {
     if (level <= 3) {
-      // Orthogonal rotations
       const angles = [90, 180, 270];
       return angles[Math.floor(Math.random() * angles.length)];
     } else {
-      // Free rotations
       const angles = [30, 60, 120, 150, 210, 240, 300, 330];
       return angles[Math.floor(Math.random() * angles.length)];
     }
   }
 
   function generateTrial() {
-    // Pick base polyomino
     const baseIdx = Math.floor(Math.random() * POLYOMINOES.length);
     const basePoly = POLYOMINOES[baseIdx];
 
-    // Reference angle is 0
-    const refAngle = 0;
-
-    // Correct option: same shape rotated by target angle
     const targetAngle = pickRotationAngle();
-
-    // Distractor 1: Mirrored shape rotated by angle A
     const distractorAngle1 = pickRotationAngle();
-
-    // Distractor 2: Mirrored shape rotated by different angle B
     let distractorAngle2 = pickRotationAngle();
     if (distractorAngle2 === distractorAngle1) {
       distractorAngle2 = (distractorAngle1 + 90) % 360;
     }
 
-    // Distractor 3: A different polyomino rotated by angle C
     const otherCandidates = POLYOMINOES.filter((_, idx) => idx !== baseIdx);
     const otherPoly = otherCandidates[Math.floor(Math.random() * otherCandidates.length)];
     const distractorAngle3 = pickRotationAngle();
@@ -178,90 +209,101 @@ export function mount(root, params, onFinish) {
       { id: 'other', blocks: otherPoly.blocks, angle: distractorAngle3, mirrored: false, isCorrect: false }
     ];
 
-    // Shuffle options
     options.sort(() => Math.random() - 0.5);
 
-    return {
-      basePoly,
-      refAngle,
-      options
-    };
+    return { basePoly, options };
   }
 
   function renderTrial(trial) {
     currentOptionButtons = [];
 
-    // Reference shape
+    // Render reference shape
     refCardEl.innerHTML = `
-      <div class="ref-label">${t('spatial.refLabel')}</div>
-      <div class="ref-svg-container">${renderShapeSVG(trial.basePoly.blocks, trial.refAngle, false, 130)}</div>
+      <span class="ref-label">${t('spatial.refLabel')}</span>
+      ${renderShapeSVG(trial.basePoly.blocks, 0, false, 120)}
     `;
 
-    // Options
+    // Render options
     optionsGrid.innerHTML = '';
     trial.options.forEach((opt, idx) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'spatial-option-btn';
-      btn.setAttribute('aria-label', `${idx + 1}`);
-
-      const svgContainer = document.createElement('div');
-      svgContainer.className = 'option-svg-box';
-      svgContainer.innerHTML = renderShapeSVG(opt.blocks, opt.angle, opt.mirrored, 100);
-
-      const hint = document.createElement('span');
-      hint.className = 'key-hint';
-      hint.textContent = `${idx + 1}`;
-
-      btn.appendChild(svgContainer);
-      btn.appendChild(hint);
-
-      btn.addEventListener('click', () => handleChoice(opt, btn));
-      optionsGrid.appendChild(btn);
-
-      currentOptionButtons.push({ opt, btn });
       if (opt.isCorrect) {
         currentCorrectId = idx;
       }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'spatial-option-btn';
+      btn.dataset.index = idx;
+      btn.dataset.correct = opt.isCorrect ? 'true' : 'false';
+      btn.setAttribute('aria-label', `${idx + 1}`);
+
+      btn.innerHTML = `
+        <span class="key-hint">${idx + 1}</span>
+        ${renderShapeSVG(opt.blocks, opt.angle, opt.mirrored, 96)}
+      `;
+
+      btn.addEventListener('click', () => handleChoice(opt.isCorrect, btn));
+      optionsGrid.appendChild(btn);
+      currentOptionButtons.push(btn);
     });
 
-    trialActive = true;
     trialStartTime = performance.now();
+    trialActive = true;
   }
 
-  function handleChoice(opt, btn) {
-    if (!trialActive) return;
-    trialActive = false;
-
-    const rt = performance.now() - trialStartTime;
-    reactionTimes.push(rt);
-
-    if (opt.isCorrect) {
-      correctCount++;
-      playCorrect();
-      btn.classList.add('choice-correct');
-    } else {
-      playWrong();
-      btn.classList.add('choice-wrong');
-      // Highlight correct option
-      const correctItem = currentOptionButtons.find(b => b.opt.isCorrect);
-      if (correctItem) correctItem.btn.classList.add('choice-hint');
-    }
-
-    safeTimeout(nextTrial, 450);
-  }
-
+  // Keyboard shortcut listener: 1, 2, 3, 4
   function onKeyDown(e) {
     if (!trialActive) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
       e.preventDefault();
       const idx = parseInt(e.key, 10) - 1;
-      if (currentOptionButtons[idx]) {
-        handleChoice(currentOptionButtons[idx].opt, currentOptionButtons[idx].btn);
+      const btn = currentOptionButtons[idx];
+      if (btn) {
+        const isCorrect = btn.dataset.correct === 'true';
+        handleChoice(isCorrect, btn);
       }
     }
   }
   window.addEventListener('keydown', onKeyDown);
+
+  function handleChoice(isCorrect, btn) {
+    if (!trialActive) return;
+    trialActive = false;
+
+    const rt = performance.now() - trialStartTime;
+
+    if (isCorrect) {
+      correctCount++;
+      reactionTimes.push(rt);
+
+      const res = tracker.registerHit(rt, 5000);
+      updateHUD(res.multiplier);
+      playCorrect(res.combo);
+      triggerHaptic('light');
+
+      if (res.multiplier > 1 && res.combo % 3 === 0) {
+        playComboMilestone(res.multiplier);
+      }
+
+      if (btn) {
+        btn.classList.add('choice-correct');
+        showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
+      }
+    } else {
+      const res = tracker.registerMiss();
+      updateHUD(res.multiplier);
+      playWrong();
+      triggerHaptic('error');
+      triggerScreenShake(container);
+
+      if (btn) btn.classList.add('choice-wrong');
+      // Highlight the correct option
+      const correctBtn = currentOptionButtons[currentCorrectId];
+      if (correctBtn) correctBtn.classList.add('choice-hint');
+    }
+
+    safeTimeout(nextTrial, 500);
+  }
 
   function startTrial() {
     if (isCancelled) return;
@@ -281,23 +323,28 @@ export function mount(root, params, onFinish) {
 
   function finishGame() {
     playComplete();
-    const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 4500;
+    triggerConfetti(root);
 
-    // Score combines accuracy and reaction time
-    const speedBonus = Math.max(0, Math.min(25, Math.round((6000 - medianRtMs) / 200)));
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (75 + speedBonus))));
+    const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
+    const medianRtMs = calculateMedian(reactionTimes) || 2500;
+
+    const speedBonus = Math.max(0, Math.min(25, Math.round((3500 - medianRtMs) / 60)));
+    const baseScore = 30 + level * 5;
+    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
 
     if (onFinish) {
       onFinish({
         correctRatio,
         medianRtMs,
         score,
-        level
+        level,
+        arcadeScore: tracker.score,
+        maxCombo: tracker.maxCombo
       });
     }
   }
 
+  // Run initial countdown then start first trial
   const cancelCountdown = runCountdown(root, () => {
     startTrial();
   }, () => isCancelled);

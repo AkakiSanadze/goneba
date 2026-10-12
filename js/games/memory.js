@@ -1,6 +1,18 @@
 // Game: Memory (დამახსოვრება — Grid Recall)
 import { t } from '../i18n.js';
-import { runCountdown, playCorrect, playWrong, playComplete, calculateMedian } from './base.js';
+import {
+  runCountdown,
+  playCorrect,
+  playWrong,
+  playComboMilestone,
+  playComplete,
+  calculateMedian,
+  ScoreTracker,
+  showFloatingScore,
+  triggerScreenShake,
+  triggerHaptic,
+  triggerConfetti
+} from './base.js';
 
 export const id = 'memory';
 export const domain = 'memory';
@@ -40,7 +52,8 @@ export function mount(root, params, onFinish) {
   // Flash duration: 1200 - level * 80 ms
   const flashMs = Math.max(350, 1200 - level * 80);
 
-  // Game state
+  // Score and state tracker
+  const tracker = new ScoreTracker(120);
   let currentRound = 0;
   let correctRounds = 0;
   const reactionTimes = [];
@@ -53,6 +66,39 @@ export function mount(root, params, onFinish) {
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace memory-game';
+
+  // In-Game Arcade HUD bar
+  const hudBar = document.createElement('div');
+  hudBar.className = 'game-hud-bar';
+  hudBar.innerHTML = `
+    <div class="game-hud-score">
+      <span class="game-hud-score-label">${t('gameplay.score')}</span>
+      <span id="mem-hud-score" class="game-hud-score-val">0</span>
+    </div>
+    <div id="mem-hud-combo" class="game-hud-combo">
+      <span>🔥</span>
+      <span id="mem-hud-combo-val">1x</span>
+    </div>
+  `;
+  container.appendChild(hudBar);
+
+  const scoreValEl = hudBar.querySelector('#mem-hud-score');
+  const comboEl = hudBar.querySelector('#mem-hud-combo');
+  const comboValEl = hudBar.querySelector('#mem-hud-combo-val');
+
+  function updateHUD(multiplier) {
+    if (scoreValEl) scoreValEl.textContent = tracker.score;
+    if (comboValEl) comboValEl.textContent = `${multiplier}x`;
+    if (comboEl) {
+      if (multiplier >= 4) {
+        comboEl.className = 'game-hud-combo active max-combo';
+      } else if (multiplier > 1) {
+        comboEl.className = 'game-hud-combo active';
+      } else {
+        comboEl.className = 'game-hud-combo';
+      }
+    }
+  }
 
   // Game status / prompt banner
   const promptEl = document.createElement('div');
@@ -71,7 +117,7 @@ export function mount(root, params, onFinish) {
 
   root.appendChild(container);
 
-  // Helper: notify UI of round change
+  // Helper: notify UI of round progress
   function notifyRoundProgress() {
     if (params.onProgress) {
       params.onProgress(currentRound + 1, totalRounds);
@@ -119,24 +165,43 @@ export function mount(root, params, onFinish) {
     if (targetIndices.has(index)) {
       // Correct tile clicked
       btn.classList.add('tile-correct');
-      playCorrect();
+      triggerHaptic('light');
 
-      // Check if all targets found
+      // Check if all targets found in this round
       if (selectedIndices.size === targetIndices.size) {
         roundActive = false;
         const rt = performance.now() - roundStartTime;
         reactionTimes.push(rt);
         correctRounds++;
+
+        const res = tracker.registerHit(rt, flashMs * 3);
+        updateHUD(res.multiplier);
+        playCorrect(res.combo);
+        if (res.multiplier > 1 && res.combo % 3 === 0) {
+          playComboMilestone(res.multiplier);
+        }
+
+        showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
+
         promptEl.textContent = '✓';
         promptEl.className = 'game-instruction-banner text-ok';
 
         safeTimeout(nextRound, 650);
+      } else {
+        // Correct partial tile
+        playCorrect(tracker.combo + 1);
+        showFloatingScore(btn, `+25`);
       }
     } else {
       // Wrong tile clicked
       roundActive = false;
       btn.classList.add('tile-wrong');
+      triggerHaptic('error');
+      triggerScreenShake(container);
       playWrong();
+
+      const res = tracker.registerMiss();
+      updateHUD(res.multiplier);
 
       // Reveal missed targets
       const buttons = gridEl.querySelectorAll('.memory-tile');
@@ -199,11 +264,11 @@ export function mount(root, params, onFinish) {
 
   function finishGame() {
     playComplete();
+    triggerConfetti(root);
     const correctRatio = totalRounds > 0 ? (correctRounds / totalRounds) : 0;
     const medianRtMs = calculateMedian(reactionTimes) || 1200;
 
     // Score scales with level and speed
-    // Higher level yields higher base score; fast completion gives bonus
     const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 50)));
     const baseScore = 30 + level * 5;
     const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
@@ -213,7 +278,9 @@ export function mount(root, params, onFinish) {
         correctRatio,
         medianRtMs,
         score,
-        level
+        level,
+        arcadeScore: tracker.score,
+        maxCombo: tracker.maxCombo
       });
     }
   }

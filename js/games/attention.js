@@ -1,6 +1,18 @@
 // Game: Attention (ყურადღება — Stroop Color Word)
 import { t } from '../i18n.js';
-import { runCountdown, playCorrect, playWrong, playComplete, calculateMedian } from './base.js';
+import {
+  runCountdown,
+  playCorrect,
+  playWrong,
+  playComboMilestone,
+  playComplete,
+  calculateMedian,
+  ScoreTracker,
+  showFloatingScore,
+  triggerScreenShake,
+  triggerHaptic,
+  triggerConfetti
+} from './base.js';
 
 export const id = 'attention';
 export const domain = 'attention';
@@ -41,6 +53,7 @@ export function mount(root, params, onFinish) {
   // Per-trial limit: 3000 - level * 150 ms
   const trialLimitMs = Math.max(1200, 3000 - level * 150);
 
+  const tracker = new ScoreTracker(100);
   let currentTrial = 0;
   let correctCount = 0;
   const correctReactionTimes = [];
@@ -53,6 +66,39 @@ export function mount(root, params, onFinish) {
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace attention-game';
+
+  // In-Game Arcade HUD bar
+  const hudBar = document.createElement('div');
+  hudBar.className = 'game-hud-bar';
+  hudBar.innerHTML = `
+    <div class="game-hud-score">
+      <span class="game-hud-score-label">${t('gameplay.score')}</span>
+      <span id="att-hud-score" class="game-hud-score-val">0</span>
+    </div>
+    <div id="att-hud-combo" class="game-hud-combo">
+      <span>🔥</span>
+      <span id="att-hud-combo-val">1x</span>
+    </div>
+  `;
+  container.appendChild(hudBar);
+
+  const scoreValEl = hudBar.querySelector('#att-hud-score');
+  const comboEl = hudBar.querySelector('#att-hud-combo');
+  const comboValEl = hudBar.querySelector('#att-hud-combo-val');
+
+  function updateHUD(multiplier) {
+    if (scoreValEl) scoreValEl.textContent = tracker.score;
+    if (comboValEl) comboValEl.textContent = `${multiplier}x`;
+    if (comboEl) {
+      if (multiplier >= 4) {
+        comboEl.className = 'game-hud-combo active max-combo';
+      } else if (multiplier > 1) {
+        comboEl.className = 'game-hud-combo active';
+      } else {
+        comboEl.className = 'game-hud-combo';
+      }
+    }
+  }
 
   // Instruction prompt
   const promptEl = document.createElement('div');
@@ -141,10 +187,27 @@ export function mount(root, params, onFinish) {
     if (isCorrect) {
       correctCount++;
       correctReactionTimes.push(rt);
-      playCorrect();
-      if (btn) btn.classList.add('choice-correct');
+
+      const res = tracker.registerHit(rt, trialLimitMs);
+      updateHUD(res.multiplier);
+      playCorrect(res.combo);
+      triggerHaptic('light');
+
+      if (res.multiplier > 1 && res.combo % 4 === 0) {
+        playComboMilestone(res.multiplier);
+      }
+
+      if (btn) {
+        btn.classList.add('choice-correct');
+        showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
+      }
     } else {
+      const res = tracker.registerMiss();
+      updateHUD(res.multiplier);
       playWrong();
+      triggerHaptic('error');
+      triggerScreenShake(container);
+
       if (btn) btn.classList.add('choice-wrong');
       // Highlight correct button
       const correctBtn = btnMap.get(currentTargetColor);
@@ -158,7 +221,12 @@ export function mount(root, params, onFinish) {
     if (!trialActive) return;
     trialActive = false;
     clearInterval(timerInterval);
+
+    const res = tracker.registerMiss();
+    updateHUD(res.multiplier);
     playWrong();
+    triggerHaptic('error');
+    triggerScreenShake(container);
 
     const correctBtn = btnMap.get(currentTargetColor);
     if (correctBtn) correctBtn.classList.add('choice-hint');
@@ -176,47 +244,39 @@ export function mount(root, params, onFinish) {
     });
 
     // Pick ink color & word
-    // level >= 4: sometimes congruent (25% chance)
     const isCongruent = level >= 4 && Math.random() < 0.25;
+    const targetColor = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
+    currentTargetColor = targetColor;
 
-    const inkIndex = Math.floor(Math.random() * COLOR_KEYS.length);
-    const inkColor = COLOR_KEYS[inkIndex];
-    currentTargetColor = inkColor;
-
-    let wordColor;
-    if (isCongruent) {
-      wordColor = inkColor;
-    } else {
-      const candidates = COLOR_KEYS.filter(c => c !== inkColor);
-      wordColor = candidates[Math.floor(Math.random() * candidates.length)];
+    let wordColorKey = targetColor;
+    if (!isCongruent) {
+      const otherColors = COLOR_KEYS.filter(c => c !== targetColor);
+      wordColorKey = otherColors[Math.floor(Math.random() * otherColors.length)];
     }
 
-    // Render word with ink color
-    cardEl.textContent = t('colors.' + wordColor);
-    cardEl.style.color = COLOR_HEX[inkColor];
-    cardEl.dataset.ink = inkColor;
+    // Set word text and ink styling
+    cardEl.textContent = t('colors.' + wordColorKey);
+    cardEl.style.color = COLOR_HEX[targetColor];
 
-    // Reset and start timer
-    trialActive = true;
+    // Reset and start countdown timer
     trialStartTime = performance.now();
+    trialActive = true;
     timerFill.style.width = '100%';
 
-    const timerStart = trialStartTime;
-    clearInterval(timerInterval);
+    const startMs = performance.now();
     timerInterval = setInterval(() => {
       if (!trialActive || isCancelled) {
         clearInterval(timerInterval);
         return;
       }
-      const elapsed = performance.now() - timerStart;
-      const remainingRatio = Math.max(0, 1 - (elapsed / trialLimitMs));
-      timerFill.style.width = `${(remainingRatio * 100).toFixed(1)}%`;
+      const elapsed = performance.now() - startMs;
+      const remRatio = Math.max(0, 1 - (elapsed / trialLimitMs));
+      timerFill.style.width = `${(remRatio * 100).toFixed(1)}%`;
 
       if (elapsed >= trialLimitMs) {
-        clearInterval(timerInterval);
         handleTimeout();
       }
-    }, 16);
+    }, 25);
   }
 
   function nextTrial() {
@@ -229,24 +289,30 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
+    clearInterval(timerInterval);
     playComplete();
-    const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(correctReactionTimes) || trialLimitMs;
+    triggerConfetti(root);
 
-    // Score combines accuracy and fast median RT
-    const speedRatio = Math.max(0, Math.min(1, (trialLimitMs - medianRtMs) / trialLimitMs));
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (60 + speedRatio * 40))));
+    const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
+    const medianRtMs = calculateMedian(correctReactionTimes) || 1200;
+
+    const speedBonus = Math.max(0, Math.min(25, Math.round((1500 - medianRtMs) / 40)));
+    const baseScore = 30 + level * 5;
+    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
 
     if (onFinish) {
       onFinish({
         correctRatio,
         medianRtMs,
         score,
-        level
+        level,
+        arcadeScore: tracker.score,
+        maxCombo: tracker.maxCombo
       });
     }
   }
 
+  // Run initial countdown then start first trial
   const cancelCountdown = runCountdown(root, () => {
     startTrial();
   }, () => isCancelled);

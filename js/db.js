@@ -4,7 +4,7 @@
 const DB_NAME = 'gonis';
 const DB_VERSION = 1;
 
-export const DOMAINS = ['memory', 'attention', 'speed', 'logic', 'spatial'];
+export const DOMAINS = ['memory', 'attention', 'speed', 'logic', 'spatial', 'flexibility', 'math', 'nback', 'divided', 'language'];
 
 let dbInstance = null;
 

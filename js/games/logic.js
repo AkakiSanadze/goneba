@@ -1,6 +1,18 @@
 // Game: Logic (ლოგიკა — Number Series)
 import { t } from '../i18n.js';
-import { runCountdown, playCorrect, playWrong, playComplete, calculateMedian } from './base.js';
+import {
+  runCountdown,
+  playCorrect,
+  playWrong,
+  playComboMilestone,
+  playComplete,
+  calculateMedian,
+  ScoreTracker,
+  showFloatingScore,
+  triggerScreenShake,
+  triggerHaptic,
+  triggerConfetti
+} from './base.js';
 
 export const id = 'logic';
 export const domain = 'logic';
@@ -29,6 +41,7 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
+  const tracker = new ScoreTracker(130);
   let currentPuzzleIndex = 0;
   let correctCount = 0;
   const reactionTimes = [];
@@ -41,6 +54,39 @@ export function mount(root, params, onFinish) {
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace logic-game';
+
+  // In-Game Arcade HUD bar
+  const hudBar = document.createElement('div');
+  hudBar.className = 'game-hud-bar';
+  hudBar.innerHTML = `
+    <div class="game-hud-score">
+      <span class="game-hud-score-label">${t('gameplay.score')}</span>
+      <span id="log-hud-score" class="game-hud-score-val">0</span>
+    </div>
+    <div id="log-hud-combo" class="game-hud-combo">
+      <span>🔥</span>
+      <span id="log-hud-combo-val">1x</span>
+    </div>
+  `;
+  container.appendChild(hudBar);
+
+  const scoreValEl = hudBar.querySelector('#log-hud-score');
+  const comboEl = hudBar.querySelector('#log-hud-combo');
+  const comboValEl = hudBar.querySelector('#log-hud-combo-val');
+
+  function updateHUD(multiplier) {
+    if (scoreValEl) scoreValEl.textContent = tracker.score;
+    if (comboValEl) comboValEl.textContent = `${multiplier}x`;
+    if (comboEl) {
+      if (multiplier >= 4) {
+        comboEl.className = 'game-hud-combo active max-combo';
+      } else if (multiplier > 1) {
+        comboEl.className = 'game-hud-combo active';
+      } else {
+        comboEl.className = 'game-hud-combo';
+      }
+    }
+  }
 
   // Instructions
   const promptEl = document.createElement('div');
@@ -124,10 +170,9 @@ export function mount(root, params, onFinish) {
         const stepA = Math.floor(Math.random() * 3) + 2;
         const stepB = Math.floor(Math.random() * 4) + 2;
         sequence = [a1, b1, a1 + stepA, b1 - stepB, a1 + 2 * stepA, b1 - 2 * stepB];
-        // Next is index 6, which follows sequence A: a1 + 3 * stepA
         target = a1 + 3 * stepA;
       } else {
-        // Second difference: differences are +1, +2, +3, +4, +5...
+        // Second difference
         const start = Math.floor(Math.random() * 10) + 1;
         const diffStart = Math.floor(Math.random() * 3) + 1;
         let curr = start;
@@ -144,7 +189,6 @@ export function mount(root, params, onFinish) {
     // Generate 3 unique distractors
     const distractors = new Set();
     const offsets = [1, -1, 2, -2, 3, -3, 5, -5, 10, -10];
-    // Shuffle offsets
     offsets.sort(() => Math.random() - 0.5);
 
     for (const off of offsets) {
@@ -188,60 +232,83 @@ export function mount(root, params, onFinish) {
       btn.dataset.value = val;
       btn.setAttribute('aria-label', `${val} (${idx + 1})`);
 
-      const valSpan = document.createElement('span');
-      valSpan.className = 'option-value';
-      valSpan.textContent = `${val}`;
+      const textSpan = document.createElement('span');
+      textSpan.className = 'option-val';
+      textSpan.textContent = `${val}`;
 
       const hintSpan = document.createElement('span');
       hintSpan.className = 'key-hint';
       hintSpan.textContent = `${idx + 1}`;
 
-      btn.appendChild(valSpan);
+      btn.appendChild(textSpan);
       btn.appendChild(hintSpan);
 
-      btn.addEventListener('click', () => handleSelect(val, btn));
+      btn.addEventListener('click', () => handleAnswer(val, btn));
       optionsGrid.appendChild(btn);
-      currentButtons.push({ val, btn });
+      currentButtons.push(btn);
     });
 
-    puzzleActive = true;
     puzzleStartTime = performance.now();
+    puzzleActive = true;
   }
 
-  function handleSelect(val, btn) {
-    if (!puzzleActive) return;
-    puzzleActive = false;
-
-    const rt = performance.now() - puzzleStartTime;
-    reactionTimes.push(rt);
-
-    const isCorrect = val === currentTargetNumber;
-    if (isCorrect) {
-      correctCount++;
-      playCorrect();
-      btn.classList.add('choice-correct');
-    } else {
-      playWrong();
-      btn.classList.add('choice-wrong');
-      // Highlight correct button
-      const targetBtn = currentButtons.find(b => b.val === currentTargetNumber);
-      if (targetBtn) targetBtn.btn.classList.add('choice-hint');
-    }
-
-    safeTimeout(nextPuzzle, 420);
-  }
-
+  // Keyboard shortcut listener: 1, 2, 3, 4
   function onKeyDown(e) {
     if (!puzzleActive) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
       e.preventDefault();
       const idx = parseInt(e.key, 10) - 1;
-      if (currentButtons[idx]) {
-        handleSelect(currentButtons[idx].val, currentButtons[idx].btn);
+      const btn = currentButtons[idx];
+      if (btn) {
+        const val = parseInt(btn.dataset.value, 10);
+        handleAnswer(val, btn);
       }
     }
   }
   window.addEventListener('keydown', onKeyDown);
+
+  function handleAnswer(chosenVal, btn) {
+    if (!puzzleActive) return;
+    puzzleActive = false;
+
+    const rt = performance.now() - puzzleStartTime;
+    const isCorrect = chosenVal === currentTargetNumber;
+
+    if (isCorrect) {
+      correctCount++;
+      reactionTimes.push(rt);
+
+      const res = tracker.registerHit(rt, 4000);
+      updateHUD(res.multiplier);
+      playCorrect(res.combo);
+      triggerHaptic('light');
+
+      if (res.multiplier > 1 && res.combo % 3 === 0) {
+        playComboMilestone(res.multiplier);
+      }
+
+      if (btn) {
+        btn.classList.add('choice-correct');
+        showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
+      }
+    } else {
+      const res = tracker.registerMiss();
+      updateHUD(res.multiplier);
+      playWrong();
+      triggerHaptic('error');
+      triggerScreenShake(container);
+
+      if (btn) btn.classList.add('choice-wrong');
+      // Highlight correct button
+      currentButtons.forEach(b => {
+        if (parseInt(b.dataset.value, 10) === currentTargetNumber) {
+          b.classList.add('choice-hint');
+        }
+      });
+    }
+
+    safeTimeout(nextPuzzle, 450);
+  }
 
   function startPuzzle() {
     if (isCancelled) return;
@@ -261,23 +328,28 @@ export function mount(root, params, onFinish) {
 
   function finishGame() {
     playComplete();
-    const correctRatio = totalPuzzles > 0 ? (correctCount / totalPuzzles) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 4000;
+    triggerConfetti(root);
 
-    // Score based on accuracy and reasonable speed
-    const speedRatio = Math.max(0, Math.min(1, (6000 - medianRtMs) / 5000));
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (70 + speedRatio * 30))));
+    const correctRatio = totalPuzzles > 0 ? (correctCount / totalPuzzles) : 0;
+    const medianRtMs = calculateMedian(reactionTimes) || 2000;
+
+    const speedBonus = Math.max(0, Math.min(25, Math.round((2800 - medianRtMs) / 50)));
+    const baseScore = 30 + level * 5;
+    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
 
     if (onFinish) {
       onFinish({
         correctRatio,
         medianRtMs,
         score,
-        level
+        level,
+        arcadeScore: tracker.score,
+        maxCombo: tracker.maxCombo
       });
     }
   }
 
+  // Run initial countdown then start first puzzle
   const cancelCountdown = runCountdown(root, () => {
     startPuzzle();
   }, () => isCancelled);

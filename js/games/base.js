@@ -1,4 +1,4 @@
-// Base contract, WebAudio feedback and shared countdown helper
+// Base contract, WebAudio feedback, Haptics, FX and shared countdown helper
 import { t } from '../i18n.js';
 import { getProfile } from '../db.js';
 
@@ -32,6 +32,18 @@ function getAudioContext() {
   return audioCtx;
 }
 
+// Pentatonic scale frequencies for melodic positive progression
+const PENTATONIC = [
+  523.25, // C5
+  587.33, // D5
+  659.25, // E5
+  783.99, // G5
+  880.00, // A5
+  1046.50, // C6
+  1174.66, // D6
+  1318.51  // E6
+];
+
 export function playTone(freq = 440, type = 'sine', duration = 0.1, gainVal = 0.08) {
   if (!soundEnabled) return;
   try {
@@ -54,38 +66,48 @@ export function playTone(freq = 440, type = 'sine', duration = 0.1, gainVal = 0.
   } catch (e) {}
 }
 
-export function playCorrect() {
+// Musical ascending chime that climbs the pentatonic scale with combo
+export function playCorrect(combo = 1) {
   if (!soundEnabled) return;
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
     const now = ctx.currentTime;
-    
-    // Two ascending pleasant chime notes
+
+    const baseIdx = Math.min(PENTATONIC.length - 2, Math.max(0, (combo - 1) % PENTATONIC.length));
+    const note1 = PENTATONIC[baseIdx];
+    const note2 = PENTATONIC[Math.min(PENTATONIC.length - 1, baseIdx + 1)];
+
     const osc1 = ctx.createOscillator();
     const osc2 = ctx.createOscillator();
-    const gain = ctx.createGain();
+    const gain1 = ctx.createGain();
+    const gain2 = ctx.createGain();
 
     osc1.type = 'triangle';
     osc2.type = 'sine';
 
-    osc1.frequency.setValueAtTime(587.33, now); // D5
-    osc2.frequency.setValueAtTime(880.00, now + 0.08); // A5
+    osc1.frequency.setValueAtTime(note1, now);
+    osc2.frequency.setValueAtTime(note2, now + 0.07);
 
-    gain.gain.setValueAtTime(0.07, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    gain1.gain.setValueAtTime(0.08, now);
+    gain1.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
-    osc1.connect(gain);
-    osc2.connect(gain);
-    gain.connect(ctx.destination);
+    gain2.gain.setValueAtTime(0.09, now + 0.07);
+    gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+
+    osc1.connect(gain1);
+    gain1.connect(ctx.destination);
+    osc2.connect(gain2);
+    gain2.connect(ctx.destination);
 
     osc1.start(now);
-    osc1.stop(now + 0.09);
-    osc2.start(now + 0.08);
-    osc2.stop(now + 0.22);
+    osc1.stop(now + 0.18);
+    osc2.start(now + 0.07);
+    osc2.stop(now + 0.28);
   } catch (e) {}
 }
 
+// Soft wooden marimba descending tone (educational, non-punishing)
 export function playWrong() {
   if (!soundEnabled) return;
   try {
@@ -96,18 +118,46 @@ export function playWrong() {
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(240, now);
-    osc.frequency.linearRampToValueAtTime(160, now + 0.16);
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(260, now);
+    osc.frequency.exponentialRampToValueAtTime(170, now + 0.18);
 
-    gain.gain.setValueAtTime(0.08, now);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
 
     osc.start(now);
-    osc.stop(now + 0.16);
+    osc.stop(now + 0.18);
+  } catch (e) {}
+}
+
+export function playComboMilestone(multiplier = 2) {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioContext();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+
+    const chords = {
+      2: [523.25, 659.25, 783.99],       // C Major
+      3: [587.33, 739.99, 880.00],       // D Major
+      4: [659.25, 830.61, 987.77, 1318.51] // E Major arpeggio
+    };
+    const notes = chords[multiplier] || chords[2];
+    notes.forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, now + idx * 0.04);
+      gain.gain.setValueAtTime(0.07, now + idx * 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.04 + 0.22);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(now + idx * 0.04);
+      osc.stop(now + idx * 0.04 + 0.22);
+    });
   } catch (e) {}
 }
 
@@ -124,15 +174,32 @@ export function playComplete() {
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
-    const notes = [523.25, 659.25, 783.99, 1046.50]; // C5, E5, G5, C6
+    const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
     notes.forEach((freq, idx) => {
       setTimeout(() => {
-        playTone(freq, 'triangle', 0.16, 0.06);
-      }, idx * 70);
+        playTone(freq, 'triangle', 0.18, 0.07);
+      }, idx * 65);
     });
   } catch (e) {}
 }
 
+// Haptic feedback via Vibration API
+export function triggerHaptic(type = 'light') {
+  if (typeof navigator === 'undefined' || !navigator.vibrate) return;
+  try {
+    if (type === 'light') {
+      navigator.vibrate(12);
+    } else if (type === 'medium') {
+      navigator.vibrate(24);
+    } else if (type === 'error') {
+      navigator.vibrate([20, 40, 20]);
+    } else if (type === 'success') {
+      navigator.vibrate([15, 30, 25]);
+    }
+  } catch (e) {}
+}
+
+// Median calculation helper
 export function calculateMedian(numbers) {
   const valid = numbers.filter(n => typeof n === 'number' && !isNaN(n) && n > 0);
   if (!valid.length) return null;
@@ -142,6 +209,111 @@ export function calculateMedian(numbers) {
     return Math.round(valid[mid]);
   }
   return Math.round((valid[mid - 1] + valid[mid]) / 2);
+}
+
+// Dual-layer Arcade Score & Combo tracker
+export class ScoreTracker {
+  constructor(basePerTrial = 100) {
+    this.score = 0;
+    this.combo = 0;
+    this.maxCombo = 0;
+    this.basePerTrial = basePerTrial;
+  }
+
+  getMultiplier() {
+    if (this.combo >= 8) return 4;
+    if (this.combo >= 5) return 3;
+    if (this.combo >= 3) return 2;
+    return 1;
+  }
+
+  registerHit(reactionTimeMs = 0, timeLimitMs = 3000) {
+    this.combo++;
+    if (this.combo > this.maxCombo) {
+      this.maxCombo = this.combo;
+    }
+    const mult = this.getMultiplier();
+    
+    // Time bonus: up to +50% for fast reactions
+    let timeBonus = 0;
+    if (reactionTimeMs > 0 && timeLimitMs > 0) {
+      const speedRatio = Math.max(0, 1 - (reactionTimeMs / timeLimitMs));
+      timeBonus = Math.round(speedRatio * 50);
+    }
+
+    const earned = Math.round((this.basePerTrial + timeBonus) * mult);
+    this.score += earned;
+    return {
+      earned,
+      score: this.score,
+      combo: this.combo,
+      multiplier: mult
+    };
+  }
+
+  registerMiss() {
+    this.combo = 0;
+    return {
+      earned: 0,
+      score: this.score,
+      combo: 0,
+      multiplier: 1
+    };
+  }
+}
+
+// Floating Score Pop-up effect
+export function showFloatingScore(anchorEl, text, isBonus = false) {
+  if (!anchorEl) return;
+  const popup = document.createElement('div');
+  popup.className = `floating-score-popup ${isBonus ? 'bonus-pop' : ''}`;
+  popup.textContent = text;
+
+  const rect = anchorEl.getBoundingClientRect();
+  popup.style.left = `${rect.left + rect.width / 2}px`;
+  popup.style.top = `${rect.top + rect.height / 3}px`;
+
+  document.body.appendChild(popup);
+  setTimeout(() => {
+    popup.remove();
+  }, 850);
+}
+
+// Subtle Screen Shake on mistake or big hit
+export function triggerScreenShake(container) {
+  if (!container) return;
+  container.classList.remove('shake-fx');
+  void container.offsetWidth; // trigger reflow
+  container.classList.add('shake-fx');
+  setTimeout(() => {
+    container.classList.remove('shake-fx');
+  }, 350);
+}
+
+// Confetti burst for combos and completion
+export function triggerConfetti(parent = document.body, count = 22) {
+  if (!parent) return;
+  const container = document.createElement('div');
+  container.className = 'confetti-container';
+
+  const colors = ['#0a84ff', '#32d74b', '#ffd60a', '#ff9f0a', '#bf5af2', '#64d2ff'];
+  for (let i = 0; i < count; i++) {
+    const bit = document.createElement('div');
+    bit.className = 'confetti-bit';
+    bit.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+    bit.style.left = `${20 + Math.random() * 60}%`;
+    bit.style.top = `${10 + Math.random() * 20}%`;
+    bit.style.setProperty('--dx', `${(Math.random() - 0.5) * 220}px`);
+    bit.style.setProperty('--dy', `${60 + Math.random() * 200}px`);
+    bit.style.setProperty('--rot', `${(Math.random() - 0.5) * 720}deg`);
+    bit.style.animationDelay = `${Math.random() * 120}ms`;
+    container.appendChild(bit);
+  }
+
+  parent.appendChild(container);
+  setTimeout(() => {
+    container.remove();
+  }, 1200);
 }
 
 // 3-2-1 Countdown overlay

@@ -99,7 +99,7 @@ function hashDayString(str) {
 }
 
 // Daily session planner:
-// 3 games/day: two games from the two LOWEST-rated domains, one random other;
+// 5 games/day: two from lowest-rated domains, two moderate/developing, one rotating;
 // deterministic per UTC day (seed = dayUTC).
 export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
   const map = new Map();
@@ -119,15 +119,19 @@ export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
 
   const lowest1 = sorted[0].domain;
   const lowest2 = sorted[1].domain;
+  const mod1 = sorted[2] ? sorted[2].domain : sorted[0].domain;
+  const mod2 = sorted[3] ? sorted[3].domain : sorted[1].domain;
 
-  const remaining = sorted.slice(2).map(s => s.domain);
+  const remaining = sorted.slice(4).map(s => s.domain);
   const hash = hashDayString(dayUTC);
-  const thirdIndex = hash % remaining.length;
-  const randomThird = remaining[thirdIndex];
+  const rotatingIndex = remaining.length > 0 ? (hash % remaining.length) : 0;
+  const rotating = remaining.length > 0 ? remaining[rotatingIndex] : sorted[0].domain;
+
+  const games = Array.from(new Set([lowest1, lowest2, mod1, mod2, rotating]));
 
   return {
     dayUTC,
-    games: [lowest1, lowest2, randomThird],
+    games,
     completed: []
   };
 }

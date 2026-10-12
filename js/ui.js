@@ -36,13 +36,23 @@ import * as attentionGame from './games/attention.js';
 import * as speedGame from './games/speed.js';
 import * as logicGame from './games/logic.js';
 import * as spatialGame from './games/spatial.js';
+import * as flexibilityGame from './games/flexibility.js';
+import * as mathGame from './games/math.js';
+import * as nbackGame from './games/nback.js';
+import * as dividedGame from './games/divided.js';
+import * as languageGame from './games/language.js';
 
 const GAME_MODULES = {
   memory: memoryGame,
   attention: attentionGame,
   speed: speedGame,
   logic: logicGame,
-  spatial: spatialGame
+  spatial: spatialGame,
+  flexibility: flexibilityGame,
+  math: mathGame,
+  nback: nbackGame,
+  divided: dividedGame,
+  language: languageGame
 };
 
 let activeGameUnmount = null;
@@ -367,6 +377,9 @@ async function handleGameFinished(result) {
   const score = result.score || 0;
   const medianRtMs = result.medianRtMs || null;
 
+  const arcadeScore = result.arcadeScore !== undefined ? result.arcadeScore : score;
+  const maxCombo = result.maxCombo || 1;
+
   // Calculate new rating
   const update = updateRating(ratingBefore, rdBefore, level, correctRatio);
   const ratingAfter = update.newRating;
@@ -382,6 +395,8 @@ async function handleGameFinished(result) {
     correctRatio,
     medianRtMs,
     score,
+    arcadeScore,
+    maxCombo,
     ratingBefore,
     ratingAfter
   });
@@ -392,7 +407,7 @@ async function handleGameFinished(result) {
   skill.rd = rdAfter;
   skill.played = (skill.played || 0) + 1;
   skill.lastPlayedAt = endedAt;
-  skill.bestScore = Math.max(skill.bestScore || 0, score);
+  skill.bestScore = Math.max(skill.bestScore || 0, arcadeScore);
   await saveSkill(skill);
 
   // If in daily plan, mark completed
@@ -402,7 +417,7 @@ async function handleGameFinished(result) {
     dailyPlan.completed.push(gameId);
     await saveDailyPlan(dailyPlan);
 
-    // If all 3 games in daily plan now complete, advance streak!
+    // If all games in daily plan now complete, advance streak!
     if (dailyPlan.completed.length === dailyPlan.games.length) {
       let streak = await getStreak();
       const planRes = recordPlanCompletion(streak, todayUTC);
@@ -416,6 +431,8 @@ async function handleGameFinished(result) {
     domain,
     level,
     score,
+    arcadeScore,
+    maxCombo,
     correctRatio,
     medianRtMs,
     deltaR: update.deltaR,
@@ -440,8 +457,8 @@ function renderResultScreen(data) {
       </div>
 
       <div class="result-score-circle">
-        <span class="score-num">${data.score}</span>
-        <span class="score-label">${t('result.score')}</span>
+        <span class="score-num">${data.arcadeScore || data.score}</span>
+        <span class="score-label">${t('gameplay.arcadeScore')}</span>
       </div>
 
       <div class="result-stats-grid">
@@ -450,12 +467,12 @@ function renderResultScreen(data) {
           <span class="stat-val">${Math.round(data.correctRatio * 100)}%</span>
         </div>
         <div class="result-stat-box">
-          <span class="stat-label">${t('result.rt')}</span>
-          <span class="stat-val">${data.medianRtMs ? `${Math.round(data.medianRtMs)} ${t('misc.ms')}` : '—'}</span>
+          <span class="stat-label">${t('gameplay.maxCombo')}</span>
+          <span class="stat-val text-warn">🔥 ${data.maxCombo || 1}x</span>
         </div>
         <div class="result-stat-box">
-          <span class="stat-label">${t('result.level')}</span>
-          <span class="stat-val">${data.level}</span>
+          <span class="stat-label">${t('result.rt')}</span>
+          <span class="stat-val">${data.medianRtMs ? `${Math.round(data.medianRtMs)} ${t('misc.ms')}` : '—'}</span>
         </div>
         <div class="result-stat-box">
           <span class="stat-label">${t('result.ratingChange')}</span>

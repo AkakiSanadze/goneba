@@ -1,7 +1,7 @@
 // Service Worker for „გონების სავარჯიშო“ (Mind Gym)
 // Cache-first strategy for full offline capability
 
-const CACHE_NAME = 'gonis-v1';
+const CACHE_NAME = 'gonis-v2';
 
 const PRECACHE_ASSETS = [
   './',
@@ -19,7 +19,12 @@ const PRECACHE_ASSETS = [
   './js/games/attention.js',
   './js/games/speed.js',
   './js/games/logic.js',
-  './js/games/spatial.js'
+  './js/games/spatial.js',
+  './js/games/flexibility.js',
+  './js/games/math.js',
+  './js/games/nback.js',
+  './js/games/divided.js',
+  './js/games/language.js'
 ];
 
 self.addEventListener('install', (event) => {

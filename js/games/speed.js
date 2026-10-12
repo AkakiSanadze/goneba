@@ -1,6 +1,18 @@
 // Game: Speed (სიჩქარე — Quick Tap Reaction)
 import { t } from '../i18n.js';
-import { runCountdown, playCorrect, playWrong, playComplete, calculateMedian } from './base.js';
+import {
+  runCountdown,
+  playCorrect,
+  playWrong,
+  playComboMilestone,
+  playComplete,
+  calculateMedian,
+  ScoreTracker,
+  showFloatingScore,
+  triggerScreenShake,
+  triggerHaptic,
+  triggerConfetti
+} from './base.js';
 
 export const id = 'speed';
 export const domain = 'speed';
@@ -36,6 +48,7 @@ export function mount(root, params, onFinish) {
   // Target lifetime: 2200 - level * 150 ms
   const lifetimeMs = Math.max(650, 2200 - level * 150);
 
+  const tracker = new ScoreTracker(110);
   let currentTargetIndex = 0;
   let hitCount = 0;
   const reactionTimes = [];
@@ -47,6 +60,39 @@ export function mount(root, params, onFinish) {
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace speed-game';
+
+  // In-Game Arcade HUD bar
+  const hudBar = document.createElement('div');
+  hudBar.className = 'game-hud-bar';
+  hudBar.innerHTML = `
+    <div class="game-hud-score">
+      <span class="game-hud-score-label">${t('gameplay.score')}</span>
+      <span id="spd-hud-score" class="game-hud-score-val">0</span>
+    </div>
+    <div id="spd-hud-combo" class="game-hud-combo">
+      <span>🔥</span>
+      <span id="spd-hud-combo-val">1x</span>
+    </div>
+  `;
+  container.appendChild(hudBar);
+
+  const scoreValEl = hudBar.querySelector('#spd-hud-score');
+  const comboEl = hudBar.querySelector('#spd-hud-combo');
+  const comboValEl = hudBar.querySelector('#spd-hud-combo-val');
+
+  function updateHUD(multiplier) {
+    if (scoreValEl) scoreValEl.textContent = tracker.score;
+    if (comboValEl) comboValEl.textContent = `${multiplier}x`;
+    if (comboEl) {
+      if (multiplier >= 4) {
+        comboEl.className = 'game-hud-combo active max-combo';
+      } else if (multiplier > 1) {
+        comboEl.className = 'game-hud-combo active';
+      } else {
+        comboEl.className = 'game-hud-combo';
+      }
+    }
+  }
 
   // Instructions
   const promptEl = document.createElement('div');
@@ -86,7 +132,17 @@ export function mount(root, params, onFinish) {
     const rt = performance.now() - targetSpawnTime;
     reactionTimes.push(rt);
     hitCount++;
-    playCorrect();
+
+    const res = tracker.registerHit(rt, lifetimeMs);
+    updateHUD(res.multiplier);
+    playCorrect(res.combo);
+    triggerHaptic('light');
+
+    if (res.multiplier > 1 && res.combo % 3 === 0) {
+      playComboMilestone(res.multiplier);
+    }
+
+    showFloatingScore(activeTargetEl, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
 
     activeTargetEl.classList.add('target-hit');
     promptEl.textContent = `${Math.round(rt)} ${t('misc.ms')}`;
@@ -102,7 +158,12 @@ export function mount(root, params, onFinish) {
     targetActive = false;
     clearAllTimeouts();
 
+    const res = tracker.registerMiss();
+    updateHUD(res.multiplier);
     playWrong();
+    triggerHaptic('error');
+    triggerScreenShake(container);
+
     activeTargetEl.classList.add('target-missed');
     promptEl.textContent = '✕';
 
@@ -168,8 +229,7 @@ export function mount(root, params, onFinish) {
     currentTargetIndex++;
     if (currentTargetIndex < totalTargets) {
       promptEl.textContent = t('gameplay.speedPrompt');
-      // Random pause 400 - 900 ms between targets
-      const pauseMs = 400 + Math.floor(Math.random() * 500);
+      const pauseMs = 350 + Math.floor(Math.random() * 450);
       safeTimeout(spawnTarget, pauseMs);
     } else {
       finishGame();
@@ -178,32 +238,37 @@ export function mount(root, params, onFinish) {
 
   function finishGame() {
     playComplete();
-    const correctRatio = totalTargets > 0 ? (hitCount / totalTargets) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || lifetimeMs;
+    triggerConfetti(root);
 
-    // Score favors low median RT
-    // 250ms median -> near 100, 1000ms -> lower
-    const rtFactor = Math.max(0, Math.min(1, (1200 - medianRtMs) / 950));
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (50 + rtFactor * 50))));
+    const correctRatio = totalTargets > 0 ? (hitCount / totalTargets) : 0;
+    const medianRtMs = calculateMedian(reactionTimes) || 800;
+
+    const speedBonus = Math.max(0, Math.min(30, Math.round((1000 - medianRtMs) / 25)));
+    const baseScore = 30 + level * 5;
+    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
 
     if (onFinish) {
       onFinish({
         correctRatio,
         medianRtMs,
         score,
-        level
+        level,
+        arcadeScore: tracker.score,
+        maxCombo: tracker.maxCombo
       });
     }
   }
 
+  // Run initial countdown then start first target
   const cancelCountdown = runCountdown(root, () => {
-    scheduleNextTarget();
+    spawnTarget();
   }, () => isCancelled);
 
   return function unmount() {
     isCancelled = true;
     cancelCountdown();
     clearAllTimeouts();
+    removeTarget();
     window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';
   };
