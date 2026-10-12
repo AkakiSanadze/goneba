@@ -29,7 +29,7 @@ import {
   recordPlanCompletion
 } from './engine.js';
 import { syncSoundSetting, setSoundEnabled, playTone } from './games/base.js';
-import { clampLevel, tierOf, starsFor, MAX_LEVEL } from './levels.js';
+import { clampLevel, tierOf, starsFor, MAX_LEVEL, getLevelConfig } from './levels.js';
 import { startFitTest } from './fit.js';
 
 import * as memoryGame from './games/memory.js';
@@ -362,24 +362,56 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null,
   if (!gameArea) return;
   gameArea.innerHTML = '';
 
-  const params = {
-    ...gameModule.defaultParams(),
-    level,
-    onProgress: (cur, tot) => {
-      if (progressEl) {
-        progressEl.textContent = `${cur} / ${tot}`;
-      }
-    }
-  };
-
   if (activeGameUnmount) {
     activeGameUnmount();
     activeGameUnmount = null;
   }
 
-  activeGameUnmount = gameModule.mount(gameArea, params, async (result) => {
-    await handleGameFinished(result);
-  });
+  const cfg = getLevelConfig(gameId, level);
+  const profile = await getProfile();
+  const seenTwists = (profile && profile.seenTwists) || [];
+
+  const mountGame = () => {
+    gameArea.innerHTML = '';
+    const params = {
+      ...gameModule.defaultParams(),
+      level,
+      onProgress: (cur, tot) => {
+        if (progressEl) {
+          progressEl.textContent = `${cur} / ${tot}`;
+        }
+      }
+    };
+
+    activeGameUnmount = gameModule.mount(gameArea, params, async (result) => {
+      await handleGameFinished(result);
+    });
+  };
+
+  if (cfg.twist && !seenTwists.includes(cfg.twist)) {
+    const twistKey = cfg.twist;
+    const twistCard = document.createElement('div');
+    twistCard.className = 'twist-intro-card card';
+    twistCard.id = 'twist-intro-card';
+    twistCard.innerHTML = `
+      <div class="twist-icon" aria-hidden="true">✨</div>
+      <h2 class="twist-title">${t('twists.' + twistKey + '.title')}</h2>
+      <p class="twist-desc">${t('twists.' + twistKey + '.desc')}</p>
+      <button id="btn-got-it" class="btn btn-primary btn-large" type="button">
+        ${t('ui.gotIt')}
+      </button>
+    `;
+    gameArea.appendChild(twistCard);
+
+    twistCard.querySelector('#btn-got-it').addEventListener('click', async () => {
+      if (!profile.seenTwists) profile.seenTwists = [];
+      profile.seenTwists.push(twistKey);
+      await saveProfile(profile);
+      mountGame();
+    });
+  } else {
+    mountGame();
+  }
 }
 
 // HANDLE FINISHED GAME
