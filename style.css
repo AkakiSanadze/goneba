@@ -572,8 +572,15 @@ body {
 .grid-size-3 { grid-template-columns: repeat(3, 1fr); }
 .grid-size-4 { grid-template-columns: repeat(4, 1fr); }
 .grid-size-5 { grid-template-columns: repeat(5, 1fr); }
+.grid-size-6 { grid-template-columns: repeat(6, 1fr); gap: 6px; }
 
 .memory-tile {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: #fff;
   background: var(--panel);
   border: var(--border);
   border-radius: 14px;
@@ -582,6 +589,11 @@ body {
   min-height: 44px;
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.03);
   transition: background-color 160ms ease, transform 120ms ease, border-color 160ms ease;
+}
+
+.grid-size-6 .memory-tile {
+  border-radius: 8px;
+  font-size: 0.95rem;
 }
 
 .memory-tile:active {
@@ -633,6 +645,7 @@ body {
 }
 
 .stroop-word-card {
+  position: relative;
   width: 100%;
   max-width: 380px;
   min-height: 140px;
@@ -646,6 +659,25 @@ body {
   font-weight: 800;
   letter-spacing: -0.02em;
   box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+  transition: border-color 150ms ease;
+}
+
+.stroop-meaning-badge {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  color: var(--accent);
+  background: var(--bg2);
+  border: 1px solid var(--accent);
+  border-radius: 9999px;
+  padding: 2px 8px;
+}
+
+.stroop-card-ring {
+  border-width: 6px !important;
+  border-style: solid !important;
 }
 
 .stroop-buttons-grid {
@@ -764,6 +796,20 @@ body {
   opacity: 0.2;
 }
 
+.speed-target-circle.speed-decoy,
+.speed-target-circle.decoy {
+  background-color: var(--danger) !important;
+  box-shadow: 0 4px 16px rgba(255, 69, 58, 0.4) !important;
+}
+
+.speed-decoy .decoy-icon,
+.decoy .decoy-icon {
+  color: #ffffff;
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
 /* ==========================================================================
    Game 4: Logic (Number Series)
    ========================================================================== */
@@ -803,6 +849,10 @@ body {
   gap: 14px;
   width: 100%;
   max-width: 380px;
+}
+
+.logic-options-grid.choices-5 .logic-option-btn:last-child:nth-child(odd) {
+  grid-column: span 2;
 }
 
 .logic-option-btn {
@@ -853,6 +903,10 @@ body {
   display: block;
 }
 
+.spatial-svg.iso3d {
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.1));
+}
+
 .poly-square {
   fill: var(--accent);
   stroke: var(--panel);
@@ -865,6 +919,16 @@ body {
   gap: 14px;
   width: 100%;
   max-width: 380px;
+}
+
+.spatial-options-grid.choices-3 {
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.spatial-options-grid.choices-3 .spatial-option-btn {
+  min-height: 92px;
+  padding: 6px;
 }
 
 .spatial-option-btn {

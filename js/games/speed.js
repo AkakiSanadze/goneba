@@ -13,6 +13,7 @@ import {
   triggerHaptic,
   triggerConfetti
 } from './base.js';
+import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
 export const id = 'speed';
 export const domain = 'speed';
@@ -22,14 +23,16 @@ export function defaultParams() {
 }
 
 export function mount(root, params, onFinish) {
-  const level = Math.min(10, Math.max(1, params.level || 1));
+  const level = clampLevel(params.level);
+  const cfg = getLevelConfig(id, level);
   const totalTargets = params.trials || 12;
   let isCancelled = false;
   let activeTimeouts = [];
+  let moveRafId = null;
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
-      activeTimeouts = activeTimeouts.filter(id => id !== tid);
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
       if (!isCancelled) fn();
     }, ms);
     activeTimeouts.push(tid);
@@ -41,12 +44,10 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
-  // Target radius: 56 - level * 2 px
-  const radiusPx = Math.max(34, 56 - level * 2);
+  const radiusPx = cfg.radiusPx;
   const diameterPx = radiusPx * 2;
-
-  // Target lifetime: 2200 - level * 150 ms
-  const lifetimeMs = Math.max(650, 2200 - level * 150);
+  const lifetimeMs = cfg.lifetimeMs;
+  const moveSpeed = cfg.moveSpeed || 0;
 
   const tracker = new ScoreTracker(110);
   let currentTargetIndex = 0;
@@ -55,6 +56,7 @@ export function mount(root, params, onFinish) {
   let targetSpawnTime = 0;
   let targetActive = false;
   let activeTargetEl = null;
+  let isCurrentDecoy = false;
 
   // Setup DOM container
   root.innerHTML = '';
@@ -115,18 +117,29 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Keyboard accessibility: Space or Enter to tap target
   function onKeyDown(e) {
     if ((e.key === ' ' || e.key === 'Enter') && targetActive) {
       e.preventDefault();
-      handleHit();
+      if (isCurrentDecoy) {
+        handleDecoyTap();
+      } else {
+        handleHit();
+      }
     }
   }
   window.addEventListener('keydown', onKeyDown);
 
+  function stopMovement() {
+    if (moveRafId) {
+      cancelAnimationFrame(moveRafId);
+      moveRafId = null;
+    }
+  }
+
   function handleHit() {
     if (!targetActive || !activeTargetEl) return;
     targetActive = false;
+    stopMovement();
     clearAllTimeouts();
 
     const rt = performance.now() - targetSpawnTime;
@@ -156,6 +169,7 @@ export function mount(root, params, onFinish) {
   function handleMiss() {
     if (!targetActive || !activeTargetEl) return;
     targetActive = false;
+    stopMovement();
     clearAllTimeouts();
 
     const res = tracker.registerMiss();
@@ -173,7 +187,52 @@ export function mount(root, params, onFinish) {
     }, 280);
   }
 
+  function handleDecoyTap() {
+    if (!targetActive || !activeTargetEl) return;
+    targetActive = false;
+    stopMovement();
+    clearAllTimeouts();
+
+    // Tapping a decoy is an error!
+    const res = tracker.registerMiss();
+    updateHUD(res.multiplier);
+    playWrong();
+    triggerHaptic('error');
+    triggerScreenShake(container);
+
+    activeTargetEl.classList.add('target-wrong');
+    promptEl.textContent = '✕';
+
+    safeTimeout(() => {
+      removeTarget();
+      scheduleNextTarget();
+    }, 280);
+  }
+
+  function handleDecoyPassed() {
+    if (!targetActive || !activeTargetEl) return;
+    targetActive = false;
+    stopMovement();
+    clearAllTimeouts();
+
+    // Successfully ignored the decoy!
+    hitCount++;
+    const res = tracker.registerHit(lifetimeMs, lifetimeMs);
+    updateHUD(res.multiplier);
+    playCorrect(res.combo);
+    triggerHaptic('light');
+
+    showFloatingScore(activeTargetEl, `+${res.earned}`, false);
+    promptEl.textContent = '✓';
+
+    safeTimeout(() => {
+      removeTarget();
+      scheduleNextTarget();
+    }, 180);
+  }
+
   function removeTarget() {
+    stopMovement();
     if (activeTargetEl) {
       activeTargetEl.remove();
       activeTargetEl = null;
@@ -193,43 +252,105 @@ export function mount(root, params, onFinish) {
     const maxLeft = Math.max(0, arenaW - diameterPx - pad * 2);
     const maxTop = Math.max(0, arenaH - diameterPx - pad * 2);
 
-    const left = pad + Math.floor(Math.random() * maxLeft);
-    const top = pad + Math.floor(Math.random() * maxTop);
+    let left = pad + Math.floor(Math.random() * maxLeft);
+    let top = pad + Math.floor(Math.random() * maxTop);
+
+    isCurrentDecoy = cfg.decoyRatio > 0 && Math.random() < cfg.decoyRatio;
 
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'speed-target-circle';
+    btn.className = `speed-target-circle ${isCurrentDecoy ? 'speed-decoy decoy' : ''}`;
     btn.style.width = `${diameterPx}px`;
     btn.style.height = `${diameterPx}px`;
     btn.style.left = `${left}px`;
     btn.style.top = `${top}px`;
     btn.style.animationDuration = `${lifetimeMs}ms`;
-    btn.setAttribute('aria-label', t('gameplay.speedPrompt'));
+    btn.setAttribute('aria-label', isCurrentDecoy ? 'Decoy' : t('gameplay.speedPrompt'));
 
-    // Inner spark ring
-    const ring = document.createElement('span');
-    ring.className = 'target-pulse-ring';
-    btn.appendChild(ring);
+    if (isCurrentDecoy) {
+      const icon = document.createElement('span');
+      icon.className = 'decoy-icon';
+      icon.textContent = '✕';
+      btn.appendChild(icon);
 
-    btn.addEventListener('pointerdown', (e) => {
-      e.preventDefault();
-      handleHit();
-    });
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        handleDecoyTap();
+      });
+    } else {
+      const ring = document.createElement('span');
+      ring.className = 'target-pulse-ring';
+      btn.appendChild(ring);
+
+      btn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        handleHit();
+      });
+    }
 
     arenaEl.appendChild(btn);
     activeTargetEl = btn;
     targetActive = true;
     targetSpawnTime = performance.now();
 
-    // Lifetime timeout
-    safeTimeout(handleMiss, lifetimeMs);
+    // Moving target mechanics (twist: speed.moving)
+    if (moveSpeed > 0) {
+      const angle = Math.random() * Math.PI * 2;
+      let vx = Math.cos(angle) * moveSpeed;
+      let vy = Math.sin(angle) * moveSpeed;
+      let curX = left;
+      let curY = top;
+      let lastTime = performance.now();
+
+      function updateMotion(now) {
+        if (!targetActive || isCancelled || !activeTargetEl) return;
+        const dt = (now - lastTime) / 1000;
+        lastTime = now;
+
+        curX += vx * dt;
+        curY += vy * dt;
+
+        // Bounce off arena walls
+        if (curX <= pad) {
+          curX = pad;
+          vx = Math.abs(vx);
+        } else if (curX >= maxLeft + pad) {
+          curX = maxLeft + pad;
+          vx = -Math.abs(vx);
+        }
+
+        if (curY <= pad) {
+          curY = pad;
+          vy = Math.abs(vy);
+        } else if (curY >= maxTop + pad) {
+          curY = maxTop + pad;
+          vy = -Math.abs(vy);
+        }
+
+        btn.style.left = `${curX}px`;
+        btn.style.top = `${curY}px`;
+
+        moveRafId = requestAnimationFrame(updateMotion);
+      }
+
+      moveRafId = requestAnimationFrame(updateMotion);
+    }
+
+    // Expiry timeout
+    if (isCurrentDecoy) {
+      safeTimeout(handleDecoyPassed, lifetimeMs);
+    } else {
+      safeTimeout(handleMiss, lifetimeMs);
+    }
   }
 
   function scheduleNextTarget() {
     currentTargetIndex++;
     if (currentTargetIndex < totalTargets) {
       promptEl.textContent = t('gameplay.speedPrompt');
-      const pauseMs = 350 + Math.floor(Math.random() * 450);
+      const pauseMs = cfg.jitter
+        ? (300 + Math.floor(Math.random() * 900))
+        : (350 + Math.floor(Math.random() * 450));
       safeTimeout(spawnTarget, pauseMs);
     } else {
       finishGame();
@@ -237,15 +358,15 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
+    stopMovement();
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalTargets > 0 ? (hitCount / totalTargets) : 0;
     const medianRtMs = calculateMedian(reactionTimes) || 800;
 
-    const speedBonus = Math.max(0, Math.min(30, Math.round((1000 - medianRtMs) / 25)));
-    const baseScore = 30 + level * 5;
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
+    const speedBonus = Math.max(0, Math.min(20, Math.round((1000 - medianRtMs) / 25)));
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
@@ -259,7 +380,6 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Run initial countdown then start first target
   const cancelCountdown = runCountdown(root, () => {
     spawnTarget();
   }, () => isCancelled);
@@ -267,6 +387,7 @@ export function mount(root, params, onFinish) {
   return function unmount() {
     isCancelled = true;
     cancelCountdown();
+    stopMovement();
     clearAllTimeouts();
     removeTarget();
     window.removeEventListener('keydown', onKeyDown);

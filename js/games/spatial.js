@@ -1,4 +1,4 @@
-// Game: Spatial (სივრცითი — Mind Rotation)
+// Game: Spatial (სივრცითი — Mind Rotation 2D & 3D Isometric)
 import { t } from '../i18n.js';
 import {
   runCountdown,
@@ -13,6 +13,7 @@ import {
   triggerHaptic,
   triggerConfetti
 } from './base.js';
+import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
 export const id = 'spatial';
 export const domain = 'spatial';
@@ -21,43 +22,55 @@ export function defaultParams() {
   return { level: 1, trials: 10 };
 }
 
-// 12 verified asymmetric polyominoes (4 to 6 blocks)
+// 2D asymmetric polyominoes by cell count
 const POLYOMINOES = [
-  // L-tetromino
-  { name: 'L4', blocks: [[0, 0], [1, 0], [2, 0], [2, 1]] },
-  // J-tetromino
-  { name: 'J4', blocks: [[0, 1], [1, 1], [2, 1], [2, 0]] },
-  // F-pentomino
-  { name: 'F5', blocks: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]] },
-  // P-pentomino
-  { name: 'P5', blocks: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]] },
-  // L-pentomino
-  { name: 'L5', blocks: [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1]] },
-  // Y-pentomino
-  { name: 'Y5', blocks: [[0, 1], [1, 1], [2, 1], [3, 1], [1, 0]] },
-  // N-pentomino
-  { name: 'N5', blocks: [[0, 0], [1, 0], [1, 1], [2, 1], [3, 1]] },
-  // Z-pentomino
-  { name: 'Z5', blocks: [[0, 0], [1, 0], [1, 1], [1, 2], [2, 2]] },
-  // Hexomino 1
-  { name: 'H6_1', blocks: [[0, 0], [1, 0], [2, 0], [2, 1], [3, 1], [3, 2]] },
-  // Hexomino 2
-  { name: 'H6_2', blocks: [[0, 0], [1, 0], [1, 1], [1, 2], [2, 2], [2, 3]] },
-  // Hexomino 3
-  { name: 'H6_3', blocks: [[0, 0], [0, 1], [1, 1], [2, 1], [2, 2], [2, 3]] },
-  // Hexomino 4
-  { name: 'H6_4', blocks: [[0, 1], [1, 0], [1, 1], [1, 2], [2, 2], [3, 2]] }
+  // 4 blocks
+  { name: 'L4', cells: 4, blocks: [[0, 0], [1, 0], [2, 0], [2, 1]] },
+  { name: 'J4', cells: 4, blocks: [[0, 1], [1, 1], [2, 1], [2, 0]] },
+  // 5 blocks
+  { name: 'F5', cells: 5, blocks: [[1, 0], [2, 0], [0, 1], [1, 1], [1, 2]] },
+  { name: 'P5', cells: 5, blocks: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2]] },
+  { name: 'L5', cells: 5, blocks: [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1]] },
+  { name: 'Y5', cells: 5, blocks: [[0, 1], [1, 1], [2, 1], [3, 1], [1, 0]] },
+  { name: 'N5', cells: 5, blocks: [[0, 0], [1, 0], [1, 1], [2, 1], [3, 1]] },
+  { name: 'Z5', cells: 5, blocks: [[0, 0], [1, 0], [1, 1], [1, 2], [2, 2]] },
+  // 6 blocks
+  { name: 'H6_1', cells: 6, blocks: [[0, 0], [1, 0], [2, 0], [2, 1], [3, 1], [3, 2]] },
+  { name: 'H6_2', cells: 6, blocks: [[0, 0], [1, 0], [1, 1], [1, 2], [2, 2], [2, 3]] },
+  { name: 'H6_3', cells: 6, blocks: [[0, 0], [0, 1], [1, 1], [2, 1], [2, 2], [2, 3]] },
+  { name: 'H6_4', cells: 6, blocks: [[0, 1], [1, 0], [1, 1], [1, 2], [2, 2], [3, 2]] },
+  // 7 blocks
+  { name: 'H7_1', cells: 7, blocks: [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [3, 2], [2, 2]] },
+  { name: 'H7_2', cells: 7, blocks: [[0, 0], [1, 0], [2, 0], [2, 1], [2, 2], [1, 2], [0, 2]] },
+  { name: 'H7_3', cells: 7, blocks: [[0, 1], [1, 1], [2, 1], [2, 0], [3, 0], [3, 1], [3, 2]] },
+  { name: 'H7_4', cells: 7, blocks: [[0, 0], [0, 1], [1, 1], [1, 2], [2, 2], [2, 3], [3, 3]] }
+];
+
+// 3D asymmetric polycubes (Shepard-Metzler arms in 3D grid [x, y, z])
+const POLYCUBES_3D = [
+  // 4 cubes
+  { name: 'Cube4_1', cells: 4, cubes: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1]] },
+  { name: 'Cube4_2', cells: 4, cubes: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1, 1]] },
+  // 5 cubes
+  { name: 'Cube5_1', cells: 5, cubes: [[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], [2, 1, 1]] },
+  { name: 'Cube5_2', cells: 5, cubes: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 2, 0], [1, 2, 1]] },
+  { name: 'Cube5_3', cells: 5, cubes: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 1, 1], [1, 1, 2]] },
+  // 6 cubes
+  { name: 'Cube6_1', cells: 6, cubes: [[0, 0, 0], [1, 0, 0], [2, 0, 0], [2, 1, 0], [2, 1, 1], [2, 1, 2]] },
+  { name: 'Cube6_2', cells: 6, cubes: [[0, 0, 0], [1, 0, 0], [1, 1, 0], [1, 1, 1], [2, 1, 1], [2, 2, 1]] },
+  { name: 'Cube6_3', cells: 6, cubes: [[0, 0, 0], [0, 1, 0], [0, 2, 0], [1, 2, 0], [1, 2, 1], [1, 2, 2]] }
 ];
 
 export function mount(root, params, onFinish) {
-  const level = Math.min(10, Math.max(1, params.level || 1));
+  const level = clampLevel(params.level);
+  const cfg = getLevelConfig(id, level);
   const totalTrials = params.trials || 10;
   let isCancelled = false;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
-      activeTimeouts = activeTimeouts.filter(id => id !== tid);
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
       if (!isCancelled) fn();
     }, ms);
     activeTimeouts.push(tid);
@@ -81,7 +94,7 @@ export function mount(root, params, onFinish) {
   // Setup DOM container
   root.innerHTML = '';
   const container = document.createElement('div');
-  container.className = 'game-workspace spatial-game';
+  container.className = `game-workspace spatial-game ${cfg.iso3d ? 'spatial-3d-active' : ''}`;
 
   // In-Game Arcade HUD bar
   const hudBar = document.createElement('div');
@@ -127,9 +140,9 @@ export function mount(root, params, onFinish) {
   refCardEl.className = 'spatial-ref-card';
   container.appendChild(refCardEl);
 
-  // 4 Options grid
+  // Options grid (3 or 4 choices)
   const optionsGrid = document.createElement('div');
-  optionsGrid.className = 'spatial-options-grid';
+  optionsGrid.className = `spatial-options-grid choices-${cfg.choices}`;
   container.appendChild(optionsGrid);
 
   root.appendChild(container);
@@ -140,9 +153,9 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Generate SVG string for polyomino
-  function renderShapeSVG(blocks, rotationAngle = 0, isMirrored = false, size = 120) {
-    let transformed = blocks.map(([x, y]) => [isMirrored ? -x : x, y]);
+  // 2D SVG renderer for flat polyominoes
+  function renderShapeSVG(blocks, rotationAngle = 0, isMirrored = false, size = 110) {
+    const transformed = blocks.map(([x, y]) => [isMirrored ? -x : x, y]);
 
     let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
     transformed.forEach(([x, y]) => {
@@ -152,7 +165,7 @@ export function mount(root, params, onFinish) {
       if (y > maxY) maxY = y;
     });
 
-    const blockSize = 20;
+    const blockSize = Math.min(20, Math.floor((size - 24) / Math.max(maxX - minX + 1, maxY - minY + 1)));
     const padding = 2;
     const shapeW = (maxX - minX + 1) * blockSize;
     const shapeH = (maxY - minY + 1) * blockSize;
@@ -165,7 +178,7 @@ export function mount(root, params, onFinish) {
     const rects = transformed.map(([x, y]) => {
       const rx = offX + (x - minX) * blockSize;
       const ry = offY + (y - minY) * blockSize;
-      return `<rect x="${rx + padding}" y="${ry + padding}" width="${blockSize - padding * 2}" height="${blockSize - padding * 2}" rx="5" ry="5" class="poly-square" />`;
+      return `<rect x="${rx + padding}" y="${ry + padding}" width="${blockSize - padding * 2}" height="${blockSize - padding * 2}" rx="4" ry="4" class="poly-square" />`;
     }).join('');
 
     return `
@@ -177,54 +190,213 @@ export function mount(root, params, onFinish) {
     `;
   }
 
-  function pickRotationAngle() {
-    if (level <= 3) {
-      const angles = [90, 180, 270];
-      return angles[Math.floor(Math.random() * angles.length)];
-    } else {
-      const angles = [30, 60, 120, 150, 210, 240, 300, 330];
-      return angles[Math.floor(Math.random() * angles.length)];
+  // 3D Isometric SVG renderer for Shepard-Metzler cubes (3 face shades per cube, sorted by depth)
+  function renderIso3dSVG(cubes, yRotDeg = 0, isMirrored = false, size = 110) {
+    // 1. Transform: rotate around Y axis and optionally reflect
+    const rad = (yRotDeg * Math.PI) / 180;
+    const cosR = Math.cos(rad);
+    const sinR = Math.sin(rad);
+
+    const transformed = cubes.map(([x, y, z]) => {
+      const rx = isMirrored ? -x : x;
+      const rotX = Math.round(rx * cosR + z * sinR);
+      const rotZ = Math.round(-rx * sinR + z * cosR);
+      return [rotX, y, rotZ];
+    });
+
+    // 2. Sort cubes back-to-front (depth = x + z ascending, then y ascending)
+    const sorted = [...transformed].sort((a, b) => {
+      const depthA = (a[0] + a[2]) * 100 + a[1];
+      const depthB = (b[0] + b[2]) * 100 + b[1];
+      return depthA - depthB;
+    });
+
+    // 3. Compute 2D isometric projected coordinates
+    const cubeSize = Math.max(12, Math.floor(size / 6));
+    const cos30 = 0.866025;
+    const sin30 = 0.5;
+
+    function project(x, y, z) {
+      return [
+        (x - z) * cos30 * cubeSize,
+        (x + z) * sin30 * cubeSize - y * cubeSize
+      ];
     }
+
+    // Find bounding box to center in SVG viewbox
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    sorted.forEach(([x, y, z]) => {
+      // Check vertices of the cube
+      const corners = [
+        project(x, y, z),
+        project(x + 1, y, z),
+        project(x, y + 1, z),
+        project(x + 1, y + 1, z + 1)
+      ];
+      corners.forEach(([px, py]) => {
+        if (px < minX) minX = px;
+        if (px > maxX) maxX = px;
+        if (py < minY) minY = py;
+        if (py > maxY) maxY = py;
+      });
+    });
+
+    const cx = size / 2;
+    const cy = size / 2;
+    const offsetX = cx - (minX + maxX) / 2;
+    const offsetY = cy - (minY + maxY) / 2;
+
+    // 4. Render 3 faces for each cube in painter's order
+    const facePolys = sorted.map(([x, y, z]) => {
+      // Vertices in 2D
+      const pTop0 = project(x, y + 1, z);
+      const pTop1 = project(x + 1, y + 1, z);
+      const pTop2 = project(x + 1, y + 1, z + 1);
+      const pTop3 = project(x, y + 1, z + 1);
+
+      const pLeft0 = project(x, y, z + 1);
+      const pLeft1 = project(x, y + 1, z + 1);
+      const pLeft2 = project(x + 1, y + 1, z + 1);
+      const pLeft3 = project(x + 1, y, z + 1);
+
+      const pRight0 = project(x + 1, y, z + 1);
+      const pRight1 = project(x + 1, y + 1, z + 1);
+      const pRight2 = project(x + 1, y + 1, z);
+      const pRight3 = project(x + 1, y, z);
+
+      function fmtPts(pts) {
+        return pts.map(([px, py]) => `${(px + offsetX).toFixed(1)},${(py + offsetY).toFixed(1)}`).join(' ');
+      }
+
+      // Top face: light blue (#93c5fd)
+      // Left face: medium blue (#3b82f6)
+      // Right face: dark blue (#1d4ed8)
+      return `
+        <polygon points="${fmtPts([pTop0, pTop1, pTop2, pTop3])}" fill="#93c5fd" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round" />
+        <polygon points="${fmtPts([pLeft0, pLeft1, pLeft2, pLeft3])}" fill="#3b82f6" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round" />
+        <polygon points="${fmtPts([pRight0, pRight1, pRight2, pRight3])}" fill="#1d4ed8" stroke="#ffffff" stroke-width="1.2" stroke-linejoin="round" />
+      `;
+    }).join('');
+
+    return `
+      <svg class="spatial-svg iso3d" viewBox="0 0 ${size} ${size}" width="${size}" height="${size}" aria-hidden="true">
+        ${facePolys}
+      </svg>
+    `;
+  }
+
+  function pickAngle(angles) {
+    return angles[Math.floor(Math.random() * angles.length)];
   }
 
   function generateTrial() {
-    const baseIdx = Math.floor(Math.random() * POLYOMINOES.length);
-    const basePoly = POLYOMINOES[baseIdx];
+    if (cfg.iso3d) {
+      // 3D Isometric Trial
+      const targetCells = cfg.cells || 4;
+      const candidates = POLYCUBES_3D.filter(p => p.cells <= targetCells);
+      const pool = candidates.length > 0 ? candidates : POLYCUBES_3D;
+      const baseObj = pool[Math.floor(Math.random() * pool.length)];
 
-    const targetAngle = pickRotationAngle();
-    const distractorAngle1 = pickRotationAngle();
-    let distractorAngle2 = pickRotationAngle();
-    if (distractorAngle2 === distractorAngle1) {
-      distractorAngle2 = (distractorAngle1 + 90) % 360;
+      const angles = cfg.angles || [90, 180, 270];
+      const correctAngle = pickAngle(angles);
+
+      const options = [];
+      // 1 Correct option (rotated copy, no mirror)
+      options.push({
+        isCorrect: true,
+        render: (sz) => renderIso3dSVG(baseObj.cubes, correctAngle, false, sz)
+      });
+
+      // Mirror distractors
+      const numMirrors = cfg.mirrorDistractors || 2;
+      for (let m = 0; m < numMirrors; m++) {
+        const mirrorAngle = pickAngle([0, ...angles]);
+        options.push({
+          isCorrect: false,
+          render: (sz) => renderIso3dSVG(baseObj.cubes, mirrorAngle, true, sz)
+        });
+      }
+
+      // Additional distractor (from other shape or different mirror angle)
+      while (options.length < cfg.choices) {
+        const otherPool = POLYCUBES_3D.filter(p => p.name !== baseObj.name);
+        const otherObj = otherPool.length > 0 ? otherPool[Math.floor(Math.random() * otherPool.length)] : baseObj;
+        const randAngle = pickAngle(angles);
+        options.push({
+          isCorrect: false,
+          render: (sz) => renderIso3dSVG(otherObj.cubes, randAngle, true, sz)
+        });
+      }
+
+      options.sort(() => Math.random() - 0.5);
+
+      return {
+        isIso3d: true,
+        refRender: (sz) => renderIso3dSVG(baseObj.cubes, 0, false, sz),
+        options
+      };
+
+    } else {
+      // 2D Polyomino Trial
+      const targetCells = cfg.cells || 4;
+      const candidates = POLYOMINOES.filter(p => Math.abs(p.cells - targetCells) <= 1);
+      const pool = candidates.length > 0 ? candidates : POLYOMINOES;
+      const baseObj = pool[Math.floor(Math.random() * pool.length)];
+
+      const angles = cfg.angles || [90, 180, 270];
+      const correctAngle = pickAngle(angles);
+
+      const options = [];
+      // 1 Correct option (rotated copy, no mirror)
+      options.push({
+        isCorrect: true,
+        render: (sz) => renderShapeSVG(baseObj.blocks, correctAngle, false, sz)
+      });
+
+      // Mirror distractors
+      const numMirrors = cfg.mirrorDistractors || 1;
+      for (let m = 0; m < numMirrors; m++) {
+        const mirrorAngle = pickAngle(angles);
+        options.push({
+          isCorrect: false,
+          render: (sz) => renderShapeSVG(baseObj.blocks, mirrorAngle, true, sz)
+        });
+      }
+
+      // Other shape distractor
+      while (options.length < cfg.choices) {
+        const otherPool = POLYOMINOES.filter(p => p.name !== baseObj.name);
+        const otherObj = otherPool[Math.floor(Math.random() * otherPool.length)];
+        const otherAngle = pickAngle(angles);
+        options.push({
+          isCorrect: false,
+          render: (sz) => renderShapeSVG(otherObj.blocks, otherAngle, Math.random() < 0.5, sz)
+        });
+      }
+
+      options.sort(() => Math.random() - 0.5);
+
+      return {
+        isIso3d: false,
+        refRender: (sz) => renderShapeSVG(baseObj.blocks, 0, false, sz),
+        options
+      };
     }
-
-    const otherCandidates = POLYOMINOES.filter((_, idx) => idx !== baseIdx);
-    const otherPoly = otherCandidates[Math.floor(Math.random() * otherCandidates.length)];
-    const distractorAngle3 = pickRotationAngle();
-
-    const options = [
-      { id: 'correct', blocks: basePoly.blocks, angle: targetAngle, mirrored: false, isCorrect: true },
-      { id: 'mirror1', blocks: basePoly.blocks, angle: distractorAngle1, mirrored: true, isCorrect: false },
-      { id: 'mirror2', blocks: basePoly.blocks, angle: distractorAngle2, mirrored: true, isCorrect: false },
-      { id: 'other', blocks: otherPoly.blocks, angle: distractorAngle3, mirrored: false, isCorrect: false }
-    ];
-
-    options.sort(() => Math.random() - 0.5);
-
-    return { basePoly, options };
   }
 
   function renderTrial(trial) {
     currentOptionButtons = [];
 
-    // Render reference shape
+    // Reference shape
     refCardEl.innerHTML = `
       <span class="ref-label">${t('spatial.refLabel')}</span>
-      ${renderShapeSVG(trial.basePoly.blocks, 0, false, 120)}
+      ${trial.refRender(120)}
     `;
 
-    // Render options
+    // Options grid
     optionsGrid.innerHTML = '';
+    const optionSize = cfg.choices === 3 ? 84 : 96;
+
     trial.options.forEach((opt, idx) => {
       if (opt.isCorrect) {
         currentCorrectId = idx;
@@ -239,7 +411,7 @@ export function mount(root, params, onFinish) {
 
       btn.innerHTML = `
         <span class="key-hint">${idx + 1}</span>
-        ${renderShapeSVG(opt.blocks, opt.angle, opt.mirrored, 96)}
+        ${opt.render(optionSize)}
       `;
 
       btn.addEventListener('click', () => handleChoice(opt.isCorrect, btn));
@@ -251,7 +423,6 @@ export function mount(root, params, onFinish) {
     trialActive = true;
   }
 
-  // Keyboard shortcut listener: 1, 2, 3, 4
   function onKeyDown(e) {
     if (!trialActive) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
@@ -297,7 +468,6 @@ export function mount(root, params, onFinish) {
       triggerScreenShake(container);
 
       if (btn) btn.classList.add('choice-wrong');
-      // Highlight the correct option
       const correctBtn = currentOptionButtons[currentCorrectId];
       if (correctBtn) correctBtn.classList.add('choice-hint');
     }
@@ -326,11 +496,10 @@ export function mount(root, params, onFinish) {
     triggerConfetti(root);
 
     const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 2500;
+    const medianRtMs = calculateMedian(reactionTimes) || 1600;
 
-    const speedBonus = Math.max(0, Math.min(25, Math.round((3500 - medianRtMs) / 60)));
-    const baseScore = 30 + level * 5;
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
+    const speedBonus = Math.max(0, Math.min(20, Math.round((2500 - medianRtMs) / 50)));
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
@@ -344,7 +513,6 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Run initial countdown then start first trial
   const cancelCountdown = runCountdown(root, () => {
     startTrial();
   }, () => isCancelled);

@@ -13,6 +13,7 @@ import {
   triggerHaptic,
   triggerConfetti
 } from './base.js';
+import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
 export const id = 'logic';
 export const domain = 'logic';
@@ -22,14 +23,15 @@ export function defaultParams() {
 }
 
 export function mount(root, params, onFinish) {
-  const level = Math.min(10, Math.max(1, params.level || 1));
+  const level = clampLevel(params.level);
+  const cfg = getLevelConfig(id, level);
   const totalPuzzles = params.trials || 10;
   let isCancelled = false;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
-      activeTimeouts = activeTimeouts.filter(id => id !== tid);
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
       if (!isCancelled) fn();
     }, ms);
     activeTimeouts.push(tid);
@@ -101,9 +103,9 @@ export function mount(root, params, onFinish) {
   sequenceEl.setAttribute('aria-label', t('gameplay.logicPrompt'));
   container.appendChild(sequenceEl);
 
-  // Options grid (4 choices)
+  // Options grid (4 or 5 choices)
   const optionsGrid = document.createElement('div');
-  optionsGrid.className = 'logic-options-grid';
+  optionsGrid.className = `logic-options-grid ${cfg.choices === 5 ? 'choices-5' : ''}`;
   container.appendChild(optionsGrid);
 
   root.appendChild(container);
@@ -114,95 +116,183 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Generate sequence based on level rules
   function generatePuzzle() {
-    let sequence = [];
-    let target = 0;
+    const modes = cfg.modes || ['arith'];
+    const chosenMode = modes[Math.floor(Math.random() * modes.length)];
+    const termsCount = cfg.terms || 4;
 
-    if (level <= 3) {
-      // Level 1-3: Arithmetic +a or -a
-      const step = (Math.random() < 0.25 ? -1 : 1) * (Math.floor(Math.random() * 7) + 2);
-      const start = Math.floor(Math.random() * 20) + 1;
-      const termsCount = 4;
-      for (let i = 0; i < termsCount; i++) {
-        sequence.push(start + i * step);
+    let fullSeries = [];
+    let stepForDistractor = 2;
+
+    switch (chosenMode) {
+      case 'arith': {
+        const step = Math.floor(Math.random() * 7) + 2;
+        stepForDistractor = step;
+        const start = Math.floor(Math.random() * 20) + 1;
+        for (let i = 0; i <= termsCount; i++) {
+          fullSeries.push(start + i * step);
+        }
+        break;
       }
-      target = start + termsCount * step;
-    } else if (level <= 6) {
-      // Level 4-6: Geometric *a or Alternating +a, -b
-      const useGeometric = Math.random() < 0.45;
-      if (useGeometric) {
+
+      case 'arith_neg': {
+        const sign = Math.random() < 0.5 ? -1 : 1;
+        const step = sign * (Math.floor(Math.random() * 7) + 2);
+        stepForDistractor = Math.abs(step);
+        const start = sign < 0 ? (Math.floor(Math.random() * 25) + 30) : (Math.floor(Math.random() * 15) + 1);
+        for (let i = 0; i <= termsCount; i++) {
+          fullSeries.push(start + i * step);
+        }
+        break;
+      }
+
+      case 'geometric': {
         const mult = Math.random() < 0.7 ? 2 : 3;
-        const start = Math.floor(Math.random() * 4) + 1;
-        const termsCount = 4;
+        stepForDistractor = mult;
+        const start = Math.floor(Math.random() * 3) + 1;
         let curr = start;
-        for (let i = 0; i < termsCount; i++) {
-          sequence.push(curr);
+        for (let i = 0; i <= termsCount; i++) {
+          fullSeries.push(curr);
           curr *= mult;
         }
-        target = curr;
-      } else {
-        // Alternating +a, -b
-        const add = Math.floor(Math.random() * 6) + 4;
+        break;
+      }
+
+      case 'alternating': {
+        const add = Math.floor(Math.random() * 5) + 3;
         const sub = Math.floor(Math.random() * 3) + 1;
-        let curr = Math.floor(Math.random() * 15) + 5;
-        const termsCount = 5;
-        for (let i = 0; i < termsCount; i++) {
-          sequence.push(curr);
+        stepForDistractor = add;
+        let curr = Math.floor(Math.random() * 15) + 10;
+        for (let i = 0; i <= termsCount; i++) {
+          fullSeries.push(curr);
           if (i % 2 === 0) curr += add;
           else curr -= sub;
         }
-        target = curr;
+        break;
       }
-    } else {
-      // Level 7-10: Fibonacci-like, Interleaved rules, or Quadratic/second differences
-      const mode = Math.random();
-      if (mode < 0.35) {
-        // Fibonacci-like
-        const a = Math.floor(Math.random() * 4) + 1;
-        const b = Math.floor(Math.random() * 4) + 2;
-        sequence = [a, b, a + b, a + 2 * b, 2 * a + 3 * b];
-        target = sequence[3] + sequence[4];
-      } else if (mode < 0.7) {
-        // Interleaved: even indices +a, odd indices -b
-        const a1 = Math.floor(Math.random() * 5) + 2;
-        const b1 = Math.floor(Math.random() * 10) + 40;
-        const stepA = Math.floor(Math.random() * 3) + 2;
-        const stepB = Math.floor(Math.random() * 4) + 2;
-        sequence = [a1, b1, a1 + stepA, b1 - stepB, a1 + 2 * stepA, b1 - 2 * stepB];
-        target = a1 + 3 * stepA;
-      } else {
-        // Second difference
-        const start = Math.floor(Math.random() * 10) + 1;
+
+      case 'fibonacci': {
+        const a = Math.floor(Math.random() * 3) + 1;
+        const b = Math.floor(Math.random() * 3) + 1;
+        fullSeries = [a, b];
+        for (let i = 2; i <= termsCount; i++) {
+          fullSeries.push(fullSeries[i - 1] + fullSeries[i - 2]);
+        }
+        stepForDistractor = fullSeries[fullSeries.length - 2];
+        break;
+      }
+
+      case 'secondDiff': {
+        const start = Math.floor(Math.random() * 8) + 1;
         const diffStart = Math.floor(Math.random() * 3) + 1;
+        stepForDistractor = diffStart;
         let curr = start;
         let diff = diffStart;
-        for (let i = 0; i < 5; i++) {
-          sequence.push(curr);
+        for (let i = 0; i <= termsCount; i++) {
+          fullSeries.push(curr);
           curr += diff;
           diff += 1;
         }
-        target = curr;
+        break;
+      }
+
+      case 'interleaved': {
+        const a = Math.floor(Math.random() * 5) + 2;
+        const b = Math.floor(Math.random() * 10) + 35;
+        const stepA = Math.floor(Math.random() * 4) + 2;
+        const stepB = Math.floor(Math.random() * 3) + 2;
+        stepForDistractor = stepA;
+        fullSeries = [];
+        for (let i = 0; i <= termsCount; i++) {
+          if (i % 2 === 0) {
+            fullSeries.push(a + Math.floor(i / 2) * stepA);
+          } else {
+            fullSeries.push(b - Math.floor(i / 2) * stepB);
+          }
+        }
+        break;
+      }
+
+      case 'powers': {
+        const k = Math.floor(Math.random() * 4);
+        const isCube = Math.random() < 0.25;
+        stepForDistractor = 2;
+        fullSeries = [];
+        const startN = Math.floor(Math.random() * 2) + 1;
+        for (let i = 0; i <= termsCount; i++) {
+          const n = startN + i;
+          fullSeries.push((isCube ? n * n * n : n * n) + k);
+        }
+        break;
+      }
+
+      default: {
+        // Fallback to arithmetic
+        const step = Math.floor(Math.random() * 5) + 2;
+        stepForDistractor = step;
+        const start = Math.floor(Math.random() * 15) + 1;
+        for (let i = 0; i <= termsCount; i++) {
+          fullSeries.push(start + i * step);
+        }
       }
     }
 
-    // Generate 3 unique distractors
-    const distractors = new Set();
-    const offsets = [1, -1, 2, -2, 3, -3, 5, -5, 10, -10];
-    offsets.sort(() => Math.random() - 0.5);
+    // Determine missing position
+    const isMissingMiddle = chosenMode === 'missingMiddle' || (modes.includes('missingMiddle') && Math.random() < 0.6);
+    let target = 0;
+    let sequenceItems = [];
 
-    for (const off of offsets) {
-      const candidate = target + off;
+    if (isMissingMiddle && fullSeries.length >= 5) {
+      // Missing term is placed in the middle
+      const missingIdx = Math.floor(fullSeries.length / 2);
+      target = fullSeries[missingIdx];
+      sequenceItems = fullSeries.slice(0, termsCount).map((val, idx) => (idx === missingIdx ? '?' : val));
+    } else {
+      // Normal: missing term is at the end
+      target = fullSeries[termsCount];
+      sequenceItems = fullSeries.slice(0, termsCount);
+      sequenceItems.push('?');
+    }
+
+    // Generate unique plausible distractors
+    const numChoices = cfg.choices || 4;
+    const numDistractors = numChoices - 1;
+    const distractors = new Set();
+    const candidateDeltas = [
+      stepForDistractor,
+      -stepForDistractor,
+      1,
+      -1,
+      2,
+      -2,
+      stepForDistractor * 2,
+      -stepForDistractor * 2,
+      3,
+      -3,
+      5,
+      -5
+    ];
+
+    for (const d of candidateDeltas) {
+      const candidate = target + d;
       if (candidate !== target && !distractors.has(candidate)) {
         distractors.add(candidate);
       }
-      if (distractors.size === 3) break;
+      if (distractors.size === numDistractors) break;
     }
 
-    // Combine and shuffle options
+    let fallbackDelta = 4;
+    while (distractors.size < numDistractors) {
+      const candidate = target + fallbackDelta;
+      if (candidate !== target && !distractors.has(candidate)) {
+        distractors.add(candidate);
+      }
+      fallbackDelta = fallbackDelta > 0 ? -fallbackDelta : -fallbackDelta + 1;
+    }
+
     const options = [target, ...distractors].sort(() => Math.random() - 0.5);
 
-    return { sequence, target, options };
+    return { sequenceItems, target, options, isMissingMiddle };
   }
 
   function renderPuzzle(puzzle) {
@@ -211,17 +301,17 @@ export function mount(root, params, onFinish) {
 
     // Render sequence row
     sequenceEl.innerHTML = '';
-    puzzle.sequence.forEach(num => {
-      const item = document.createElement('div');
-      item.className = 'sequence-item';
-      item.textContent = `${num}`;
-      sequenceEl.appendChild(item);
+    puzzle.sequenceItems.forEach(item => {
+      const div = document.createElement('div');
+      if (item === '?') {
+        div.className = 'sequence-item sequence-item-mystery';
+        div.textContent = '?';
+      } else {
+        div.className = 'sequence-item';
+        div.textContent = `${item}`;
+      }
+      sequenceEl.appendChild(div);
     });
-
-    const mystery = document.createElement('div');
-    mystery.className = 'sequence-item sequence-item-mystery';
-    mystery.textContent = '?';
-    sequenceEl.appendChild(mystery);
 
     // Render options
     optionsGrid.innerHTML = '';
@@ -252,10 +342,9 @@ export function mount(root, params, onFinish) {
     puzzleActive = true;
   }
 
-  // Keyboard shortcut listener: 1, 2, 3, 4
   function onKeyDown(e) {
     if (!puzzleActive) return;
-    if (['1', '2', '3', '4'].includes(e.key)) {
+    if (['1', '2', '3', '4', '5'].includes(e.key)) {
       e.preventDefault();
       const idx = parseInt(e.key, 10) - 1;
       const btn = currentButtons[idx];
@@ -299,15 +388,12 @@ export function mount(root, params, onFinish) {
       triggerScreenShake(container);
 
       if (btn) btn.classList.add('choice-wrong');
-      // Highlight correct button
-      currentButtons.forEach(b => {
-        if (parseInt(b.dataset.value, 10) === currentTargetNumber) {
-          b.classList.add('choice-hint');
-        }
-      });
+
+      const correctBtn = currentButtons.find(b => parseInt(b.dataset.value, 10) === currentTargetNumber);
+      if (correctBtn) correctBtn.classList.add('choice-hint');
     }
 
-    safeTimeout(nextPuzzle, 450);
+    safeTimeout(nextPuzzle, 500);
   }
 
   function startPuzzle() {
@@ -331,11 +417,10 @@ export function mount(root, params, onFinish) {
     triggerConfetti(root);
 
     const correctRatio = totalPuzzles > 0 ? (correctCount / totalPuzzles) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 2000;
+    const medianRtMs = calculateMedian(reactionTimes) || 1600;
 
-    const speedBonus = Math.max(0, Math.min(25, Math.round((2800 - medianRtMs) / 50)));
-    const baseScore = 30 + level * 5;
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
+    const speedBonus = Math.max(0, Math.min(20, Math.round((2500 - medianRtMs) / 50)));
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
@@ -349,7 +434,6 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Run initial countdown then start first puzzle
   const cancelCountdown = runCountdown(root, () => {
     startPuzzle();
   }, () => isCancelled);

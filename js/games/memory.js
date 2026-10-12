@@ -1,4 +1,4 @@
-// Game: Memory (დამახსოვრება — Grid Recall)
+// Game: Memory (დამახსოვრება — Grid Recall & Sequence Memory)
 import { t } from '../i18n.js';
 import {
   runCountdown,
@@ -13,6 +13,7 @@ import {
   triggerHaptic,
   triggerConfetti
 } from './base.js';
+import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
 export const id = 'memory';
 export const domain = 'memory';
@@ -22,14 +23,15 @@ export function defaultParams() {
 }
 
 export function mount(root, params, onFinish) {
-  const level = Math.min(10, Math.max(1, params.level || 1));
+  const level = clampLevel(params.level);
+  const cfg = getLevelConfig(id, level);
   const totalRounds = params.trials || 8;
   let isCancelled = false;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
-      activeTimeouts = activeTimeouts.filter(id => id !== tid);
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
       if (!isCancelled) fn();
     }, ms);
     activeTimeouts.push(tid);
@@ -41,16 +43,11 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
-  // Grid size based on level
-  // level 1-3: 3x3; 4-6: 4x4; 7-10: 5x5
-  const gridSize = level <= 3 ? 3 : (level <= 6 ? 4 : 5);
+  const gridSize = cfg.grid;
   const totalTiles = gridSize * gridSize;
-
-  // N highlighted tiles: N = level + 2, min 3
-  const nTargets = Math.min(totalTiles - 2, Math.max(3, level + 2));
-
-  // Flash duration: 1200 - level * 80 ms
-  const flashMs = Math.max(350, 1200 - level * 80);
+  const nTargets = cfg.targets;
+  const flashMs = cfg.flashMs;
+  const isSequence = !!cfg.sequence;
 
   // Score and state tracker
   const tracker = new ScoreTracker(120);
@@ -59,7 +56,9 @@ export function mount(root, params, onFinish) {
   const reactionTimes = [];
   let roundStartTime = 0;
   let targetIndices = new Set();
+  let targetSequence = [];
   let selectedIndices = new Set();
+  let seqTapIndex = 0;
   let roundActive = false;
 
   // Setup DOM container
@@ -117,21 +116,23 @@ export function mount(root, params, onFinish) {
 
   root.appendChild(container);
 
-  // Helper: notify UI of round progress
   function notifyRoundProgress() {
     if (params.onProgress) {
       params.onProgress(currentRound + 1, totalRounds);
     }
   }
 
-  // Generate N random unique tiles
   function pickRandomTargets() {
-    const targets = new Set();
-    while (targets.size < nTargets) {
+    const list = [];
+    const used = new Set();
+    while (list.length < nTargets) {
       const idx = Math.floor(Math.random() * totalTiles);
-      targets.add(idx);
+      if (!used.has(idx)) {
+        used.add(idx);
+        list.push(idx);
+      }
     }
-    return targets;
+    return list;
   }
 
   function renderGrid() {
@@ -162,59 +163,116 @@ export function mount(root, params, onFinish) {
     if (!roundActive || selectedIndices.has(index)) return;
     selectedIndices.add(index);
 
-    if (targetIndices.has(index)) {
-      // Correct tile clicked
-      btn.classList.add('tile-correct');
-      triggerHaptic('light');
+    if (isSequence) {
+      // Sequence recall mode: must tap in exact order
+      if (index === targetSequence[seqTapIndex]) {
+        // Correct step in sequence
+        btn.textContent = `${seqTapIndex + 1}`;
+        btn.classList.add('tile-correct', 'sequence-hit');
+        triggerHaptic('light');
+        seqTapIndex++;
 
-      // Check if all targets found in this round
-      if (selectedIndices.size === targetIndices.size) {
-        roundActive = false;
-        const rt = performance.now() - roundStartTime;
-        reactionTimes.push(rt);
-        correctRounds++;
+        if (seqTapIndex === targetSequence.length) {
+          // Completed full sequence
+          roundActive = false;
+          const rt = performance.now() - roundStartTime;
+          reactionTimes.push(rt);
+          correctRounds++;
 
-        const res = tracker.registerHit(rt, flashMs * 3);
-        updateHUD(res.multiplier);
-        playCorrect(res.combo);
-        if (res.multiplier > 1 && res.combo % 3 === 0) {
-          playComboMilestone(res.multiplier);
+          const res = tracker.registerHit(rt, flashMs * targetSequence.length * 2);
+          updateHUD(res.multiplier);
+          playCorrect(res.combo);
+          if (res.multiplier > 1 && res.combo % 3 === 0) {
+            playComboMilestone(res.multiplier);
+          }
+
+          showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
+
+          promptEl.textContent = '✓';
+          promptEl.className = 'game-instruction-banner text-ok';
+
+          safeTimeout(nextRound, 650);
+        } else {
+          // Correct intermediate step
+          playCorrect(tracker.combo + 1);
+          showFloatingScore(btn, `+25`);
         }
-
-        showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
-
-        promptEl.textContent = '✓';
-        promptEl.className = 'game-instruction-banner text-ok';
-
-        safeTimeout(nextRound, 650);
       } else {
-        // Correct partial tile
-        playCorrect(tracker.combo + 1);
-        showFloatingScore(btn, `+25`);
+        // Tapped wrong tile / out of sequence order
+        roundActive = false;
+        btn.classList.add('tile-wrong');
+        triggerHaptic('error');
+        triggerScreenShake(container);
+        playWrong();
+
+        const res = tracker.registerMiss();
+        updateHUD(res.multiplier);
+
+        // Reveal sequence numbers on targets
+        const buttons = gridEl.querySelectorAll('.memory-tile');
+        targetSequence.forEach((idx, step) => {
+          buttons[idx].textContent = `${step + 1}`;
+          if (!buttons[idx].classList.contains('tile-correct')) {
+            buttons[idx].classList.add('tile-missed');
+          }
+        });
+
+        promptEl.textContent = '✕';
+        promptEl.className = 'game-instruction-banner text-danger';
+
+        safeTimeout(nextRound, 900);
       }
     } else {
-      // Wrong tile clicked
-      roundActive = false;
-      btn.classList.add('tile-wrong');
-      triggerHaptic('error');
-      triggerScreenShake(container);
-      playWrong();
+      // Standard grid recall mode: any order
+      if (targetIndices.has(index)) {
+        btn.classList.add('tile-correct');
+        triggerHaptic('light');
 
-      const res = tracker.registerMiss();
-      updateHUD(res.multiplier);
+        if (selectedIndices.size === targetIndices.size) {
+          roundActive = false;
+          const rt = performance.now() - roundStartTime;
+          reactionTimes.push(rt);
+          correctRounds++;
 
-      // Reveal missed targets
-      const buttons = gridEl.querySelectorAll('.memory-tile');
-      targetIndices.forEach(idx => {
-        if (!selectedIndices.has(idx)) {
-          buttons[idx].classList.add('tile-missed');
+          const res = tracker.registerHit(rt, flashMs * 3);
+          updateHUD(res.multiplier);
+          playCorrect(res.combo);
+          if (res.multiplier > 1 && res.combo % 3 === 0) {
+            playComboMilestone(res.multiplier);
+          }
+
+          showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
+
+          promptEl.textContent = '✓';
+          promptEl.className = 'game-instruction-banner text-ok';
+
+          safeTimeout(nextRound, 650);
+        } else {
+          playCorrect(tracker.combo + 1);
+          showFloatingScore(btn, `+25`);
         }
-      });
+      } else {
+        roundActive = false;
+        btn.classList.add('tile-wrong');
+        triggerHaptic('error');
+        triggerScreenShake(container);
+        playWrong();
 
-      promptEl.textContent = '✕';
-      promptEl.className = 'game-instruction-banner text-danger';
+        const res = tracker.registerMiss();
+        updateHUD(res.multiplier);
 
-      safeTimeout(nextRound, 900);
+        const buttons = gridEl.querySelectorAll('.memory-tile');
+        targetIndices.forEach(idx => {
+          if (!selectedIndices.has(idx)) {
+            buttons[idx].classList.add('tile-missed');
+          }
+        });
+
+        promptEl.textContent = '✕';
+        promptEl.className = 'game-instruction-banner text-danger';
+
+        safeTimeout(nextRound, 900);
+      }
     }
   }
 
@@ -223,34 +281,68 @@ export function mount(root, params, onFinish) {
     notifyRoundProgress();
     roundActive = false;
     selectedIndices.clear();
-    targetIndices = pickRandomTargets();
+    seqTapIndex = 0;
 
-    // Reset tile visual states
+    targetSequence = pickRandomTargets();
+    targetIndices = new Set(targetSequence);
+
     renderGrid();
     promptEl.textContent = t('gameplay.tapWhenReady');
     promptEl.className = 'game-instruction-banner';
 
-    // Flash phase
-    safeTimeout(() => {
-      if (isCancelled) return;
-      const buttons = gridEl.querySelectorAll('.memory-tile');
-      targetIndices.forEach(idx => {
-        buttons[idx].classList.add('tile-flash');
-      });
-
-      // End flash phase
+    if (isSequence) {
+      // Flash sequence: light up one tile at a time with 150ms gap
       safeTimeout(() => {
         if (isCancelled) return;
-        targetIndices.forEach(idx => {
-          buttons[idx].classList.remove('tile-flash');
+        const buttons = gridEl.querySelectorAll('.memory-tile');
+        const gapMs = 150;
+
+        targetSequence.forEach((targetIdx, step) => {
+          const onDelay = step * (flashMs + gapMs);
+          const offDelay = onDelay + flashMs;
+
+          safeTimeout(() => {
+            if (isCancelled) return;
+            buttons[targetIdx].classList.add('tile-flash');
+          }, onDelay);
+
+          safeTimeout(() => {
+            if (isCancelled) return;
+            buttons[targetIdx].classList.remove('tile-flash');
+          }, offDelay);
         });
 
-        // Interactive phase
-        roundActive = true;
-        roundStartTime = performance.now();
-        promptEl.textContent = t('games.desc.memory');
-      }, flashMs);
-    }, 350);
+        // After entire sequence flashes, start interactive phase
+        const totalFlashDuration = targetSequence.length * (flashMs + gapMs);
+        safeTimeout(() => {
+          if (isCancelled) return;
+          roundActive = true;
+          roundStartTime = performance.now();
+          promptEl.textContent = t('games.desc.memory');
+        }, totalFlashDuration);
+      }, 350);
+
+    } else {
+      // Standard mode: flash all targets at once
+      safeTimeout(() => {
+        if (isCancelled) return;
+        const buttons = gridEl.querySelectorAll('.memory-tile');
+        targetIndices.forEach(idx => {
+          buttons[idx].classList.add('tile-flash');
+        });
+
+        safeTimeout(() => {
+          if (isCancelled) return;
+          targetIndices.forEach(idx => {
+            buttons[idx].classList.remove('tile-flash');
+          });
+
+          roundActive = true;
+          roundStartTime = performance.now();
+          promptEl.textContent = t('games.desc.memory');
+        }, flashMs);
+      }, 350);
+    }
   }
 
   function nextRound() {
@@ -268,10 +360,8 @@ export function mount(root, params, onFinish) {
     const correctRatio = totalRounds > 0 ? (correctRounds / totalRounds) : 0;
     const medianRtMs = calculateMedian(reactionTimes) || 1200;
 
-    // Score scales with level and speed
     const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 50)));
-    const baseScore = 30 + level * 5;
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
@@ -285,12 +375,10 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Run initial countdown then start first round
   const cancelCountdown = runCountdown(root, () => {
     startRound();
   }, () => isCancelled);
 
-  // Return unmount cleanup
   return function unmount() {
     isCancelled = true;
     cancelCountdown();

@@ -13,6 +13,7 @@ import {
   triggerHaptic,
   triggerConfetti
 } from './base.js';
+import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
 export const id = 'attention';
 export const domain = 'attention';
@@ -31,14 +32,15 @@ const COLOR_HEX = {
 };
 
 export function mount(root, params, onFinish) {
-  const level = Math.min(10, Math.max(1, params.level || 1));
+  const level = clampLevel(params.level);
+  const cfg = getLevelConfig(id, level);
   const totalTrials = params.trials || 20;
   let isCancelled = false;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
-      activeTimeouts = activeTimeouts.filter(id => id !== tid);
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
       if (!isCancelled) fn();
     }, ms);
     activeTimeouts.push(tid);
@@ -50,9 +52,7 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
-  // Per-trial limit: 3000 - level * 150 ms
-  const trialLimitMs = Math.max(1200, 3000 - level * 150);
-
+  const trialLimitMs = cfg.limitMs;
   const tracker = new ScoreTracker(100);
   let currentTrial = 0;
   let correctCount = 0;
@@ -61,6 +61,7 @@ export function mount(root, params, onFinish) {
   let currentTargetColor = null;
   let trialActive = false;
   let timerInterval = null;
+  let currentDisplayOrder = [...COLOR_KEYS];
 
   // Setup DOM container
   root.innerHTML = '';
@@ -125,12 +126,11 @@ export function mount(root, params, onFinish) {
   buttonsGrid.className = 'stroop-buttons-grid';
 
   const btnMap = new Map();
-  COLOR_KEYS.forEach((colorKey, idx) => {
+  COLOR_KEYS.forEach((colorKey) => {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `stroop-btn stroop-btn-${colorKey}`;
     btn.dataset.color = colorKey;
-    btn.setAttribute('aria-label', `${t('colors.' + colorKey)} (${idx + 1})`);
 
     const swatch = document.createElement('span');
     swatch.className = `color-swatch swatch-${colorKey}`;
@@ -141,27 +141,39 @@ export function mount(root, params, onFinish) {
 
     const keyHint = document.createElement('span');
     keyHint.className = 'key-hint';
-    keyHint.textContent = `${idx + 1}`;
 
     btn.appendChild(swatch);
     btn.appendChild(label);
     btn.appendChild(keyHint);
 
     btn.addEventListener('click', () => handleChoice(colorKey, btn));
-    buttonsGrid.appendChild(btn);
     btnMap.set(colorKey, btn);
   });
 
+  function renderButtonsLayout(order) {
+    buttonsGrid.innerHTML = '';
+    order.forEach((colorKey, idx) => {
+      const btn = btnMap.get(colorKey);
+      if (btn) {
+        const hint = btn.querySelector('.key-hint');
+        if (hint) hint.textContent = `${idx + 1}`;
+        btn.setAttribute('aria-label', `${t('colors.' + colorKey)} (${idx + 1})`);
+        buttonsGrid.appendChild(btn);
+      }
+    });
+  }
+
+  renderButtonsLayout(currentDisplayOrder);
   container.appendChild(buttonsGrid);
   root.appendChild(container);
 
-  // Global keyboard listener for 1, 2, 3, 4
+  // Global keyboard listener for 1, 2, 3, 4 mapped to current visual order
   function onKeyDown(e) {
     if (!trialActive) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
       e.preventDefault();
       const idx = parseInt(e.key, 10) - 1;
-      const chosenColor = COLOR_KEYS[idx];
+      const chosenColor = currentDisplayOrder[idx];
       const btn = btnMap.get(chosenColor);
       if (chosenColor && btn) {
         handleChoice(chosenColor, btn);
@@ -209,7 +221,6 @@ export function mount(root, params, onFinish) {
       triggerScreenShake(container);
 
       if (btn) btn.classList.add('choice-wrong');
-      // Highlight correct button
       const correctBtn = btnMap.get(currentTargetColor);
       if (correctBtn) correctBtn.classList.add('choice-hint');
     }
@@ -238,25 +249,52 @@ export function mount(root, params, onFinish) {
     if (isCancelled) return;
     notifyProgress();
 
+    // Shuffle buttons if level specifies
+    if (cfg.shuffleButtons) {
+      currentDisplayOrder = [...COLOR_KEYS].sort(() => Math.random() - 0.5);
+      renderButtonsLayout(currentDisplayOrder);
+    }
+
     // Clear previous button highlight classes
     btnMap.forEach(btn => {
       btn.classList.remove('choice-correct', 'choice-wrong', 'choice-hint');
     });
 
     // Pick ink color & word
-    const isCongruent = level >= 4 && Math.random() < 0.25;
-    const targetColor = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
-    currentTargetColor = targetColor;
+    const isCongruent = Math.random() < (cfg.congruentRatio || 0);
+    const inkColor = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
 
-    let wordColorKey = targetColor;
+    let wordColorKey = inkColor;
     if (!isCongruent) {
-      const otherColors = COLOR_KEYS.filter(c => c !== targetColor);
+      const otherColors = COLOR_KEYS.filter(c => c !== inkColor);
       wordColorKey = otherColors[Math.floor(Math.random() * otherColors.length)];
     }
 
-    // Set word text and ink styling
-    cardEl.textContent = t('colors.' + wordColorKey);
-    cardEl.style.color = COLOR_HEX[targetColor];
+    // Meaning rule twist: card marked with "↻" means answer with meaning of word
+    const isMeaningRule = cfg.meaningRuleRatio > 0 && Math.random() < cfg.meaningRuleRatio;
+
+    if (isMeaningRule) {
+      currentTargetColor = wordColorKey; // Answer with word meaning!
+      cardEl.innerHTML = `<span>${t('colors.' + wordColorKey)}</span><span class="stroop-meaning-badge" title="Meaning rule">↻</span>`;
+    } else {
+      currentTargetColor = inkColor; // Standard Stroop: answer with ink color!
+      cardEl.innerHTML = `<span>${t('colors.' + wordColorKey)}</span>`;
+    }
+
+    cardEl.style.color = COLOR_HEX[inkColor];
+
+    // Distractor ring twist: frame of different color
+    if (cfg.ring) {
+      const distractorCandidates = COLOR_KEYS.filter(c => c !== inkColor && c !== wordColorKey);
+      const ringColor = distractorCandidates.length > 0
+        ? distractorCandidates[Math.floor(Math.random() * distractorCandidates.length)]
+        : COLOR_KEYS.find(c => c !== inkColor) || 'yellow';
+      cardEl.classList.add('stroop-card-ring');
+      cardEl.style.borderColor = COLOR_HEX[ringColor];
+    } else {
+      cardEl.classList.remove('stroop-card-ring');
+      cardEl.style.borderColor = '';
+    }
 
     // Reset and start countdown timer
     trialStartTime = performance.now();
@@ -296,9 +334,8 @@ export function mount(root, params, onFinish) {
     const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
     const medianRtMs = calculateMedian(correctReactionTimes) || 1200;
 
-    const speedBonus = Math.max(0, Math.min(25, Math.round((1500 - medianRtMs) / 40)));
-    const baseScore = 30 + level * 5;
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
+    const speedBonus = Math.max(0, Math.min(20, Math.round((1500 - medianRtMs) / 40)));
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
@@ -312,7 +349,6 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Run initial countdown then start first trial
   const cancelCountdown = runCountdown(root, () => {
     startTrial();
   }, () => isCancelled);
