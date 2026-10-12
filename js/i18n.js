@@ -101,7 +101,16 @@ export const catalogs = {
     'ui.trial': 'ცდა {current} / {total}',
     'ui.next': 'შემდეგი',
     'ui.close': 'დახურვა',
-    'ui.loading': 'იტვირთება...',
+    'ui.levels': 'დონეები',
+    'ui.back': 'უკან',
+
+    'tiers.beginner': 'დამწყები',
+    'tiers.advanced': 'მოწინავე',
+    'tiers.master': 'ოსტატი',
+
+    'levelMap.title': 'დონეების რუკა',
+    'levelMap.recommended': '▶ რეკომენდებული დონე',
+    'levelMap.lockedToast': 'გახსნისთვის წინა დონეზე მიიღე ⭐⭐',
 
     'result.score': 'ქულა',
     'result.correct': 'სიზუსტე',
@@ -109,6 +118,10 @@ export const catalogs = {
     'result.ratingChange': 'რეიტინგის ცვლილება',
     'result.level': 'დონე',
     'result.summary': 'შედეგები',
+    'result.levelUnlocked': '🔓 დონე {level} გახსნილია!',
+    'result.nextLevel': 'შემდეგი დონე ▶',
+    'result.levelMap': 'დონეების რუკა',
+    'result.stars': 'ვარსკვლავები',
 
     'stats.title': 'შენი პროგრესი',
     'stats.sessions': 'სულ სესიები',
@@ -248,7 +261,16 @@ export const catalogs = {
     'ui.trial': 'Trial {current} / {total}',
     'ui.next': 'Next',
     'ui.close': 'Close',
-    'ui.loading': 'Loading...',
+    'ui.levels': 'Levels',
+    'ui.back': 'Back',
+
+    'tiers.beginner': 'Beginner',
+    'tiers.advanced': 'Advanced',
+    'tiers.master': 'Master',
+
+    'levelMap.title': 'Level Map',
+    'levelMap.recommended': '▶ Recommended Level',
+    'levelMap.lockedToast': 'Get ⭐⭐ on the previous level',
 
     'result.score': 'Score',
     'result.correct': 'Accuracy',
@@ -256,6 +278,10 @@ export const catalogs = {
     'result.ratingChange': 'Rating change',
     'result.level': 'Level',
     'result.summary': 'Summary',
+    'result.levelUnlocked': '🔓 Level {level} unlocked!',
+    'result.nextLevel': 'Next level ▶',
+    'result.levelMap': 'Level Map',
+    'result.stars': 'Stars',
 
     'stats.title': 'Your progress',
     'stats.sessions': 'Total sessions',

@@ -28,8 +28,8 @@ import {
   checkAndApplyStreakFreeze,
   recordPlanCompletion
 } from './engine.js';
-import { syncSoundSetting, setSoundEnabled } from './games/base.js';
-import { clampLevel } from './levels.js';
+import { syncSoundSetting, setSoundEnabled, playTone } from './games/base.js';
+import { clampLevel, tierOf, starsFor, MAX_LEVEL } from './levels.js';
 import { startFitTest } from './fit.js';
 
 import * as memoryGame from './games/memory.js';
@@ -311,8 +311,21 @@ export function launchFitTest() {
   });
 }
 
+// TOAST HELPER
+let toastTimer = null;
+export function showToast(message) {
+  const el = document.getElementById('toast-msg');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    el.classList.remove('show');
+  }, 2200);
+}
+
 // GAME LAUNCH
-export async function launchGame(gameId, isPractice = false, forcedLevel = null) {
+export async function launchGame(gameId, isPractice = false, forcedLevel = null, fromLevelMap = false) {
   const gameModule = GAME_MODULES[gameId];
   if (!gameModule) return;
 
@@ -324,6 +337,7 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null)
     domain: gameId,
     level,
     isPractice,
+    fromLevelMap,
     ratingBefore: skill.rating || 1000,
     rdBefore: skill.rd || 200,
     startedAt: new Date().toISOString()
@@ -371,7 +385,7 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null)
 // HANDLE FINISHED GAME
 async function handleGameFinished(result) {
   if (!currentGameContext) return;
-  const { gameId, domain, level, ratingBefore, rdBefore, startedAt, isPractice } = currentGameContext;
+  const { gameId, domain, level, ratingBefore, rdBefore, startedAt, isPractice, fromLevelMap } = currentGameContext;
 
   const endedAt = new Date().toISOString();
   const correctRatio = result.correctRatio || 0;
@@ -380,6 +394,9 @@ async function handleGameFinished(result) {
 
   const arcadeScore = result.arcadeScore !== undefined ? result.arcadeScore : score;
   const maxCombo = result.maxCombo || 1;
+
+  // Calculate earned stars
+  const earnedStars = starsFor(correctRatio);
 
   // Calculate new rating
   const update = updateRating(ratingBefore, rdBefore, level, correctRatio);
@@ -402,8 +419,20 @@ async function handleGameFinished(result) {
     ratingAfter
   });
 
-  // Update skill
+  // Update skill with levelStars and maxUnlockedLevel
   const skill = await getSkill(domain);
+  if (!skill.levelStars) skill.levelStars = {};
+  skill.levelStars[level] = Math.max(skill.levelStars[level] || 0, earnedStars);
+
+  const currentMax = skill.maxUnlockedLevel || 1;
+  let newlyUnlockedLevel = null;
+  if (earnedStars >= 2 && level >= currentMax && level < 15) {
+    skill.maxUnlockedLevel = level + 1;
+    newlyUnlockedLevel = level + 1;
+  } else if (!skill.maxUnlockedLevel) {
+    skill.maxUnlockedLevel = Math.max(1, selectLevel(skill));
+  }
+
   skill.rating = ratingAfter;
   skill.rd = rdAfter;
   skill.played = (skill.played || 0) + 1;
@@ -437,7 +466,10 @@ async function handleGameFinished(result) {
     correctRatio,
     medianRtMs,
     deltaR: update.deltaR,
-    ratingAfter
+    ratingAfter,
+    earnedStars,
+    newlyUnlockedLevel,
+    fromLevelMap: !!fromLevelMap
   });
 }
 
@@ -450,12 +482,32 @@ function renderResultScreen(data) {
   const sign = data.deltaR >= 0 ? '+' : '';
   const deltaClass = data.deltaR > 0 ? 'text-ok' : (data.deltaR < 0 ? 'text-danger' : '');
 
+  const unlockedBadgeHtml = data.newlyUnlockedLevel
+    ? `<div class="result-unlocked-badge">${t('result.levelUnlocked', { level: data.newlyUnlockedLevel })}</div>`
+    : '';
+
+  const nextBtnHtml = data.newlyUnlockedLevel
+    ? `<button id="btn-result-next" class="btn btn-primary btn-large" type="button">${t('result.nextLevel')}</button>`
+    : '';
+
+  const secondaryActionHtml = data.fromLevelMap
+    ? `<button id="btn-result-map" class="btn btn-secondary btn-large" type="button">${t('result.levelMap')}</button>`
+    : `<button id="btn-result-home" class="btn btn-primary btn-large" type="button">${t('ui.homeBtn')}</button>`;
+
   container.innerHTML = `
     <div class="result-card card">
       <div class="result-header">
         <span class="result-domain-badge">${t('domains.' + data.domain)}</span>
         <h2 class="result-game-title">${t('games.names.' + data.gameId)}</h2>
       </div>
+
+      <div class="result-stars-row" id="result-stars-row" aria-label="${t('result.stars')}: ${data.earnedStars || 0}">
+        <span class="star-slot" data-star="1">⭐</span>
+        <span class="star-slot" data-star="2">⭐</span>
+        <span class="star-slot" data-star="3">⭐</span>
+      </div>
+
+      ${unlockedBadgeHtml}
 
       <div class="result-score-circle">
         <span class="score-num">${data.arcadeScore || data.score}</span>
@@ -485,25 +537,63 @@ function renderResultScreen(data) {
         <p>${t('disclaimer')}</p>
       </div>
 
-      <div class="result-actions">
-        <button id="btn-result-again" class="btn btn-secondary btn-large" type="button">
-          ${t('ui.again')}
-        </button>
-        <button id="btn-result-home" class="btn btn-primary btn-large" type="button">
-          ${t('ui.homeBtn')}
-        </button>
+      <div class="result-actions-col">
+        ${nextBtnHtml}
+        <div class="result-actions-row">
+          <button id="btn-result-again" class="btn btn-secondary btn-large" type="button">
+            ${t('ui.again')}
+          </button>
+          ${secondaryActionHtml}
+        </div>
+        ${data.fromLevelMap ? `<button id="btn-result-home" class="btn btn-secondary" type="button">${t('ui.homeBtn')}</button>` : ''}
       </div>
     </div>
   `;
 
-  document.getElementById('btn-result-again').addEventListener('click', () => {
-    launchGame(data.gameId, true);
-  });
+  // Ascending star animation with audio notes
+  const starSlots = container.querySelectorAll('.star-slot');
+  const earned = data.earnedStars || 0;
+  const PENTATONIC_NOTES = [523.25, 659.25, 783.99]; // C5, E5, G5
+  for (let i = 0; i < earned; i++) {
+    setTimeout(() => {
+      if (starSlots[i]) {
+        starSlots[i].classList.add('star-popped');
+        playTone(PENTATONIC_NOTES[i] || 440, 'sine', 0.18, 0.10);
+      }
+    }, 280 + i * 260);
+  }
 
-  document.getElementById('btn-result-home').addEventListener('click', () => {
-    showView('view-home');
-    renderHome();
-  });
+  // Button listeners
+  if (data.newlyUnlockedLevel) {
+    const nextBtn = document.getElementById('btn-result-next');
+    if (nextBtn) {
+      nextBtn.addEventListener('click', () => {
+        launchGame(data.gameId, true, data.newlyUnlockedLevel, data.fromLevelMap);
+      });
+    }
+  }
+
+  const againBtn = document.getElementById('btn-result-again');
+  if (againBtn) {
+    againBtn.addEventListener('click', () => {
+      launchGame(data.gameId, true, data.level, data.fromLevelMap);
+    });
+  }
+
+  const mapBtn = document.getElementById('btn-result-map');
+  if (mapBtn) {
+    mapBtn.addEventListener('click', () => {
+      renderLevelMap(data.gameId);
+    });
+  }
+
+  const homeBtn = document.getElementById('btn-result-home');
+  if (homeBtn) {
+    homeBtn.addEventListener('click', () => {
+      showView('view-home');
+      renderHome();
+    });
+  }
 }
 
 // STATS VIEW
@@ -585,6 +675,114 @@ export async function renderStats() {
   container.appendChild(disclaimerBox);
 }
 
+let currentLevelMapGame = null;
+
+// LEVEL MAP VIEW
+export async function renderLevelMap(gameId) {
+  currentLevelMapGame = gameId;
+  showView('view-level-map');
+
+  const titleEl = document.getElementById('level-map-title');
+  if (titleEl) titleEl.textContent = t('games.names.' + gameId);
+
+  const container = document.getElementById('level-map-content');
+  if (!container) return;
+  container.innerHTML = `<div class="loading-box">${t('ui.loading')}</div>`;
+
+  const skill = await getSkill(gameId);
+  const maxUnlocked = Math.max(1, skill.maxUnlockedLevel || 1);
+  const recLevel = selectLevel(skill);
+
+  container.innerHTML = '';
+
+  const wrap = document.createElement('div');
+  wrap.className = 'level-map-container';
+
+  // Header info card
+  const headerCard = document.createElement('div');
+  headerCard.className = 'card level-map-header-card';
+  headerCard.innerHTML = `
+    <div class="level-map-info-row">
+      <span class="level-map-domain-tag">${t('domains.' + gameId)}</span>
+      <div class="level-map-stats-badges">
+        <span>${t('stats.rating')}: <strong>${skill.rating || 1000}</strong></span>
+        <span>${t('stats.best')}: <strong>${skill.bestScore || 0}</strong></span>
+      </div>
+    </div>
+    <button id="btn-launch-rec-level" class="btn-rec-level" type="button">
+      ${t('levelMap.recommended')} (L${recLevel})
+    </button>
+    <div class="level-map-tiers-legend">
+      <div class="tier-legend-item">
+        <span class="tier-dot dot-beginner"></span>
+        <span>${t('tiers.beginner')} (1–5)</span>
+      </div>
+      <div class="tier-legend-item">
+        <span class="tier-dot dot-advanced"></span>
+        <span>${t('tiers.advanced')} (6–10)</span>
+      </div>
+      <div class="tier-legend-item">
+        <span class="tier-dot dot-master"></span>
+        <span>${t('tiers.master')} (11–15)</span>
+      </div>
+    </div>
+  `;
+
+  headerCard.querySelector('#btn-launch-rec-level').addEventListener('click', () => {
+    launchGame(gameId, true, recLevel, true);
+  });
+
+  wrap.appendChild(headerCard);
+
+  // 15 Level Cells in 5x3 Grid
+  const grid = document.createElement('div');
+  grid.className = 'level-map-grid';
+
+  for (let L = 1; L <= MAX_LEVEL; L++) {
+    const tier = tierOf(L);
+    const isLocked = L > maxUnlocked;
+    const stars = (skill.levelStars && skill.levelStars[L]) || 0;
+    const isRec = L === recLevel;
+
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = `level-cell tier-${tier} ${isLocked ? 'is-locked' : 'is-unlocked'} ${isRec ? 'is-current' : ''}`;
+    cell.setAttribute('aria-label', `Level ${L}${isLocked ? ' (Locked)' : `, ${stars} stars`}`);
+
+    let statusHtml = '';
+    if (isLocked) {
+      statusHtml = '<span aria-hidden="true">🔒</span>';
+    } else {
+      let starsHtml = '';
+      for (let s = 1; s <= 3; s++) {
+        starsHtml += s <= stars ? '⭐' : '☆';
+      }
+      statusHtml = `<span aria-hidden="true">${starsHtml}</span>`;
+    }
+
+    cell.innerHTML = `
+      <span class="level-cell-num">${L}</span>
+      <div class="level-cell-status">${statusHtml}</div>
+    `;
+
+    cell.addEventListener('click', () => {
+      if (isLocked) {
+        cell.classList.remove('cell-shake');
+        void cell.offsetWidth;
+        cell.classList.add('cell-shake');
+        showToast(t('levelMap.lockedToast'));
+      } else {
+        launchGame(gameId, true, L, true);
+      }
+    });
+
+    grid.appendChild(cell);
+  }
+
+  wrap.appendChild(grid);
+  container.appendChild(wrap);
+}
+
 // ALL GAMES VIEW
 export async function renderAllGames() {
   const container = document.getElementById('all-games-content');
@@ -601,6 +799,7 @@ export async function renderAllGames() {
     const sk = skillMap.get(domain) || { rating: 1000, bestScore: 0 };
     const card = document.createElement('div');
     card.className = 'card all-game-card';
+    card.style.cursor = 'pointer';
 
     card.innerHTML = `
       <div class="all-game-info">
@@ -614,13 +813,13 @@ export async function renderAllGames() {
       </div>
       <div class="all-game-action">
         <button class="btn btn-primary" type="button" data-game="${domain}">
-          ${t('ui.play')}
+          ${t('ui.levels')}
         </button>
       </div>
     `;
 
-    card.querySelector('button').addEventListener('click', () => {
-      launchGame(domain, true);
+    card.addEventListener('click', () => {
+      renderLevelMap(domain);
     });
 
     list.appendChild(card);
@@ -802,6 +1001,15 @@ export function initUI() {
     }
   }
 
+  // Level map back button
+  const levelMapBack = document.getElementById('btn-level-map-back');
+  if (levelMapBack) {
+    levelMapBack.addEventListener('click', () => {
+      showView('view-all-games');
+      renderAllGames();
+    });
+  }
+
   // Langchange listener: re-render currently active view
   window.addEventListener('gonis:langchange', () => {
     const activeView = document.querySelector('.view.active');
@@ -809,6 +1017,7 @@ export function initUI() {
       if (activeView.id === 'view-home') renderHome();
       else if (activeView.id === 'view-stats') renderStats();
       else if (activeView.id === 'view-all-games') renderAllGames();
+      else if (activeView.id === 'view-level-map' && currentLevelMapGame) renderLevelMap(currentLevelMapGame);
       else if (activeView.id === 'view-settings') renderSettings();
     }
     // Update global static text strings

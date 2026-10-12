@@ -61,6 +61,7 @@ async function seedDefaults(db) {
       createdAt: new Date().toISOString(),
       lang: 'ka',
       fitDone: false,
+      seenTwists: [],
       settings: {
         reduceMotionAuto: true,
         soundOn: true
@@ -78,7 +79,9 @@ async function seedDefaults(db) {
         rd: 200,
         played: 0,
         lastPlayedAt: null,
-        bestScore: 0
+        bestScore: 0,
+        maxUnlockedLevel: 1,
+        levelStars: {}
       });
     }
   }
@@ -138,10 +141,37 @@ function clearStore(db, storeName) {
   });
 }
 
+export function migrateSkill(skill) {
+  if (!skill) return { skill, changed: false };
+  let changed = false;
+  if (skill.maxUnlockedLevel === undefined) {
+    const r = (skill && skill.rating) || 1000;
+    let lvl = 15;
+    for (let L = 1; L <= 15; L++) {
+      if (r <= 940 + L * 40) {
+        lvl = L;
+        break;
+      }
+    }
+    skill.maxUnlockedLevel = Math.max(1, lvl);
+    changed = true;
+  }
+  if (!skill.levelStars) {
+    skill.levelStars = {};
+    changed = true;
+  }
+  return { skill, changed };
+}
+
 // Profile API
 export async function getProfile() {
   const db = await openDB();
-  return getRecord(db, 'profile', 'local');
+  const profile = await getRecord(db, 'profile', 'local');
+  if (profile && !profile.seenTwists) {
+    profile.seenTwists = [];
+    await putRecord(db, 'profile', profile);
+  }
+  return profile;
 }
 
 export async function saveProfile(profile) {
@@ -153,12 +183,26 @@ export async function saveProfile(profile) {
 // Skills API
 export async function getSkills() {
   const db = await openDB();
-  return getAllRecords(db, 'skills');
+  const skills = await getAllRecords(db, 'skills');
+  for (const skill of skills) {
+    const { changed } = migrateSkill(skill);
+    if (changed) {
+      await putRecord(db, 'skills', skill);
+    }
+  }
+  return skills;
 }
 
 export async function getSkill(domain) {
   const db = await openDB();
-  return getRecord(db, 'skills', domain);
+  const skill = await getRecord(db, 'skills', domain);
+  if (skill) {
+    const { changed } = migrateSkill(skill);
+    if (changed) {
+      await putRecord(db, 'skills', skill);
+    }
+  }
+  return skill;
 }
 
 export async function saveSkill(skill) {

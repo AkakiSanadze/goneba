@@ -87,7 +87,18 @@
       <main id="all-games-content" class="view-main"></main>
     </section>
 
-    <!-- 7. SETTINGS VIEW -->
+    <!-- 7. LEVEL MAP VIEW -->
+    <section id="view-level-map" class="view" aria-label="Level map">
+      <header class="subview-header">
+        <button id="btn-level-map-back" class="nav-back-btn" type="button" data-i18n-aria="ui.back">
+          ‹ <span data-i18n="ui.games"></span>
+        </button>
+        <h2 id="level-map-title" class="subview-title"></h2>
+      </header>
+      <main id="level-map-content" class="view-main"></main>
+    </section>
+
+    <!-- 8. SETTINGS VIEW -->
     <section id="view-settings" class="view" aria-label="Settings">
       <header class="subview-header">
         <button class="nav-back-btn" type="button" data-nav-back data-i18n-aria="ui.homeBtn">
@@ -108,6 +119,9 @@
         </div>
       </div>
     </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div id="toast-msg" class="toast-msg" aria-live="polite"></div>
 
   </div>
 
