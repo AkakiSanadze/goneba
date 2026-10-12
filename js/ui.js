@@ -32,6 +32,7 @@ import {
 import { syncSoundSetting, setSoundEnabled, playTone } from './games/base.js';
 import { clampLevel, tierOf, starsFor, MAX_LEVEL, getLevelConfig } from './levels.js';
 import { startFitTest, skipFitTest } from './fit.js';
+import { getGameVisualSVG } from './game-visuals.js';
 
 import * as memoryGame from './games/memory.js';
 import * as attentionGame from './games/attention.js';
@@ -190,7 +191,9 @@ export async function openGamePreview(gameId) {
   const ratingEl = document.getElementById('modal-preview-rating');
   const bestEl = document.getElementById('modal-preview-best');
   const levelEl = document.getElementById('modal-preview-level');
+  const visualEl = document.getElementById('modal-preview-visual');
 
+  if (visualEl) visualEl.innerHTML = getGameVisualSVG(gameId, 84);
   if (domainEl) domainEl.textContent = t('domains.' + gameId);
   if (titleEl) titleEl.textContent = t('games.names.' + gameId);
   if (descEl) descEl.textContent = t('games.desc.' + gameId);
@@ -404,6 +407,9 @@ export async function renderHome() {
     itemEl.className = `workout-game-item ${isDone ? 'item-done' : 'item-ready'}`;
 
     itemEl.innerHTML = `
+      <div class="workout-game-thumb">
+        ${getGameVisualSVG(gameId, 44)}
+      </div>
       <div class="game-item-info">
         <span class="game-item-name">${t('games.names.' + gameId)}</span>
         <span class="game-item-domain">${t('domains.' + gameId)}</span>
@@ -521,12 +527,19 @@ export async function renderHome() {
     card.setAttribute('tabindex', '0');
 
     card.innerHTML = `
-      <div class="home-game-card-top">
-        <span class="game-domain-badge">${t('domains.' + domain)}</span>
-        <span class="game-rating-badge">★ ${sk.rating || 1000}</span>
+      <div class="home-game-visual-wrap">
+        <div class="home-game-visual">
+          ${getGameVisualSVG(domain, 60)}
+        </div>
+        <div class="home-game-badges">
+          <span class="game-domain-badge">${t('domains.' + domain)}</span>
+          <span class="game-rating-badge">★ ${sk.rating || 1000}</span>
+        </div>
       </div>
-      <h4 class="home-game-name">${t('games.names.' + domain)}</h4>
-      <p class="home-game-desc">${t('games.desc.' + domain)}</p>
+      <div class="home-game-info">
+        <h4 class="home-game-name">${t('games.names.' + domain)}</h4>
+        <p class="home-game-desc">${t('games.desc.' + domain)}</p>
+      </div>
     `;
 
     const handleCardOpen = () => openGamePreview(domain);
@@ -1124,8 +1137,14 @@ export async function renderAllGames() {
     card.style.cursor = 'pointer';
 
     card.innerHTML = `
+      <div class="all-game-visual">
+        ${getGameVisualSVG(domain, 64)}
+      </div>
       <div class="all-game-info">
-        <span class="all-game-domain">${t('domains.' + domain)}</span>
+        <div class="all-game-top">
+          <span class="all-game-domain">${t('domains.' + domain)}</span>
+          <span class="all-game-rating-badge">★ ${sk.rating}</span>
+        </div>
         <h3 class="all-game-title">${t('games.names.' + domain)}</h3>
         <p class="all-game-desc">${t('games.desc.' + domain)}</p>
         <div class="all-game-stats">
