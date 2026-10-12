@@ -13,6 +13,7 @@ import {
   triggerHaptic,
   triggerConfetti
 } from './base.js';
+import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
 export const id = 'flexibility';
 export const domain = 'flexibility';
@@ -23,6 +24,7 @@ export function defaultParams() {
 
 const SHAPES = ['circle', 'square', 'triangle', 'star'];
 const COLORS = ['red', 'blue', 'green', 'yellow'];
+const COUNTS = [1, 2, 3];
 
 const COLOR_HEX = {
   red: '#ff3b30',
@@ -31,35 +33,62 @@ const COLOR_HEX = {
   yellow: '#ffd60a'
 };
 
-function getShapeSVG(shape, color, size = 80) {
-  const hex = COLOR_HEX[color] || '#0a84ff';
-  let inner = '';
+function getShapeInnerSVG(shape, hex) {
   if (shape === 'circle') {
-    inner = `<circle cx="40" cy="40" r="32" fill="${hex}" />`;
+    return `<circle cx="40" cy="40" r="32" fill="${hex}" />`;
   } else if (shape === 'square') {
-    inner = `<rect x="12" y="12" width="56" height="56" rx="8" fill="${hex}" />`;
+    return `<rect x="12" y="12" width="56" height="56" rx="8" fill="${hex}" />`;
   } else if (shape === 'triangle') {
-    inner = `<polygon points="40,12 70,68 10,68" fill="${hex}" />`;
+    return `<polygon points="40,12 70,68 10,68" fill="${hex}" />`;
   } else if (shape === 'star') {
-    inner = `<polygon points="40,8 49,29 72,30 53,44 60,67 40,53 20,67 27,44 8,30 31,29" fill="${hex}" />`;
+    return `<polygon points="40,8 49,29 72,30 53,44 60,67 40,53 20,67 27,44 8,30 31,29" fill="${hex}" />`;
   }
+  return '';
+}
 
-  return `
-    <svg class="stimulus-shape-svg" viewBox="0 0 80 80" width="${size}" height="${size}" aria-hidden="true">
-      ${inner}
-    </svg>
-  `;
+function getStimulusSVG(shape, color, count = 1, size = 80) {
+  const hex = COLOR_HEX[color] || '#0a84ff';
+  const inner = getShapeInnerSVG(shape, hex);
+
+  if (count === 1) {
+    return `
+      <svg class="stimulus-shape-svg" viewBox="0 0 80 80" width="${size}" height="${size}" aria-hidden="true">
+        ${inner}
+      </svg>
+    `;
+  } else if (count === 2) {
+    const s2 = Math.round(size * 0.65);
+    return `
+      <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
+        <svg viewBox="0 0 80 80" width="${s2}" height="${s2}">${inner}</svg>
+        <svg viewBox="0 0 80 80" width="${s2}" height="${s2}">${inner}</svg>
+      </div>
+    `;
+  } else {
+    // count === 3
+    const s3 = Math.round(size * 0.52);
+    return `
+      <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
+        <svg viewBox="0 0 80 80" width="${s3}" height="${s3}">${inner}</svg>
+        <div style="display:flex; gap:4px;">
+          <svg viewBox="0 0 80 80" width="${s3}" height="${s3}">${inner}</svg>
+          <svg viewBox="0 0 80 80" width="${s3}" height="${s3}">${inner}</svg>
+        </div>
+      </div>
+    `;
+  }
 }
 
 export function mount(root, params, onFinish) {
-  const level = Math.min(10, Math.max(1, params.level || 1));
+  const level = clampLevel(params.level);
+  const cfg = getLevelConfig(id, level);
   const totalTrials = params.trials || 16;
   let isCancelled = false;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
-      activeTimeouts = activeTimeouts.filter(id => id !== tid);
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
       if (!isCancelled) fn();
     }, ms);
     activeTimeouts.push(tid);
@@ -71,8 +100,12 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
-  // Per-trial time limit
-  const trialLimitMs = Math.max(1400, 3500 - level * 180);
+  const trialLimitMs = cfg.limitMs;
+  const numChoices = cfg.choices || 4;
+  const allowedRules = cfg.rules || ['shape', 'color'];
+  const hasCountRule = allowedRules.includes('count');
+  const isCued = cfg.cued !== false;
+  const switchProb = cfg.switchProb || 0.35;
 
   const tracker = new ScoreTracker(110);
   let currentTrial = 0;
@@ -80,11 +113,10 @@ export function mount(root, params, onFinish) {
   const reactionTimes = [];
   let trialStartTime = 0;
   let trialActive = false;
-  let timerInterval = null;
 
-  // Active rule: 'color' or 'shape'
-  let currentRule = 'color';
+  let currentRule = allowedRules[0];
   let ruleStreak = 0;
+  let errorsOnCurrentRule = 0;
   let currentCorrectIndex = -1;
   let currentButtons = [];
 
@@ -128,7 +160,7 @@ export function mount(root, params, onFinish) {
 
   // Rule Banner
   const ruleBanner = document.createElement('div');
-  ruleBanner.className = 'rule-banner rule-color';
+  ruleBanner.className = 'rule-banner';
   container.appendChild(ruleBanner);
 
   // Stimulus Card
@@ -149,51 +181,57 @@ export function mount(root, params, onFinish) {
     }
   }
 
+  function pickOther(arr, currentVal) {
+    const rest = arr.filter(item => item !== currentVal);
+    return rest[Math.floor(Math.random() * rest.length)];
+  }
+
   function generateTrial() {
-    // Switch rule every 2 to 4 trials
     ruleStreak++;
-    if (ruleStreak >= (2 + Math.floor(Math.random() * 3))) {
-      currentRule = currentRule === 'color' ? 'shape' : 'color';
+    // Switch rule based on switchProb or silent change every 4-6 trials when uncued
+    const minStreak = isCued ? 2 : 4;
+    const shouldSwitch = (ruleStreak >= minStreak && Math.random() < switchProb) || ruleStreak >= 6;
+
+    if (shouldSwitch) {
+      const otherRules = allowedRules.filter(r => r !== currentRule);
+      currentRule = otherRules[Math.floor(Math.random() * otherRules.length)];
       ruleStreak = 0;
+      errorsOnCurrentRule = 0;
     }
 
-    // Pick target shape and color
+    // Target stimulus
     const targetShape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
     const targetColor = COLORS[Math.floor(Math.random() * COLORS.length)];
+    const targetCount = hasCountRule ? COUNTS[Math.floor(Math.random() * COUNTS.length)] : 1;
 
-    // Number of options: 2 at low levels, 4 at level >= 4
-    const numChoices = level <= 3 ? 2 : 4;
     const choices = [];
 
-    // Correct choice: matches currentRule attribute, but differs on the other
+    // Correct choice: matches target on currentRule, differs on all other attributes
     const correctChoice = {
-      shape: currentRule === 'shape' ? targetShape : SHAPES.find(s => s !== targetShape) || targetShape,
-      color: currentRule === 'color' ? targetColor : COLORS.find(c => c !== targetColor) || targetColor,
+      shape: currentRule === 'shape' ? targetShape : pickOther(SHAPES, targetShape),
+      color: currentRule === 'color' ? targetColor : pickOther(COLORS, targetColor),
+      count: currentRule === 'count' ? targetCount : (hasCountRule ? pickOther(COUNTS, targetCount) : 1),
       isCorrect: true
     };
     choices.push(correctChoice);
 
-    // Distractor choices
-    const otherShapes = SHAPES.filter(s => s !== correctChoice.shape);
-    const otherColors = COLORS.filter(c => c !== correctChoice.color);
-
+    // Distractor choices: must NOT match target on currentRule
     while (choices.length < numChoices) {
-      const s = otherShapes[Math.floor(Math.random() * otherShapes.length)] || targetShape;
-      const c = otherColors[Math.floor(Math.random() * otherColors.length)] || targetColor;
-      
-      // Ensure distractor doesn't accidentally match the target rule
-      const matchesRule = currentRule === 'color' ? (c === targetColor) : (s === targetShape);
-      if (!matchesRule && !choices.some(ch => ch.shape === s && ch.color === c)) {
-        choices.push({ shape: s, color: c, isCorrect: false });
+      const s = currentRule === 'shape' ? pickOther(SHAPES, targetShape) : SHAPES[Math.floor(Math.random() * SHAPES.length)];
+      const c = currentRule === 'color' ? pickOther(COLORS, targetColor) : COLORS[Math.floor(Math.random() * COLORS.length)];
+      const cnt = currentRule === 'count' ? pickOther(COUNTS, targetCount) : (hasCountRule ? COUNTS[Math.floor(Math.random() * COUNTS.length)] : 1);
+
+      const duplicate = choices.some(ch => ch.shape === s && ch.color === c && ch.count === cnt);
+      if (!duplicate) {
+        choices.push({ shape: s, color: c, count: cnt, isCorrect: false });
       }
-      if (choices.length >= numChoices) break;
     }
 
     choices.sort(() => Math.random() - 0.5);
 
     return {
       rule: currentRule,
-      stimulus: { shape: targetShape, color: targetColor },
+      stimulus: { shape: targetShape, color: targetColor, count: targetCount },
       choices
     };
   }
@@ -202,14 +240,32 @@ export function mount(root, params, onFinish) {
     currentButtons = [];
 
     // Render rule banner
-    ruleBanner.className = `rule-banner rule-${trialData.rule}`;
-    ruleBanner.innerHTML = `
-      <span>${trialData.rule === 'color' ? '🎨' : '🔷'}</span>
-      <span>${trialData.rule === 'color' ? t('gameplay.flexRuleColor') : t('gameplay.flexRuleShape')}</span>
-    `;
+    if (isCued) {
+      ruleBanner.className = `rule-banner rule-${trialData.rule}`;
+      let icon = '🎨';
+      let label = t('gameplay.flexRuleColor');
+      if (trialData.rule === 'shape') {
+        icon = '🔷';
+        label = t('gameplay.flexRuleShape');
+      } else if (trialData.rule === 'count') {
+        icon = '🔢';
+        label = t('gameplay.flexRuleCount');
+      }
+      ruleBanner.innerHTML = `<span>${icon}</span> <span>${label}</span>`;
+    } else {
+      // Uncued mode: rule is hidden
+      ruleBanner.className = 'rule-banner rule-uncued';
+      const hintBadge = errorsOnCurrentRule >= 1 ? `<span class="uncued-hint">?</span>` : '';
+      ruleBanner.innerHTML = `<span>❓</span> <span>${t('gameplay.flexRuleUncued')}</span>${hintBadge}`;
+    }
 
     // Render stimulus
-    stimulusCard.innerHTML = getShapeSVG(trialData.stimulus.shape, trialData.stimulus.color, 110);
+    stimulusCard.innerHTML = getStimulusSVG(
+      trialData.stimulus.shape,
+      trialData.stimulus.color,
+      trialData.stimulus.count,
+      110
+    );
 
     // Render choices
     choiceGrid.innerHTML = '';
@@ -224,7 +280,7 @@ export function mount(root, params, onFinish) {
 
       btn.innerHTML = `
         <span class="key-hint">${idx + 1}</span>
-        ${getShapeSVG(choice.shape, choice.color, 60)}
+        ${getStimulusSVG(choice.shape, choice.color, choice.count, 60)}
       `;
 
       btn.addEventListener('click', () => handleChoice(choice.isCorrect, btn));
@@ -260,6 +316,7 @@ export function mount(root, params, onFinish) {
         showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
       }
     } else {
+      errorsOnCurrentRule++;
       const res = tracker.registerMiss();
       updateHUD(res.multiplier);
       playWrong();
@@ -274,7 +331,6 @@ export function mount(root, params, onFinish) {
     safeTimeout(nextTrial, 360);
   }
 
-  // Keyboard shortcut listener: 1, 2, 3, 4
   function onKeyDown(e) {
     if (!trialActive) return;
     if (['1', '2', '3', '4'].includes(e.key)) {
@@ -312,9 +368,8 @@ export function mount(root, params, onFinish) {
     const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
     const medianRtMs = calculateMedian(reactionTimes) || 1200;
 
-    const speedBonus = Math.max(0, Math.min(25, Math.round((2000 - medianRtMs) / 40)));
-    const baseScore = 30 + level * 5;
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
+    const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 40)));
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
@@ -328,7 +383,6 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Run initial countdown then start first trial
   const cancelCountdown = runCountdown(root, () => {
     startTrial();
   }, () => isCancelled);

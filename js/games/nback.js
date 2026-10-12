@@ -1,4 +1,4 @@
-// Game: Working Memory (სამუშაო მეხსიერება — Echo Stream / N-Back)
+// Game: Working Memory (სამუშაო მეხსიერება — Echo Stream / N-Back & Dual N-Back)
 import { t } from '../i18n.js';
 import {
   runCountdown,
@@ -13,6 +13,7 @@ import {
   triggerHaptic,
   triggerConfetti
 } from './base.js';
+import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
 export const id = 'nback';
 export const domain = 'nback';
@@ -24,14 +25,15 @@ export function defaultParams() {
 const SYMBOLS = ['★', '▲', '◆', '⬟', '◉', '✿', '✦', '◼'];
 
 export function mount(root, params, onFinish) {
-  const level = Math.min(10, Math.max(1, params.level || 1));
+  const level = clampLevel(params.level);
+  const cfg = getLevelConfig(id, level);
   const totalStimuli = params.trials || 22;
   let isCancelled = false;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
-      activeTimeouts = activeTimeouts.filter(id => id !== tid);
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
       if (!isCancelled) fn();
     }, ms);
     activeTimeouts.push(tid);
@@ -43,30 +45,45 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
-  // N-Back step size based on level
-  // level 1-3: 1-Back; 4-7: 2-Back; 8-10: 3-Back
-  const nBackStep = level <= 3 ? 1 : (level <= 7 ? 2 : 3);
-
-  // Timing
-  const showMs = Math.max(900, 1400 - level * 40);
+  const nBackStep = cfg.n;
+  const showMs = cfg.showMs;
   const pauseMs = 550;
+  const isDual = !!cfg.dual;
+  const lureRatio = cfg.lureRatio || 0;
 
   const tracker = new ScoreTracker(130);
   let currentIndex = 0;
-  const history = []; // array of symbol strings
+
+  // Single mode stats
   let hits = 0;
   let misses = 0;
   let falseAlarms = 0;
   let correctRejections = 0;
   let totalTargets = 0;
+  let itemHandled = false;
+
+  // Dual mode stats
+  let posHits = 0;
+  let posMisses = 0;
+  let posFAs = 0;
+  let posCRs = 0;
+  let totalPosTargets = 0;
+  let posHandled = false;
+
+  let symHits = 0;
+  let symMisses = 0;
+  let symFAs = 0;
+  let symCRs = 0;
+  let totalSymTargets = 0;
+  let symHandled = false;
+
   const reactionTimes = [];
   let itemStartTime = 0;
-  let itemHandled = false;
 
   // Setup DOM container
   root.innerHTML = '';
   const container = document.createElement('div');
-  container.className = 'game-workspace nback-game';
+  container.className = `game-workspace nback-game ${isDual ? 'dual-nback-active' : ''}`;
 
   // HUD bar
   const hudBar = document.createElement('div');
@@ -104,24 +121,71 @@ export function mount(root, params, onFinish) {
   // Prompt banner
   const promptEl = document.createElement('div');
   promptEl.className = 'game-instruction-banner';
-  promptEl.textContent = `${nBackStep}-Back: ${t('gameplay.nbackPrompt')}`;
+  promptEl.textContent = isDual
+    ? `Dual ${nBackStep}-Back: ${t('gameplay.nbackPosBtn')} & ${t('gameplay.nbackSymBtn')}`
+    : `${nBackStep}-Back: ${t('gameplay.nbackPrompt')}`;
   container.appendChild(promptEl);
 
-  // Stream symbol box
+  // Stream Box
   const streamBox = document.createElement('div');
   streamBox.className = 'nback-stream-box';
-  const symbolEl = document.createElement('span');
-  symbolEl.className = 'nback-symbol-content';
-  symbolEl.textContent = '·';
-  streamBox.appendChild(symbolEl);
+
+  let symbolEl = null;
+  let dualCells = [];
+
+  if (isDual) {
+    // 3x3 grid for Dual N-Back
+    const grid = document.createElement('div');
+    grid.className = 'nback-dual-grid';
+    for (let c = 0; c < 9; c++) {
+      const cell = document.createElement('div');
+      cell.className = 'nback-dual-cell';
+      cell.dataset.cellIndex = c;
+      grid.appendChild(cell);
+      dualCells.push(cell);
+    }
+    streamBox.appendChild(grid);
+  } else {
+    // Single mode center symbol
+    symbolEl = document.createElement('span');
+    symbolEl.className = 'nback-symbol-content';
+    symbolEl.textContent = '·';
+    streamBox.appendChild(symbolEl);
+  }
   container.appendChild(streamBox);
 
-  // Match Button
-  const matchBtn = document.createElement('button');
-  matchBtn.type = 'button';
-  matchBtn.className = 'nback-match-btn';
-  matchBtn.innerHTML = `<span>⚡</span> <span>${t('gameplay.nbackMatchBtn')}</span>`;
-  container.appendChild(matchBtn);
+  // Buttons
+  let matchBtn = null;
+  let posBtn = null;
+  let symBtn = null;
+
+  if (isDual) {
+    const dualActions = document.createElement('div');
+    dualActions.className = 'nback-dual-actions';
+
+    posBtn = document.createElement('button');
+    posBtn.type = 'button';
+    posBtn.className = 'nback-dual-btn';
+    posBtn.textContent = t('gameplay.nbackPosBtn');
+    posBtn.addEventListener('click', handlePosMatch);
+
+    symBtn = document.createElement('button');
+    symBtn.type = 'button';
+    symBtn.className = 'nback-dual-btn';
+    symBtn.textContent = t('gameplay.nbackSymBtn');
+    symBtn.addEventListener('click', handleSymMatch);
+
+    dualActions.appendChild(posBtn);
+    dualActions.appendChild(symBtn);
+    container.appendChild(dualActions);
+  } else {
+    matchBtn = document.createElement('button');
+    matchBtn.type = 'button';
+    matchBtn.className = 'nback-match-btn';
+    matchBtn.innerHTML = `<span>⚡</span> <span>${t('gameplay.nbackMatchBtn')}</span>`;
+    matchBtn.addEventListener('click', handleSingleMatch);
+    container.appendChild(matchBtn);
+  }
 
   root.appendChild(container);
 
@@ -131,12 +195,67 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  function handleMatchAction() {
-    if (itemHandled || isCancelled || history.length === 0) return;
+  // Generate sequences
+  const symbolSequence = [];
+  const positionSequence = [];
+
+  for (let i = 0; i < totalStimuli; i++) {
+    // 1. Symbol sequence with target + lure logic
+    if (i >= nBackStep && Math.random() < 0.32) {
+      // Force symbol match
+      symbolSequence.push(symbolSequence[i - nBackStep]);
+      if (isDual) totalSymTargets++;
+      else totalTargets++;
+    } else if (i >= nBackStep + 1 && lureRatio > 0 && Math.random() < lureRatio) {
+      // Trap lure: match n-1 or n+1
+      const lureIdx = (Math.random() < 0.5 && i >= nBackStep + 1) ? i - (nBackStep - 1) : i - (nBackStep + 1);
+      const safeLureIdx = Math.max(0, Math.min(i - 1, lureIdx));
+      symbolSequence.push(symbolSequence[safeLureIdx] || SYMBOLS[0]);
+    } else {
+      const candidates = SYMBOLS.filter(s => i < nBackStep || s !== symbolSequence[i - nBackStep]);
+      symbolSequence.push(candidates[Math.floor(Math.random() * candidates.length)]);
+    }
+
+    // 2. Position sequence (if Dual)
+    if (isDual) {
+      if (i >= nBackStep && Math.random() < 0.32) {
+        // Force position match
+        positionSequence.push(positionSequence[i - nBackStep]);
+        totalPosTargets++;
+      } else if (i >= nBackStep + 1 && lureRatio > 0 && Math.random() < lureRatio) {
+        const lurePosIdx = Math.max(0, i - (nBackStep - 1));
+        positionSequence.push(positionSequence[lurePosIdx] ?? Math.floor(Math.random() * 9));
+      } else {
+        const otherPositions = [0, 1, 2, 3, 4, 5, 6, 7, 8].filter(p => i < nBackStep || p !== positionSequence[i - nBackStep]);
+        positionSequence.push(otherPositions[Math.floor(Math.random() * otherPositions.length)]);
+      }
+    }
+  }
+
+  // Ensure minimum targets
+  if (!isDual && totalTargets === 0 && totalStimuli > nBackStep + 2) {
+    symbolSequence[nBackStep + 1] = symbolSequence[1];
+    symbolSequence[nBackStep + 4] = symbolSequence[4];
+    totalTargets = 2;
+  }
+  if (isDual) {
+    if (totalSymTargets === 0 && totalStimuli > nBackStep + 2) {
+      symbolSequence[nBackStep + 1] = symbolSequence[1];
+      totalSymTargets = 1;
+    }
+    if (totalPosTargets === 0 && totalStimuli > nBackStep + 2) {
+      positionSequence[nBackStep + 2] = positionSequence[2];
+      totalPosTargets = 1;
+    }
+  }
+
+  // Single mode handler
+  function handleSingleMatch() {
+    if (itemHandled || isCancelled || symbolSequence.length === 0) return;
     itemHandled = true;
 
     const rt = performance.now() - itemStartTime;
-    const isTarget = history.length > nBackStep && history[history.length - 1] === history[history.length - 1 - nBackStep];
+    const isTarget = currentIndex >= nBackStep && symbolSequence[currentIndex] === symbolSequence[currentIndex - nBackStep];
 
     if (isTarget) {
       hits++;
@@ -164,34 +283,73 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  matchBtn.addEventListener('click', handleMatchAction);
+  // Dual mode Position match handler
+  function handlePosMatch() {
+    if (posHandled || isCancelled) return;
+    posHandled = true;
+
+    const rt = performance.now() - itemStartTime;
+    const isPosTarget = currentIndex >= nBackStep && positionSequence[currentIndex] === positionSequence[currentIndex - nBackStep];
+
+    if (isPosTarget) {
+      posHits++;
+      reactionTimes.push(rt);
+      const res = tracker.registerHit(rt, showMs);
+      updateHUD(res.multiplier);
+      playCorrect(res.combo);
+      triggerHaptic('light');
+      if (posBtn) posBtn.classList.add('active-match');
+    } else {
+      posFAs++;
+      const res = tracker.registerMiss();
+      updateHUD(res.multiplier);
+      playWrong();
+      triggerHaptic('error');
+    }
+  }
+
+  // Dual mode Symbol match handler
+  function handleSymMatch() {
+    if (symHandled || isCancelled) return;
+    symHandled = true;
+
+    const rt = performance.now() - itemStartTime;
+    const isSymTarget = currentIndex >= nBackStep && symbolSequence[currentIndex] === symbolSequence[currentIndex - nBackStep];
+
+    if (isSymTarget) {
+      symHits++;
+      reactionTimes.push(rt);
+      const res = tracker.registerHit(rt, showMs);
+      updateHUD(res.multiplier);
+      playCorrect(res.combo);
+      triggerHaptic('light');
+      if (symBtn) symBtn.classList.add('active-match');
+    } else {
+      symFAs++;
+      const res = tracker.registerMiss();
+      updateHUD(res.multiplier);
+      playWrong();
+      triggerHaptic('error');
+    }
+  }
 
   function onKeyDown(e) {
-    if (e.key === ' ' || e.key === 'Enter') {
-      e.preventDefault();
-      handleMatchAction();
+    if (isDual) {
+      if (e.key === 'a' || e.key === 'A' || e.key === '1') {
+        e.preventDefault();
+        handlePosMatch();
+      } else if (e.key === 'l' || e.key === 'L' || e.key === '2') {
+        e.preventDefault();
+        handleSymMatch();
+      }
+    } else {
+      if (e.key === ' ' || e.key === 'Enter') {
+        e.preventDefault();
+        handleSingleMatch();
+      }
     }
   }
   window.addEventListener('keydown', onKeyDown);
-
-  // Generate sequence of symbols with ~30% targets
-  const sequence = [];
-  for (let i = 0; i < totalStimuli; i++) {
-    if (i >= nBackStep && Math.random() < 0.32) {
-      // Force match
-      sequence.push(sequence[i - nBackStep]);
-      totalTargets++;
-    } else {
-      const candidates = SYMBOLS.filter(s => i < nBackStep || s !== sequence[i - nBackStep]);
-      sequence.push(candidates[Math.floor(Math.random() * candidates.length)]);
-    }
-  }
-  if (totalTargets === 0 && totalStimuli > nBackStep + 2) {
-    // Ensure at least 3 targets
-    sequence[nBackStep + 1] = sequence[1];
-    sequence[nBackStep + 4] = sequence[4];
-    totalTargets = 2;
-  }
 
   function stepStream() {
     if (isCancelled) return;
@@ -202,32 +360,75 @@ export function mount(root, params, onFinish) {
 
     notifyProgress();
     itemHandled = false;
+    posHandled = false;
+    symHandled = false;
+
+    if (posBtn) posBtn.classList.remove('active-match');
+    if (symBtn) symBtn.classList.remove('active-match');
+
     streamBox.style.borderColor = 'var(--accent)';
 
-    const currentSym = sequence[currentIndex];
-    history.push(currentSym);
+    const curSym = symbolSequence[currentIndex];
 
-    symbolEl.textContent = currentSym;
-    symbolEl.style.animation = 'none';
-    void symbolEl.offsetWidth; // reflow
-    symbolEl.style.animation = 'nback-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)';
+    if (isDual) {
+      const curPos = positionSequence[currentIndex];
+      dualCells.forEach((cell, idx) => {
+        if (idx === curPos) {
+          cell.textContent = curSym;
+          cell.classList.add('active-pos');
+        } else {
+          cell.textContent = '';
+          cell.classList.remove('active-pos');
+        }
+      });
+    } else {
+      symbolEl.textContent = curSym;
+      symbolEl.style.animation = 'none';
+      void symbolEl.offsetWidth; // reflow
+      symbolEl.style.animation = 'nback-pop 0.22s cubic-bezier(0.34, 1.56, 0.64, 1)';
+    }
 
     itemStartTime = performance.now();
 
-    // After showMs, check if target was missed and show pause
     safeTimeout(() => {
       if (isCancelled) return;
 
-      const isTarget = history.length > nBackStep && history[history.length - 1] === history[history.length - 1 - nBackStep];
-      if (isTarget && !itemHandled) {
-        misses++;
-        const res = tracker.registerMiss();
-        updateHUD(res.multiplier);
-      } else if (!isTarget && !itemHandled) {
-        correctRejections++;
+      if (isDual) {
+        // Evaluate dual step missed targets
+        const isPosTarget = currentIndex >= nBackStep && positionSequence[currentIndex] === positionSequence[currentIndex - nBackStep];
+        if (isPosTarget && !posHandled) {
+          posMisses++;
+          tracker.registerMiss();
+        } else if (!isPosTarget && !posHandled) {
+          posCRs++;
+        }
+
+        const isSymTarget = currentIndex >= nBackStep && symbolSequence[currentIndex] === symbolSequence[currentIndex - nBackStep];
+        if (isSymTarget && !symHandled) {
+          symMisses++;
+          tracker.registerMiss();
+        } else if (!isSymTarget && !symHandled) {
+          symCRs++;
+        }
+
+        dualCells.forEach(cell => {
+          cell.textContent = '';
+          cell.classList.remove('active-pos');
+        });
+
+      } else {
+        // Single step missed targets
+        const isTarget = currentIndex >= nBackStep && symbolSequence[currentIndex] === symbolSequence[currentIndex - nBackStep];
+        if (isTarget && !itemHandled) {
+          misses++;
+          const res = tracker.registerMiss();
+          updateHUD(res.multiplier);
+        } else if (!isTarget && !itemHandled) {
+          correctRejections++;
+        }
+        symbolEl.textContent = '';
       }
 
-      symbolEl.textContent = '';
       streamBox.style.borderColor = 'rgba(0, 0, 0, 0.1)';
 
       safeTimeout(() => {
@@ -241,16 +442,24 @@ export function mount(root, params, onFinish) {
     playComplete();
     triggerConfetti(root);
 
-    const targetDenominator = Math.max(1, totalTargets);
-    const hitRate = hits / targetDenominator;
-    const faRate = falseAlarms / Math.max(1, totalStimuli - totalTargets);
-    // Balanced accuracy
-    const correctRatio = Math.max(0, Math.min(1, hitRate * 0.7 + (1 - faRate) * 0.3));
+    let correctRatio = 0;
+    if (isDual) {
+      const posAcc = totalPosTargets > 0
+        ? (posHits / Math.max(1, totalPosTargets)) * 0.7 + (1 - posFAs / Math.max(1, totalStimuli - totalPosTargets)) * 0.3
+        : 1;
+      const symAcc = totalSymTargets > 0
+        ? (symHits / Math.max(1, totalSymTargets)) * 0.7 + (1 - symFAs / Math.max(1, totalStimuli - totalSymTargets)) * 0.3
+        : 1;
+      correctRatio = Math.max(0, Math.min(1, (posAcc + symAcc) / 2));
+    } else {
+      const hitRate = hits / Math.max(1, totalTargets);
+      const faRate = falseAlarms / Math.max(1, totalStimuli - totalTargets);
+      correctRatio = Math.max(0, Math.min(1, hitRate * 0.7 + (1 - faRate) * 0.3));
+    }
 
     const medianRtMs = calculateMedian(reactionTimes) || 750;
-    const speedBonus = Math.max(0, Math.min(25, Math.round((1200 - medianRtMs) / 25)));
-    const baseScore = 30 + level * 5;
-    const score = Math.min(100, Math.max(0, Math.round(correctRatio * (baseScore + speedBonus))));
+    const speedBonus = Math.max(0, Math.min(20, Math.round((1200 - medianRtMs) / 25)));
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
