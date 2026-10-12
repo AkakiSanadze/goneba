@@ -1,7 +1,7 @@
 // Service Worker for „გონების სავარჯიშო“ (Mind Gym)
 // Cache-first strategy for full offline capability
 
-const CACHE_NAME = 'gonis-v3';
+const CACHE_NAME = 'gonis-v4';
 
 const PRECACHE_ASSETS = [
   './',

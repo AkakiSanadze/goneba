@@ -123,20 +123,32 @@ export function mount(root, params, onFinish) {
   letterRack.className = 'anagram-rack';
   container.appendChild(letterRack);
 
-  // Clear button
+  // Controls
   const controls = document.createElement('div');
   controls.className = 'anagram-controls';
+
   const clearBtn = document.createElement('button');
   clearBtn.type = 'button';
   clearBtn.className = 'btn btn-secondary';
-  clearBtn.textContent = t('gameplay.clearWord');
+  clearBtn.textContent = '↺ ' + t('gameplay.clearWord');
   controls.appendChild(clearBtn);
+
+  const revealBtn = document.createElement('button');
+  revealBtn.type = 'button';
+  revealBtn.className = 'btn btn-reveal';
+  revealBtn.textContent = '💡 ' + t('gameplay.showAnswer');
+  controls.appendChild(revealBtn);
+
   container.appendChild(controls);
 
   root.appendChild(container);
 
   clearBtn.addEventListener('click', () => {
     resetSelection();
+  });
+
+  revealBtn.addEventListener('click', () => {
+    revealAnswer();
   });
 
   function notifyProgress() {
@@ -245,11 +257,62 @@ export function mount(root, params, onFinish) {
       triggerHaptic('error');
       triggerScreenShake(container);
 
-      promptEl.textContent = '✕ ' + currentTargetWord;
+      promptEl.innerHTML = `<span>✕ ${t('gameplay.correctWas')}<strong>${currentTargetWord}</strong></span>`;
       promptEl.className = 'game-instruction-banner text-danger';
 
-      safeTimeout(nextTrial, 700);
+      targetSlot.innerHTML = '';
+      for (let i = 0; i < currentTargetWord.length; i++) {
+        const box = document.createElement('div');
+        box.className = 'anagram-tile slot-revealed slot-revealed-error';
+        box.textContent = currentTargetWord[i];
+        targetSlot.appendChild(box);
+      }
+      currentTileElements.forEach(tile => tile.classList.add('used'));
+
+      let advanceTimer = safeTimeout(nextTrial, 1800);
+      const onQuickAdvance = () => {
+        if (isCancelled) return;
+        container.removeEventListener('click', onQuickAdvance);
+        clearTimeout(advanceTimer);
+        nextTrial();
+      };
+      safeTimeout(() => {
+        container.addEventListener('click', onQuickAdvance, { once: true });
+      }, 150);
     }
+  }
+
+  function revealAnswer() {
+    if (!trialActive) return;
+    trialActive = false;
+
+    const res = tracker.registerMiss();
+    updateHUD(res.multiplier);
+    playTone(392, 'sine', 0.12, 0.05);
+    triggerHaptic('light');
+
+    promptEl.innerHTML = `<span>💡 ${t('gameplay.correctWas')}<strong>${currentTargetWord}</strong></span>`;
+    promptEl.className = 'game-instruction-banner text-ok';
+
+    targetSlot.innerHTML = '';
+    for (let i = 0; i < currentTargetWord.length; i++) {
+      const box = document.createElement('div');
+      box.className = 'anagram-tile slot-revealed';
+      box.textContent = currentTargetWord[i];
+      targetSlot.appendChild(box);
+    }
+    currentTileElements.forEach(tile => tile.classList.add('used'));
+
+    let advanceTimer = safeTimeout(nextTrial, 1800);
+    const onQuickAdvance = () => {
+      if (isCancelled) return;
+      container.removeEventListener('click', onQuickAdvance);
+      clearTimeout(advanceTimer);
+      nextTrial();
+    };
+    safeTimeout(() => {
+      container.addEventListener('click', onQuickAdvance, { once: true });
+    }, 150);
   }
 
   function handleTileClick(index, tileEl) {
