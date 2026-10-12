@@ -49,6 +49,10 @@ import * as inhibitionGame from './games/inhibition.js';
 import * as spatialPathGame from './games/spatial_path.js';
 import * as estimationGame from './games/estimation.js';
 import * as wordChainsGame from './games/word_chains.js';
+import * as colorFlowGame from './games/color_flow.js';
+import * as rhythmTempoGame from './games/rhythm_tempo.js';
+import * as spatialFoldingGame from './games/spatial_folding.js';
+import * as prioritizerGame from './games/prioritizer.js';
 
 const GAME_MODULES = {
   memory: memoryGame,
@@ -66,7 +70,11 @@ const GAME_MODULES = {
   inhibition: inhibitionGame,
   spatial_path: spatialPathGame,
   estimation: estimationGame,
-  word_chains: wordChainsGame
+  word_chains: wordChainsGame,
+  color_flow: colorFlowGame,
+  rhythm_tempo: rhythmTempoGame,
+  spatial_folding: spatialFoldingGame,
+  prioritizer: prioritizerGame
 };
 
 let activeGameUnmount = null;

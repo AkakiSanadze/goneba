@@ -8,7 +8,7 @@ export const PLAYABLE_DOMAINS = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
   'flexibility', 'math', 'nback', 'divided', 'language',
   'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
-  'word_chains'
+  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer'
 ];
 
 export const DOMAINS = [
