@@ -617,13 +617,20 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
   const totalSteps = data.steps.length + (data.practice ? 1 : 0);
   let isPracticeCompleted = false;
 
+  let isClosed = false;
   function closeModal() {
+    if (isClosed) return;
+    isClosed = true;
     modal.classList.remove('active');
     markTutorialSeen(gameId);
-    if (onFinish) onFinish();
+    try {
+      if (onFinish) onFinish();
+    } catch (err) {
+      console.error('Error starting game after tutorial:', err);
+    }
   }
 
-  if (closeBtn) closeBtn.onclick = closeModal;
+  if (closeBtn) closeBtn.onclick = (e) => { if (e) e.preventDefault(); closeModal(); };
   modal.onclick = (e) => {
     if (e.target === modal) closeModal();
   };
@@ -649,9 +656,9 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
         </div>
 
         <div class="tut-actions">
-          ${currentStep > 0 ? `<button id="btn-tut-prev" class="btn btn-secondary">უკან</button>` : ''}
-          ${allowSkip ? `<button id="btn-tut-skip" class="btn btn-subtle">გამოტოვება</button>` : ''}
-          <button id="btn-tut-next" class="btn btn-primary">${currentStep === totalSteps - 1 ? 'დაწყება' : 'შემდეგი'}</button>
+          ${currentStep > 0 ? `<button type="button" id="btn-tut-prev" class="btn btn-secondary">უკან</button>` : ''}
+          ${allowSkip ? `<button type="button" id="btn-tut-skip" class="btn btn-subtle">გამოტოვება</button>` : ''}
+          <button type="button" id="btn-tut-next" class="btn btn-primary">${currentStep === totalSteps - 1 ? 'დაწყება' : 'შემდეგი'}</button>
         </div>
       `;
 
@@ -659,9 +666,10 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
       const nextBtn = body.querySelector('#btn-tut-next');
       const skipBtn = body.querySelector('#btn-tut-skip');
 
-      if (prevBtn) prevBtn.onclick = () => { currentStep--; render(); };
-      if (skipBtn) skipBtn.onclick = closeModal;
-      if (nextBtn) nextBtn.onclick = () => {
+      if (prevBtn) prevBtn.onclick = (e) => { if (e) e.preventDefault(); currentStep--; render(); };
+      if (skipBtn) skipBtn.onclick = (e) => { if (e) e.preventDefault(); closeModal(); };
+      if (nextBtn) nextBtn.onclick = (e) => {
+        if (e) e.preventDefault();
         currentStep++;
         if (currentStep >= totalSteps) {
           closeModal();
@@ -672,10 +680,11 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
     } else {
       // Practice trial view
       const prac = data.practice;
+      const isGrid = prac.type === 'grid';
       body.innerHTML = `
         <div class="tut-header">
           <span class="domain-tag">სავარჯიშო ცდა</span>
-          <h2 class="tut-title">სცადე თვითონ!</h2>
+          <h2 class="tut-title">სცადე ერთი ნაბიჯი!</h2>
           <div class="tut-dots">
             ${Array.from({ length: totalSteps }).map((_, i) => `
               <span class="tut-dot ${i === currentStep ? 'active' : 'done'}"></span>
@@ -685,50 +694,63 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
 
         <div class="tut-content">
           <p class="tut-prompt-text">${prac.prompt}</p>
+          <div class="tut-practice-hint" id="tut-prac-hint">${isGrid ? '👇 შეეხე მწვანედ განათებულ უჯრას' : '👇 აირჩიე სწორი პასუხი'}</div>
           <div class="tut-practice-options" id="tut-prac-options"></div>
           <div class="tut-feedback" id="tut-feedback"></div>
+          <div class="tut-practice-subhint">💡 ან შეგიძლია პირდაპირ დაიწყო თამაში ქვემოთ</div>
         </div>
 
         <div class="tut-actions">
-          <button id="btn-tut-prev" class="btn btn-secondary">უკან</button>
-          <button id="btn-tut-start" class="btn btn-primary ${isPracticeCompleted ? 'btn-pulse' : ''}">თამაშის დაწყება ➔</button>
+          <button type="button" id="btn-tut-prev" class="btn btn-secondary">უკან</button>
+          <button type="button" id="btn-tut-start" class="btn btn-primary ${isPracticeCompleted ? 'btn-pulse' : ''}">${isPracticeCompleted ? 'დავიწყოთ! ➔' : 'თამაშის დაწყება ➔'}</button>
         </div>
       `;
 
       const optContainer = body.querySelector('#tut-prac-options');
       const feedbackEl = body.querySelector('#tut-feedback');
+      const hintEl = body.querySelector('#tut-prac-hint');
       const startBtn = body.querySelector('#btn-tut-start');
       const prevBtn = body.querySelector('#btn-tut-prev');
 
-      if (prevBtn) prevBtn.onclick = () => { currentStep--; render(); };
-      if (startBtn) startBtn.onclick = closeModal;
+      if (prevBtn) prevBtn.onclick = (e) => { if (e) e.preventDefault(); currentStep--; render(); };
+      if (startBtn) startBtn.onclick = (e) => { if (e) e.preventDefault(); closeModal(); };
 
-      if (prac.type === 'grid' && Array.isArray(prac.cells)) {
+      if (isGrid && Array.isArray(prac.cells)) {
         const gridWrap = document.createElement('div');
-        gridWrap.className = 'tut-grid tut-grid-2';
-        gridWrap.style.cssText = 'margin: 16px auto; justify-content: center; gap: 10px;';
+        gridWrap.className = 'tut-practice-grid';
 
         prac.cells.forEach((_, idx) => {
           const cell = document.createElement('button');
           cell.type = 'button';
-          cell.className = 'tut-cell' + (idx === prac.target ? ' lit' : '');
-          cell.style.cssText = 'width: 54px; height: 54px; font-size: 1.4rem;';
+          const isTarget = idx === prac.target;
+          cell.className = 'tut-cell' + (isTarget ? ' lit' : '');
           cell.setAttribute('aria-label', `უჯრა ${idx + 1}`);
+          if (isTarget) {
+            cell.innerHTML = '<span class="cell-tap-hint">👆</span>';
+          }
 
-          cell.onclick = () => {
-            if (idx === prac.target) {
+          cell.onclick = (e) => {
+            if (e) e.preventDefault();
+            if (isTarget) {
               cell.classList.remove('lit');
               cell.classList.add('selected');
               cell.textContent = '✓';
-              feedbackEl.textContent = '✓ ყოჩაღ, სწორია! მზად ხარ თამაშისთვის.';
+              if (hintEl) {
+                hintEl.textContent = '✓ სწორია! მზად ხარ თამაშისთვის.';
+                hintEl.className = 'tut-practice-hint success';
+              }
+              feedbackEl.textContent = '✓ ყოჩაღ, წესები ათვისებულია!';
               feedbackEl.className = 'tut-feedback success';
               playCorrect();
               triggerHaptic('success');
               isPracticeCompleted = true;
-              if (startBtn) startBtn.classList.add('btn-pulse');
+              if (startBtn) {
+                startBtn.textContent = 'დავიწყოთ! ➔';
+                startBtn.classList.add('btn-pulse');
+              }
             } else {
               cell.classList.add('error');
-              feedbackEl.textContent = 'სცადე კიდევ ერთხელ! დააჭირე მწვანედ განათებულ უჯრას.';
+              feedbackEl.textContent = 'სცადე კიდევ ერთხელ! დააჭირე განათებულ (მწვანე) უჯრას.';
               feedbackEl.className = 'tut-feedback error';
               playWrong();
               triggerHaptic('error');
@@ -741,17 +763,26 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
       } else if (prac.options) {
         prac.options.forEach((optText, idx) => {
           const btn = document.createElement('button');
+          btn.type = 'button';
           btn.className = 'btn btn-secondary tut-prac-btn';
           btn.innerHTML = optText;
-          btn.onclick = () => {
+          btn.onclick = (e) => {
+            if (e) e.preventDefault();
             if (idx === prac.correctIndex) {
               btn.classList.add('btn-correct');
+              if (hintEl) {
+                hintEl.textContent = '✓ სწორია! მზად ხარ თამაშისთვის.';
+                hintEl.className = 'tut-practice-hint success';
+              }
               feedbackEl.textContent = '✓ ყოჩაღ, სწორია! მზად ხარ თამაშისთვის.';
               feedbackEl.className = 'tut-feedback success';
               playCorrect();
               triggerHaptic('success');
               isPracticeCompleted = true;
-              if (startBtn) startBtn.classList.add('btn-pulse');
+              if (startBtn) {
+                startBtn.textContent = 'დავიწყოთ! ➔';
+                startBtn.classList.add('btn-pulse');
+              }
             } else {
               btn.classList.add('btn-wrong');
               feedbackEl.textContent = 'სცადე კიდევ ერთხელ!';

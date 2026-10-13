@@ -4299,6 +4299,74 @@ input:checked + .slider:before {
 .tut-grid-2 { grid-template-columns: repeat(2, 40px); }
 .tut-grid-3 { grid-template-columns: repeat(3, 40px); }
 
+.tut-practice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 68px);
+  gap: 12px;
+  justify-content: center;
+  margin: 14px auto 10px auto;
+}
+.tut-practice-grid .tut-cell {
+  width: 68px;
+  height: 68px;
+  font-size: 1.6rem;
+  border-radius: 14px;
+}
+.tut-practice-grid .tut-cell.lit {
+  background: #10b981;
+  border-color: #34d399;
+  animation: tutTargetPulse 1.2s infinite ease-in-out;
+}
+@keyframes tutTargetPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 12px rgba(16, 185, 129, 0.6);
+  }
+  50% {
+    transform: scale(1.06);
+    box-shadow: 0 0 22px rgba(16, 185, 129, 0.95);
+  }
+}
+
+.cell-tap-hint {
+  font-size: 1.5rem;
+  animation: bounceHint 0.9s infinite alternate ease-in-out;
+  pointer-events: none;
+  display: inline-block;
+}
+@keyframes bounceHint {
+  0% { transform: translateY(-3px) scale(0.95); opacity: 0.85; }
+  100% { transform: translateY(3px) scale(1.15); opacity: 1; }
+}
+
+.tut-practice-hint {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 6px auto 4px auto;
+  padding: 6px 14px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  border-radius: 9999px;
+  color: #10b981;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: center;
+}
+.tut-practice-hint.success {
+  background: rgba(16, 185, 129, 0.22);
+  border-color: #10b981;
+  color: #34d399;
+}
+.tut-practice-subhint {
+  font-size: 0.82rem;
+  color: var(--tx2);
+  text-align: center;
+  margin-top: 4px;
+  opacity: 0.85;
+}
+
 .tut-cell {
   width: 44px;
   height: 44px;
