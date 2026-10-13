@@ -2671,6 +2671,40 @@ input:checked + .slider:before {
   width: 100%;
 }
 
+.result-plan-complete-badge {
+  background: linear-gradient(135deg, rgba(52, 199, 89, 0.15), rgba(10, 132, 255, 0.12));
+  border: 1px solid var(--ok);
+  color: var(--ok);
+  padding: 10px 16px;
+  border-radius: 12px;
+  font-weight: 700;
+  font-size: 1rem;
+  width: 100%;
+  animation: unlockBadgeFade 350ms ease-out forwards;
+}
+
+.btn-with-sub {
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 2px;
+  padding: 8px 16px !important;
+}
+
+.btn-with-sub .btn-main-text {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.btn-with-sub .btn-sub-text {
+  font-size: 0.82rem;
+  opacity: 0.88;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
 .result-actions-row {
   display: flex;
   gap: 10px;

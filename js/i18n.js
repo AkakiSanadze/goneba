@@ -198,6 +198,9 @@ export const catalogs = {
     'result.summary': 'შედეგები',
     'result.levelUnlocked': '🔓 დონე {level} გახსნილია!',
     'result.nextLevel': 'შემდეგი დონე ▶',
+    'result.nextDailyGame': 'შემდეგი თამაში',
+    'result.dailyProgress': 'დღევანდელი ვარჯიში: {completed} / {total}',
+    'result.dailyComplete': '🎉 დღევანდელი ვარჯიში დასრულებულია!',
     'result.levelMap': 'დონეების რუკა',
     'result.stars': 'ვარსკვლავები',
 
@@ -567,6 +570,9 @@ export const catalogs = {
     'result.summary': 'Summary',
     'result.levelUnlocked': '🔓 Level {level} unlocked!',
     'result.nextLevel': 'Next level ▶',
+    'result.nextDailyGame': 'Next Game',
+    'result.dailyProgress': "Today's workout: {completed} / {total}",
+    'result.dailyComplete': "🎉 Today's workout completed!",
     'result.levelMap': 'Level Map',
     'result.stars': 'Stars',
 

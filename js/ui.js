@@ -517,7 +517,7 @@ export async function renderHome() {
     if (!isDone) {
       itemEl.style.cursor = 'pointer';
       itemEl.addEventListener('click', () => {
-        launchGame(gameId, false);
+        launchGame(gameId, false, null, false, true);
       });
     }
 
@@ -535,7 +535,7 @@ export async function renderHome() {
     playBtn.className = 'btn btn-primary btn-large';
     playBtn.textContent = t('home.start');
     playBtn.addEventListener('click', () => {
-      launchGame(nextGameToPlay, false);
+      launchGame(nextGameToPlay, false, null, false, true);
     });
     actionWrap.appendChild(playBtn);
   } else {
@@ -683,7 +683,7 @@ export function showToast(message) {
 }
 
 // GAME LAUNCH
-export async function launchGame(gameId, isPractice = false, forcedLevel = null, fromLevelMap = false) {
+export async function launchGame(gameId, isPractice = false, forcedLevel = null, fromLevelMap = false, fromDailyPlan = false) {
   const gameModule = GAME_MODULES[gameId];
   if (!gameModule) return;
 
@@ -696,6 +696,7 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null,
     level,
     isPractice,
     fromLevelMap,
+    fromDailyPlan,
     ratingBefore: skill.rating || 1000,
     rdBefore: skill.rd || 200,
     startedAt: new Date().toISOString()
@@ -775,7 +776,7 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null,
 // HANDLE FINISHED GAME
 async function handleGameFinished(result) {
   if (!currentGameContext) return;
-  const { gameId, domain, level, ratingBefore, rdBefore, startedAt, isPractice, fromLevelMap } = currentGameContext;
+  const { gameId, domain, level, ratingBefore, rdBefore, startedAt, isPractice, fromLevelMap, fromDailyPlan } = currentGameContext;
 
   const endedAt = new Date().toISOString();
   const correctRatio = result.correctRatio || 0;
@@ -833,6 +834,7 @@ async function handleGameFinished(result) {
   // If in daily plan, mark completed
   const todayUTC = getTodayUTC();
   const dailyPlan = await getDailyPlan(todayUTC);
+  let dailyCompletedNow = false;
   if (dailyPlan && dailyPlan.games.includes(gameId) && !dailyPlan.completed.includes(gameId)) {
     dailyPlan.completed.push(gameId);
     await saveDailyPlan(dailyPlan);
@@ -842,6 +844,27 @@ async function handleGameFinished(result) {
       let streak = await getStreak();
       const planRes = recordPlanCompletion(streak, todayUTC);
       await saveStreak(planRes.streak);
+      dailyCompletedNow = true;
+    }
+  }
+
+  // Determine if this was part of the daily plan and if a next daily game exists
+  const isDailyPlanGame = !!fromDailyPlan || (dailyPlan && dailyPlan.games && dailyPlan.games.includes(gameId));
+  let nextDailyGame = null;
+
+  if (isDailyPlanGame && !fromLevelMap && dailyPlan && dailyPlan.games) {
+    const currentIndex = dailyPlan.games.indexOf(gameId);
+    if (currentIndex !== -1) {
+      for (let i = 1; i < dailyPlan.games.length; i++) {
+        const candidate = dailyPlan.games[(currentIndex + i) % dailyPlan.games.length];
+        if (!dailyPlan.completed.includes(candidate)) {
+          nextDailyGame = candidate;
+          break;
+        }
+      }
+    }
+    if (!nextDailyGame) {
+      nextDailyGame = dailyPlan.games.find(g => !dailyPlan.completed.includes(g)) || null;
     }
   }
 
@@ -859,7 +882,10 @@ async function handleGameFinished(result) {
     ratingAfter,
     earnedStars,
     newlyUnlockedLevel,
-    fromLevelMap: !!fromLevelMap
+    fromLevelMap: !!fromLevelMap,
+    fromDailyPlan: isDailyPlanGame,
+    nextDailyGame,
+    dailyCompletedNow
   });
 }
 
@@ -876,13 +902,28 @@ function renderResultScreen(data) {
     ? `<div class="result-unlocked-badge">${t('result.levelUnlocked', { level: data.newlyUnlockedLevel })}</div>`
     : '';
 
-  const nextBtnHtml = data.newlyUnlockedLevel
-    ? `<button id="btn-result-next" class="btn btn-primary btn-large" type="button">${t('result.nextLevel')}</button>`
+  const dailyCompleteBadgeHtml = data.dailyCompletedNow
+    ? `<div class="result-plan-complete-badge">${t('result.dailyComplete')}</div>`
     : '';
+
+  const nextDailyBtnHtml = data.nextDailyGame
+    ? `<button id="btn-result-next-daily" class="btn btn-primary btn-large btn-with-sub" type="button">
+        <span class="btn-main-text">${t('result.nextDailyGame')} ▶</span>
+        <span class="btn-sub-text">${t('games.names.' + data.nextDailyGame)}</span>
+      </button>`
+    : '';
+
+  const nextLevelBtnClass = data.nextDailyGame ? 'btn btn-secondary btn-large' : 'btn btn-primary btn-large';
+  const nextBtnHtml = data.newlyUnlockedLevel
+    ? `<button id="btn-result-next" class="${nextLevelBtnClass}" type="button">${t('result.nextLevel')}</button>`
+    : '';
+
+  const hasPrimaryAbove = !!data.nextDailyGame || !!data.newlyUnlockedLevel;
+  const homeBtnClass = hasPrimaryAbove ? 'btn btn-secondary btn-large' : 'btn btn-primary btn-large';
 
   const secondaryActionHtml = data.fromLevelMap
     ? `<button id="btn-result-map" class="btn btn-secondary btn-large" type="button">${t('result.levelMap')}</button>`
-    : `<button id="btn-result-home" class="btn btn-primary btn-large" type="button">${t('ui.homeBtn')}</button>`;
+    : `<button id="btn-result-home" class="${homeBtnClass}" type="button">${t('ui.homeBtn')}</button>`;
 
   container.innerHTML = `
     <div class="result-card card">
@@ -898,6 +939,7 @@ function renderResultScreen(data) {
       </div>
 
       ${unlockedBadgeHtml}
+      ${dailyCompleteBadgeHtml}
 
       <div class="result-score-circle">
         <span class="score-num">${data.arcadeScore || data.score}</span>
@@ -928,6 +970,7 @@ function renderResultScreen(data) {
       </div>
 
       <div class="result-actions-col">
+        ${nextDailyBtnHtml}
         ${nextBtnHtml}
         <div class="result-actions-row">
           <button id="btn-result-again" class="btn btn-secondary btn-large" type="button">
@@ -954,11 +997,20 @@ function renderResultScreen(data) {
   }
 
   // Button listeners
+  if (data.nextDailyGame) {
+    const nextDailyBtn = document.getElementById('btn-result-next-daily');
+    if (nextDailyBtn) {
+      nextDailyBtn.addEventListener('click', () => {
+        launchGame(data.nextDailyGame, false, null, false, true);
+      });
+    }
+  }
+
   if (data.newlyUnlockedLevel) {
     const nextBtn = document.getElementById('btn-result-next');
     if (nextBtn) {
       nextBtn.addEventListener('click', () => {
-        launchGame(data.gameId, true, data.newlyUnlockedLevel, data.fromLevelMap);
+        launchGame(data.gameId, true, data.newlyUnlockedLevel, data.fromLevelMap, false);
       });
     }
   }
@@ -966,7 +1018,7 @@ function renderResultScreen(data) {
   const againBtn = document.getElementById('btn-result-again');
   if (againBtn) {
     againBtn.addEventListener('click', () => {
-      launchGame(data.gameId, true, data.level, data.fromLevelMap);
+      launchGame(data.gameId, true, data.level, data.fromLevelMap, data.fromDailyPlan);
     });
   }
 
