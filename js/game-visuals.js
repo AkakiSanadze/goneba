@@ -21,7 +21,17 @@ export const GAME_THEMES = {
   color_flow: { primary: '#3b82f6', secondary: '#ef4444', bg: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)' },
   rhythm_tempo: { primary: '#a855f7', secondary: '#06b6d4', bg: 'linear-gradient(135deg, #311042 0%, #7e22ce 100%)' },
   spatial_folding: { primary: '#6366f1', secondary: '#38bdf8', bg: 'linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%)' },
-  prioritizer: { primary: '#ef4444', secondary: '#f59e0b', bg: 'linear-gradient(135deg, #450a0a 0%, #991b1b 100%)' }
+  prioritizer: { primary: '#ef4444', secondary: '#f59e0b', bg: 'linear-gradient(135deg, #450a0a 0%, #991b1b 100%)' },
+  tower: { primary: '#f59e0b', secondary: '#ef4444', bg: 'linear-gradient(135deg, #451a03 0%, #b45309 100%)' },
+  raven: { primary: '#8b5cf6', secondary: '#06b6d4', bg: 'linear-gradient(135deg, #1e1b4b 0%, #6d28d9 100%)' },
+  mot: { primary: '#0ea5e9', secondary: '#10b981', bg: 'linear-gradient(135deg, #082f49 0%, #0369a1 100%)' },
+  codebreaker: { primary: '#ec4899', secondary: '#f59e0b', bg: 'linear-gradient(135deg, #500724 0%, #be185d 100%)' },
+  ospan: { primary: '#3b82f6', secondary: '#a855f7', bg: 'linear-gradient(135deg, #172554 0%, #1d4ed8 100%)' },
+  syllogism: { primary: '#10b981', secondary: '#6366f1', bg: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)' },
+  set_game: { primary: '#f43f5e', secondary: '#eab308', bg: 'linear-gradient(135deg, #4c0519 0%, #be123c 100%)' },
+  cube_net: { primary: '#6366f1', secondary: '#14b8a6', bg: 'linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%)' },
+  pasat: { primary: '#f97316', secondary: '#3b82f6', bg: 'linear-gradient(135deg, #431407 0%, #c2410c 100%)' },
+  simon: { primary: '#22c55e', secondary: '#ef4444', bg: 'linear-gradient(135deg, #14532d 0%, #16a34a 100%)' }
 };
 
 export function getGameVisualSVG(gameId, size = 64) {
@@ -266,6 +276,161 @@ export function getGameVisualSVG(gameId, size = 64) {
         <rect x="52" y="26" width="10" height="36" rx="5" fill="${p}" />
         
         <circle cx="57" cy="20" r="3" fill="#ffffff" />
+      `;
+      break;
+
+    case 'tower':
+      // Tower of London 3 pegs with stacked colored rings
+      innerArtwork = `
+        <line x1="16" y1="62" x2="68" y2="62" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+        <line x1="25" y1="30" x2="25" y2="62" stroke="rgba(255,255,255,0.4)" stroke-width="3" stroke-linecap="round" />
+        <line x1="42" y1="22" x2="42" y2="62" stroke="rgba(255,255,255,0.4)" stroke-width="3" stroke-linecap="round" />
+        <line x1="59" y1="38" x2="59" y2="62" stroke="rgba(255,255,255,0.4)" stroke-width="3" stroke-linecap="round" />
+        <rect x="17" y="52" width="16" height="8" rx="4" fill="${p}" />
+        <rect x="19" y="42" width="12" height="8" rx="4" fill="${s}" />
+        <rect x="34" y="52" width="16" height="8" rx="4" fill="#3b82f6" />
+      `;
+      break;
+
+    case 'raven':
+      // 3x3 Progressive matrix with geometric mystery symbol
+      innerArtwork = `
+        <rect x="18" y="18" width="13" height="13" rx="3" fill="${p}" />
+        <circle cx="42" cy="24.5" r="6" fill="${s}" />
+        <polygon points="66,19 72,30 60,30" fill="#38bdf8" />
+        
+        <circle cx="24.5" cy="42" r="6" fill="${s}" />
+        <polygon points="42,37 48,48 36,48" fill="#38bdf8" />
+        <rect x="60" y="36" width="13" height="13" rx="3" fill="${p}" />
+        
+        <polygon points="24.5,55 30.5,66 18.5,66" fill="#38bdf8" />
+        <rect x="36" y="54" width="13" height="13" rx="3" fill="${p}" />
+        <rect x="59" y="53" width="15" height="15" rx="4" fill="none" stroke="#ffffff" stroke-dasharray="3,2" stroke-width="1.5" />
+        <text x="66.5" y="65" font-family="-apple-system, sans-serif" font-size="12" font-weight="900" fill="#ffffff" text-anchor="middle">?</text>
+      `;
+      break;
+
+    case 'mot':
+      // Multiple Object Tracking: orbits with bouncing balls & radar ping
+      innerArtwork = `
+        <circle cx="42" cy="42" r="28" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1.5" stroke-dasharray="4,4" />
+        <circle cx="42" cy="42" r="16" fill="none" stroke="rgba(255,255,255,0.2)" stroke-width="1" />
+        <circle cx="28" cy="26" r="6.5" fill="${p}" />
+        <circle cx="28" cy="26" r="10" fill="none" stroke="${p}" stroke-width="1.5" opacity="0.7" />
+        <circle cx="58" cy="34" r="5.5" fill="${s}" />
+        <circle cx="58" cy="34" r="9" fill="none" stroke="${s}" stroke-width="1.5" opacity="0.7" />
+        <circle cx="42" cy="58" r="5.5" fill="#ffffff" fill-opacity="0.8" />
+        <circle cx="24" cy="52" r="4.5" fill="#ffffff" fill-opacity="0.4" />
+        <circle cx="60" cy="54" r="4.5" fill="#ffffff" fill-opacity="0.4" />
+      `;
+      break;
+
+    case 'codebreaker':
+      // Mastermind code pegs row + key pegs feedback
+      innerArtwork = `
+        <rect x="16" y="24" width="52" height="20" rx="10" fill="rgba(255,255,255,0.12)" />
+        <circle cx="24" cy="34" r="6" fill="${p}" />
+        <circle cx="36" cy="34" r="6" fill="${s}" />
+        <circle cx="48" cy="34" r="6" fill="#10b981" />
+        <circle cx="60" cy="34" r="6" fill="#3b82f6" />
+        
+        <rect x="16" y="50" width="52" height="16" rx="8" fill="rgba(255,255,255,0.08)" />
+        <circle cx="26" cy="58" r="3.5" fill="#ffffff" />
+        <circle cx="36" cy="58" r="3.5" fill="#ffffff" />
+        <circle cx="46" cy="58" r="3.5" fill="#ef4444" />
+        <circle cx="56" cy="58" r="3" fill="none" stroke="rgba(255,255,255,0.3)" stroke-width="1.5" />
+      `;
+      break;
+
+    case 'ospan':
+      // Operation span: equation banner + letter recall bubbles
+      innerArtwork = `
+        <rect x="14" y="20" width="56" height="18" rx="6" fill="${p}" fill-opacity="0.85" />
+        <text x="42" y="33" font-family="-apple-system, sans-serif" font-size="11" font-weight="800" fill="#ffffff" text-anchor="middle">3×2-1=5 ✓</text>
+        
+        <circle cx="26" cy="54" r="11" fill="${s}" />
+        <text x="26" y="60" font-family="-apple-system, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">B</text>
+        <circle cx="58" cy="54" r="11" fill="rgba(255,255,255,0.2)" stroke="#ffffff" stroke-width="1.5" />
+        <text x="58" y="60" font-family="-apple-system, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">K</text>
+      `;
+      break;
+
+    case 'syllogism':
+      // Balance scale beam comparing symbols with greater/lesser logic
+      innerArtwork = `
+        <line x1="42" y1="24" x2="42" y2="60" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+        <polygon points="42,20 45,26 39,26" fill="#ffffff" />
+        <line x1="18" y1="36" x2="66" y2="30" stroke="${p}" stroke-width="3" stroke-linecap="round" />
+        
+        <line x1="20" y1="36" x2="20" y2="48" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" />
+        <rect x="13" y="48" width="14" height="14" rx="4" fill="${s}" />
+        <text x="20" y="59" font-family="-apple-system, sans-serif" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">A</text>
+        
+        <line x1="64" y1="30" x2="64" y2="42" stroke="rgba(255,255,255,0.4)" stroke-width="1.5" />
+        <circle cx="64" cy="48" r="7" fill="${p}" />
+        <text x="64" y="52" font-family="-apple-system, sans-serif" font-size="10" font-weight="900" fill="#ffffff" text-anchor="middle">B</text>
+        
+        <line x1="26" y1="64" x2="58" y2="64" stroke="#ffffff" stroke-width="3" stroke-linecap="round" />
+      `;
+      break;
+
+    case 'set_game':
+      // Triplet / SET cards with shapes and patterns
+      innerArtwork = `
+        <rect x="14" y="24" width="16" height="36" rx="4" fill="rgba(255,255,255,0.9)" />
+        <ellipse cx="22" cy="42" rx="4" ry="8" fill="${p}" />
+        
+        <rect x="34" y="24" width="16" height="36" rx="4" fill="rgba(255,255,255,0.9)" />
+        <ellipse cx="42" cy="36" rx="4" ry="6" fill="${p}" fill-opacity="0.4" stroke="${p}" stroke-width="1.5" />
+        <ellipse cx="42" cy="48" rx="4" ry="6" fill="${p}" fill-opacity="0.4" stroke="${p}" stroke-width="1.5" />
+        
+        <rect x="54" y="24" width="16" height="36" rx="4" fill="rgba(255,255,255,0.9)" />
+        <ellipse cx="62" cy="33" rx="4" ry="4" fill="none" stroke="${p}" stroke-width="1.5" />
+        <ellipse cx="62" cy="42" rx="4" ry="4" fill="none" stroke="${p}" stroke-width="1.5" />
+        <ellipse cx="62" cy="51" rx="4" ry="4" fill="none" stroke="${p}" stroke-width="1.5" />
+      `;
+      break;
+
+    case 'cube_net':
+      // Unfolded Latin-cross cube net with face markings
+      innerArtwork = `
+        <rect x="28" y="16" width="14" height="14" rx="2" fill="${p}" fill-opacity="0.8" stroke="#ffffff" stroke-width="1" />
+        <rect x="14" y="30" width="14" height="14" rx="2" fill="${s}" fill-opacity="0.8" stroke="#ffffff" stroke-width="1" />
+        <rect x="28" y="30" width="14" height="14" rx="2" fill="#ffffff" stroke="#ffffff" stroke-width="1" />
+        <text x="35" y="41" font-family="-apple-system, sans-serif" font-size="9" font-weight="900" fill="${p}" text-anchor="middle">★</text>
+        <rect x="42" y="30" width="14" height="14" rx="2" fill="${s}" fill-opacity="0.8" stroke="#ffffff" stroke-width="1" />
+        <rect x="56" y="30" width="14" height="14" rx="2" fill="${p}" fill-opacity="0.8" stroke="#ffffff" stroke-width="1" />
+        <rect x="28" y="44" width="14" height="14" rx="2" fill="${p}" fill-opacity="0.8" stroke="#ffffff" stroke-width="1" />
+      `;
+      break;
+
+    case 'pasat':
+      // Streaming chained numbers with addition operator bubble
+      innerArtwork = `
+        <circle cx="26" cy="34" r="12" fill="rgba(255,255,255,0.2)" stroke="#ffffff" stroke-width="1.5" />
+        <text x="26" y="40" font-family="-apple-system, sans-serif" font-size="16" font-weight="900" fill="#ffffff" text-anchor="middle">4</text>
+        
+        <circle cx="42" cy="24" r="7" fill="${p}" />
+        <text x="42" y="28.5" font-family="-apple-system, sans-serif" font-size="12" font-weight="900" fill="#ffffff" text-anchor="middle">+</text>
+        
+        <circle cx="58" cy="34" r="12" fill="rgba(255,255,255,0.2)" stroke="#ffffff" stroke-width="1.5" />
+        <text x="58" y="40" font-family="-apple-system, sans-serif" font-size="16" font-weight="900" fill="#ffffff" text-anchor="middle">7</text>
+        
+        <rect x="24" y="52" width="36" height="18" rx="9" fill="${s}" />
+        <text x="42" y="65" font-family="-apple-system, sans-serif" font-size="13" font-weight="900" fill="#ffffff" text-anchor="middle">= 11</text>
+      `;
+      break;
+
+    case 'simon':
+      // Circular 4-quadrant electronic memory disc with illuminated pad
+      innerArtwork = `
+        <circle cx="42" cy="42" r="28" fill="#1e293b" stroke="#ffffff" stroke-width="2" />
+        <path d="M42 16 A26 26 0 0 1 68 42 L52 42 A10 10 0 0 0 42 32 Z" fill="#ef4444" fill-opacity="0.9" />
+        <path d="M68 42 A26 26 0 0 1 42 68 L42 52 A10 10 0 0 0 52 42 Z" fill="#3b82f6" fill-opacity="0.6" />
+        <path d="M42 68 A26 26 0 0 1 16 42 L32 42 A10 10 0 0 0 42 52 Z" fill="#eab308" fill-opacity="0.6" />
+        <path d="M16 42 A26 26 0 0 1 42 16 L42 32 A10 10 0 0 0 32 42 Z" fill="#22c55e" fill-opacity="0.6" />
+        <circle cx="42" cy="42" r="9" fill="#0f172a" stroke="#ffffff" stroke-width="1.5" />
+        <circle cx="42" cy="42" r="3" fill="#ffffff" />
       `;
       break;
 

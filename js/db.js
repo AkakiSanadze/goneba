@@ -8,14 +8,18 @@ export const PLAYABLE_DOMAINS = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
   'flexibility', 'math', 'nback', 'divided', 'language',
   'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
-  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer'
+  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer',
+  'tower', 'raven', 'mot', 'codebreaker', 'ospan',
+  'syllogism', 'set_game', 'cube_net', 'pasat', 'simon'
 ];
 
 export const DOMAINS = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
   'flexibility', 'math', 'nback', 'divided', 'language',
   'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
-  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer'
+  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer',
+  'tower', 'raven', 'mot', 'codebreaker', 'ospan',
+  'syllogism', 'set_game', 'cube_net', 'pasat', 'simon'
 ];
 
 let dbInstance = null;

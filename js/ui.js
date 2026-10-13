@@ -54,6 +54,18 @@ import * as colorFlowGame from './games/color_flow.js';
 import * as rhythmTempoGame from './games/rhythm_tempo.js';
 import * as spatialFoldingGame from './games/spatial_folding.js';
 import * as prioritizerGame from './games/prioritizer.js';
+import * as towerGame from './games/tower.js';
+import * as ravenGame from './games/raven.js';
+import * as motGame from './games/mot.js';
+import * as codebreakerGame from './games/codebreaker.js';
+import * as ospanGame from './games/ospan.js';
+import * as syllogismGame from './games/syllogism.js';
+import * as setGame from './games/set_game.js';
+import * as cubeNetGame from './games/cube_net.js';
+import * as pasatGame from './games/pasat.js';
+import * as simonGame from './games/simon.js';
+
+import { hasSeenTutorial, openTutorial } from './tutorial.js';
 
 const GAME_MODULES = {
   memory: memoryGame,
@@ -75,7 +87,17 @@ const GAME_MODULES = {
   color_flow: colorFlowGame,
   rhythm_tempo: rhythmTempoGame,
   spatial_folding: spatialFoldingGame,
-  prioritizer: prioritizerGame
+  prioritizer: prioritizerGame,
+  tower: towerGame,
+  raven: ravenGame,
+  mot: motGame,
+  codebreaker: codebreakerGame,
+  ospan: ospanGame,
+  syllogism: syllogismGame,
+  set_game: setGame,
+  cube_net: cubeNetGame,
+  pasat: pasatGame,
+  simon: simonGame
 };
 
 let activeGameUnmount = null;
@@ -563,14 +585,18 @@ export async function renderHome() {
   let avgRating = 1000;
   let topSkill = { domain: activeDomains[0], rating: 1000 };
 
-  if (playableSkills.length > 0) {
-    const sumRatings = playableSkills.reduce((acc, s) => acc + (s.rating || 1000), 0);
-    avgRating = Math.round(sumRatings / playableSkills.length);
-    playableSkills.forEach(s => {
+  const playedSkills = playableSkills.filter(s => (s.played || 0) > 0);
+  if (playedSkills.length > 0) {
+    const sumRatings = playedSkills.reduce((acc, s) => acc + (s.rating || 1000), 0);
+    avgRating = Math.round(sumRatings / playedSkills.length);
+    playedSkills.forEach(s => {
       if ((s.rating || 1000) > (topSkill.rating || 1000)) {
         topSkill = s;
       }
     });
+  } else if (playableSkills.length > 0) {
+    avgRating = 1000;
+    topSkill = playableSkills[0];
   }
 
   const brainIndexCard = document.createElement('div');
@@ -624,6 +650,7 @@ export async function renderHome() {
           ${getGameVisualSVG(domain, 60)}
         </div>
         <div class="home-game-badges">
+          ${(sk.played || 0) === 0 ? `<span class="badge badge-new">${t('ui.new')}</span>` : ''}
           <span class="game-domain-badge">${t('domains.' + domain)}</span>
           <span class="game-rating-badge">★ ${sk.rating || 1000}</span>
         </div>
@@ -747,29 +774,40 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null,
     });
   };
 
-  if (cfg.twist && !seenTwists.includes(cfg.twist)) {
-    const twistKey = cfg.twist;
-    const twistCard = document.createElement('div');
-    twistCard.className = 'twist-intro-card card';
-    twistCard.id = 'twist-intro-card';
-    twistCard.innerHTML = `
-      <div class="twist-icon" aria-hidden="true">✨</div>
-      <h2 class="twist-title">${t('twists.' + twistKey + '.title')}</h2>
-      <p class="twist-desc">${t('twists.' + twistKey + '.desc')}</p>
-      <button id="btn-got-it" class="btn btn-primary btn-large" type="button">
-        ${t('ui.gotIt')}
-      </button>
-    `;
-    gameArea.appendChild(twistCard);
+  const proceedToGame = () => {
+    if (cfg.twist && !seenTwists.includes(cfg.twist)) {
+      const twistKey = cfg.twist;
+      const twistCard = document.createElement('div');
+      twistCard.className = 'twist-intro-card card';
+      twistCard.id = 'twist-intro-card';
+      twistCard.innerHTML = `
+        <div class="twist-icon" aria-hidden="true">✨</div>
+        <h2 class="twist-title">${t('twists.' + twistKey + '.title')}</h2>
+        <p class="twist-desc">${t('twists.' + twistKey + '.desc')}</p>
+        <button id="btn-got-it" class="btn btn-primary btn-large" type="button">
+          ${t('ui.gotIt')}
+        </button>
+      `;
+      gameArea.appendChild(twistCard);
 
-    twistCard.querySelector('#btn-got-it').addEventListener('click', async () => {
-      if (!profile.seenTwists) profile.seenTwists = [];
-      profile.seenTwists.push(twistKey);
-      await saveProfile(profile);
+      twistCard.querySelector('#btn-got-it').addEventListener('click', async () => {
+        if (!profile.seenTwists) profile.seenTwists = [];
+        profile.seenTwists.push(twistKey);
+        await saveProfile(profile);
+        mountGame();
+      });
+    } else {
       mountGame();
-    });
+    }
+  };
+
+  const seenTut = await hasSeenTutorial(gameId);
+  if (!seenTut) {
+    openTutorial(gameId, () => {
+      proceedToGame();
+    }, true);
   } else {
-    mountGame();
+    proceedToGame();
   }
 }
 
@@ -1238,11 +1276,11 @@ export async function renderAllGames() {
 
   const CATEGORY_CLUSTERS = [
     { id: 'all', key: 'categories.all', games: PLAYABLE_DOMAINS },
-    { id: 'memory', key: 'categories.memory', games: ['memory', 'nback', 'memory_faces', 'spatial_path'] },
-    { id: 'attention', key: 'categories.attention', games: ['attention', 'speed', 'visual_search', 'inhibition'] },
-    { id: 'flexibility', key: 'categories.flexibility', games: ['flexibility', 'divided', 'color_flow', 'prioritizer'] },
-    { id: 'logic', key: 'categories.logic', games: ['logic', 'math', 'estimation', 'spatial_folding'] },
-    { id: 'language', key: 'categories.language', games: ['language', 'spatial', 'word_chains', 'rhythm_tempo'] }
+    { id: 'memory', key: 'categories.memory', games: ['memory', 'nback', 'memory_faces', 'spatial_path', 'ospan', 'simon'] },
+    { id: 'attention', key: 'categories.attention', games: ['attention', 'speed', 'visual_search', 'inhibition', 'mot', 'set_game'] },
+    { id: 'flexibility', key: 'categories.flexibility', games: ['flexibility', 'divided', 'color_flow', 'prioritizer', 'tower', 'pasat'] },
+    { id: 'logic', key: 'categories.logic', games: ['logic', 'math', 'estimation', 'spatial_folding', 'raven', 'codebreaker'] },
+    { id: 'language', key: 'categories.language', games: ['language', 'spatial', 'word_chains', 'rhythm_tempo', 'syllogism', 'cube_net'] }
   ];
 
   // Filter bar
@@ -1287,6 +1325,7 @@ export async function renderAllGames() {
       <div class="all-game-info">
         <div class="all-game-top">
           <span class="all-game-domain">${t('domains.' + domain)}</span>
+          ${(sk.played || 0) === 0 ? `<span class="badge badge-new">${t('ui.new')}</span>` : ''}
           <span class="all-game-rating-badge">★ ${sk.rating}</span>
         </div>
         <h3 class="all-game-title">${t('games.names.' + domain)}</h3>
@@ -1538,6 +1577,16 @@ export function initUI() {
         renderHome();
       });
     }
+  }
+
+  // Game tutorial help button (?)
+  const tutorialBtn = document.getElementById('btn-game-tutorial');
+  if (tutorialBtn) {
+    tutorialBtn.addEventListener('click', () => {
+      if (currentGameContext && currentGameContext.gameId) {
+        openTutorial(currentGameContext.gameId, null, true);
+      }
+    });
   }
 
   // Level map back button

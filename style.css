@@ -4152,3 +4152,887 @@ input:checked + .slider:before {
 
 
 
+
+/* ==========================================================================
+   New Badge & Tutorial System Styles
+   ========================================================================== */
+.badge-new {
+  background: linear-gradient(135deg, #10b981, #059669);
+  color: #ffffff;
+  font-size: 0.70rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  box-shadow: 0 2px 6px rgba(16, 185, 129, 0.35);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: middle;
+}
+
+.game-tutorial-dialog {
+  max-width: 460px;
+  width: 92vw;
+  max-height: 88vh;
+  overflow-y: auto;
+  padding: 22px;
+  border-radius: 20px;
+  background: var(--panel, #1e293b);
+  border: 1px solid var(--border);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+}
+
+.tut-header {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.tut-title {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--tx);
+  margin: 0;
+}
+
+.tut-dots {
+  display: flex;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.tut-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--border);
+  transition: all 0.25s ease;
+}
+
+.tut-dot.active {
+  width: 22px;
+  background: var(--accent);
+}
+
+.tut-dot.done {
+  background: var(--accent);
+  opacity: 0.6;
+}
+
+.tut-content {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 20px;
+}
+
+.tut-visual-card {
+  padding: 16px;
+  border-radius: 14px;
+  background: var(--card, #0f172a);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 110px;
+}
+
+.tut-desc {
+  font-size: 0.96rem;
+  line-height: 1.5;
+  color: var(--tx2);
+  margin: 0;
+}
+
+.tut-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+.tut-practice-options {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tut-prac-btn {
+  padding: 12px 16px;
+  text-align: left;
+  font-size: 0.95rem;
+  font-weight: 600;
+  border-radius: 12px;
+}
+
+.tut-feedback {
+  min-height: 24px;
+  font-size: 0.92rem;
+  font-weight: 700;
+  margin-top: 8px;
+}
+
+.tut-feedback.success {
+  color: #10b981;
+}
+
+.tut-feedback.error {
+  color: #ef4444;
+}
+
+/* Tutorial Visual Micro-Components */
+.tut-grid {
+  display: grid;
+  gap: 6px;
+}
+.tut-grid-2 { grid-template-columns: repeat(2, 40px); }
+.tut-grid-3 { grid-template-columns: repeat(3, 40px); }
+
+.tut-cell {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  background: var(--panel, #1e293b);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+}
+.tut-cell.lit {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+.tut-cell.selected {
+  background: #10b981;
+  color: #fff;
+}
+
+.tut-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+}
+.tut-col {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: center;
+}
+
+.tut-box {
+  padding: 8px 16px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  font-weight: 700;
+}
+.tut-target {
+  color: var(--accent);
+  transform: scale(1.2);
+  display: inline-block;
+}
+
+/* ==========================================================================
+   1. Tower of London (js/games/tower.js)
+   ========================================================================== */
+.tower-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.tower-prompt {
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--tx);
+  text-align: center;
+}
+
+.tower-goal-preview {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  background: var(--card, #1e293b);
+  border: 1px solid var(--border);
+  width: 100%;
+}
+
+.tower-goal-title {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--tx2);
+  font-weight: 800;
+}
+
+.tower-stage {
+  width: 100%;
+  padding: 20px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.tower-pegs-row {
+  display: flex;
+  justify-content: space-around;
+  align-items: flex-end;
+  width: 100%;
+  min-height: 180px;
+  border-bottom: 8px solid var(--border, #475569);
+  padding-bottom: 2px;
+}
+
+.tower-peg-col {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  width: 64px;
+  min-height: 160px;
+  cursor: pointer;
+  position: relative;
+  padding: 4px;
+  border-radius: 8px 8px 0 0;
+  transition: background 0.15s ease;
+}
+
+.tower-peg-col:hover {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.tower-peg-col.selected {
+  background: rgba(10, 132, 255, 0.12);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.tower-rod {
+  position: absolute;
+  bottom: 0;
+  width: 8px;
+  background: var(--border, #64748b);
+  border-radius: 4px 4px 0 0;
+  z-index: 1;
+}
+
+.tower-ball {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  z-index: 2;
+  margin-bottom: 4px;
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3), inset 0 2px 4px rgba(255, 255, 255, 0.4);
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.tower-moves-counter {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: var(--tx2);
+}
+
+/* ==========================================================================
+   2. Raven Matrices (js/games/raven.js)
+   ========================================================================== */
+.raven-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.raven-prompt {
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.raven-matrix-card {
+  padding: 16px;
+  border-radius: 18px;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.raven-grid-3x3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  max-width: 320px;
+  width: 100%;
+}
+
+.raven-cell {
+  aspect-ratio: 1;
+  background: var(--panel, #0f172a);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.raven-cell-question {
+  border: 2px dashed var(--accent);
+  background: rgba(10, 132, 255, 0.08);
+  font-size: 1.8rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.raven-choices-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.raven-choice-btn {
+  aspect-ratio: 1.3;
+  padding: 8px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--panel, #1e293b);
+  border: 2px solid var(--border);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.raven-choice-btn:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+/* ==========================================================================
+   3. Multiple Object Tracking (js/games/mot.js)
+   ========================================================================== */
+.mot-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.mot-prompt {
+  font-size: 1.05rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.mot-canvas-card {
+  width: 100%;
+  padding: 8px;
+  border-radius: 16px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+}
+
+.mot-canvas {
+  width: 100%;
+  max-width: 400px;
+  height: 320px;
+  border-radius: 12px;
+  background: #090d16;
+  touch-action: none;
+  cursor: pointer;
+}
+
+/* ==========================================================================
+   4. Mastermind / Codebreaker (js/games/codebreaker.js)
+   ========================================================================== */
+.cb-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.cb-board {
+  width: 100%;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.cb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.cb-row.active {
+  background: rgba(10, 132, 255, 0.1);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.cb-pegs-row {
+  display: flex;
+  gap: 8px;
+}
+
+.cb-peg {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: #334155;
+  border: 2px solid var(--border);
+  cursor: pointer;
+  transition: transform 0.12s ease;
+}
+
+.cb-peg:hover {
+  transform: scale(1.1);
+}
+
+.cb-clues-box {
+  display: grid;
+  grid-template-columns: repeat(2, 12px);
+  gap: 4px;
+}
+
+.cb-clue-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #334155;
+}
+.cb-clue-dot.exact { background: #10b981; }
+.cb-clue-dot.color { background: #ffffff; }
+
+.cb-palette-bar {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.cb-palette-btn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 2px solid #ffffff;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+  transition: transform 0.15s ease;
+}
+.cb-palette-btn:hover {
+  transform: scale(1.15);
+}
+
+/* ==========================================================================
+   5. Operation Span (js/games/ospan.js)
+   ========================================================================== */
+.ospan-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 440px;
+  margin: 0 auto;
+}
+
+.ospan-math-card, .ospan-letter-card {
+  width: 100%;
+  padding: 28px 16px;
+  text-align: center;
+}
+
+.ospan-math-expr {
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: var(--tx);
+  margin-bottom: 20px;
+}
+
+.ospan-math-btns {
+  display: flex;
+  gap: 14px;
+  justify-content: center;
+}
+
+.ospan-big-letter {
+  font-size: 3.5rem;
+  font-weight: 900;
+  color: var(--accent);
+}
+
+.ospan-recall-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.ospan-letter-btn {
+  padding: 14px;
+  font-size: 1.3rem;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+.ospan-selected-display {
+  font-size: 1.3rem;
+  font-weight: 800;
+  letter-spacing: 4px;
+  min-height: 36px;
+  color: var(--accent);
+}
+
+/* ==========================================================================
+   6. Syllogistic Reasoning (js/games/syllogism.js)
+   ========================================================================== */
+.syllo-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.syllo-premises-card {
+  width: 100%;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.syllo-premise-item {
+  font-size: 1.02rem;
+  font-weight: 600;
+  color: var(--tx);
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.syllo-question-card {
+  width: 100%;
+  padding: 16px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--accent);
+}
+
+.syllo-choices-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+/* ==========================================================================
+   7. SET Triplet (js/games/set_game.js)
+   ========================================================================== */
+.set-game-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.set-board-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  width: 100%;
+  padding: 14px;
+}
+
+.set-card {
+  aspect-ratio: 1.4;
+  border-radius: 12px;
+  background: var(--panel, #1e293b);
+  border: 2px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  padding: 6px;
+}
+
+.set-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.set-card.selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
+  background: rgba(10, 132, 255, 0.12);
+}
+
+/* ==========================================================================
+   8. Cube Net (js/games/cube_net.js)
+   ========================================================================== */
+.cubenet-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+}
+
+.cubenet-stage {
+  padding: 20px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.cubenet-grid {
+  display: grid;
+  gap: 4px;
+}
+
+.cubenet-cell {
+  width: 36px;
+  height: 36px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 1.1rem;
+}
+.cubenet-cell.empty {
+  visibility: hidden;
+}
+.cubenet-cell.active {
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.cubenet-options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  width: 100%;
+}
+
+.cubenet-cube-btn, .cubenet-net-choice-btn {
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+}
+
+.cubenet-step-pill {
+  padding: 4px 10px;
+  border-radius: 9999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+
+/* ==========================================================================
+   9. PASAT (js/games/pasat.js)
+   ========================================================================== */
+.pasat-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.pasat-rule-pill {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.pasat-display-card {
+  width: 100%;
+  padding: 24px 16px;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
+}
+
+.pasat-cadence-bar-wrap {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.pasat-cadence-bar {
+  width: 100%;
+  height: 100%;
+  background: var(--accent);
+  transform-origin: left;
+}
+
+.pasat-number {
+  font-size: 4.5rem;
+  font-weight: 900;
+  line-height: 1;
+  margin-bottom: 8px;
+}
+
+.pasat-hint {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--tx2);
+}
+
+.pasat-keypad {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  width: 100%;
+}
+
+.pasat-key-btn {
+  padding: 12px 6px;
+  font-size: 1.15rem;
+  font-weight: 800;
+  border-radius: 12px;
+}
+
+/* ==========================================================================
+   10. Simon (js/games/simon.js)
+   ========================================================================== */
+.simon-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+.simon-mode-pill {
+  padding: 6px 14px;
+  border-radius: 9999px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.simon-status-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.simon-turn-indicator {
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.simon-turn-indicator.turn-observe { color: #f59e0b; }
+.simon-turn-indicator.turn-user { color: #10b981; }
+
+.simon-step-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.simon-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+.simon-dot.done { background: #10b981; }
+.simon-dot.current { background: var(--accent); transform: scale(1.3); }
+
+.simon-board-wrap {
+  width: 260px;
+  height: 260px;
+  position: relative;
+  margin: 10px 0;
+}
+
+.simon-board {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  gap: 12px;
+}
+
+.simon-board-4 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.simon-board-6 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.simon-board-8 {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.simon-pad {
+  border-radius: 16px;
+  background: var(--pad-base-color);
+  opacity: 0.65;
+  border: none;
+  cursor: pointer;
+  transition: opacity 0.1s ease, transform 0.1s ease, box-shadow 0.1s ease;
+}
+
+.simon-pad:active, .simon-pad.active {
+  opacity: 1;
+  transform: scale(0.96);
+  box-shadow: 0 0 24px var(--pad-glow-color);
+}

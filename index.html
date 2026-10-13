@@ -93,7 +93,12 @@
           </div>
           <h1 id="game-header-title" class="game-nav-title"></h1>
         </div>
-        <div id="game-header-progress" class="game-meta-progress" aria-live="polite"></div>
+        <div class="game-topbar-right">
+          <button id="btn-game-tutorial" class="icon-btn-help" type="button" aria-label="ინსტრუქცია" title="ინსტრუქცია">
+            <span aria-hidden="true">?</span>
+          </button>
+          <div id="game-header-progress" class="game-meta-progress" aria-live="polite"></div>
+        </div>
       </header>
       <main id="game-mount-area" class="view-main game-main-area"></main>
     </section>
@@ -197,6 +202,14 @@
             🗺️ <span data-i18n="gameModal.levelMap">დონეების რუკა</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- GAME TUTORIAL MODAL -->
+    <div id="modal-game-tutorial" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-tutorial-title">
+      <div class="modal-dialog card game-tutorial-dialog">
+        <button id="btn-close-game-tutorial" class="modal-close-btn" type="button" aria-label="Close">✕</button>
+        <div id="modal-tutorial-body" class="tutorial-body"></div>
       </div>
     </div>
 

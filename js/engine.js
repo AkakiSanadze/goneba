@@ -100,7 +100,7 @@ function hashDayString(str) {
 }
 
 // Daily session planner:
-// 5 games/day: two from lowest-rated domains, two moderate/developing, one rotating;
+// 5 games/day: two from lowest-rated domains, two moderate/developing, one rotating (or 1 unplayed if available);
 // deterministic per UTC day (seed = dayUTC).
 export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
   const domainsPool = (PLAYABLE_DOMAINS && PLAYABLE_DOMAINS.length > 0) ? PLAYABLE_DOMAINS : DOMAINS;
@@ -114,22 +114,58 @@ export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
     }
   }
 
-  const sorted = Array.from(map.values()).sort((a, b) => {
+  const allSkills = Array.from(map.values());
+  const unplayed = allSkills.filter(s => !s.played || s.played === 0).sort((a, b) => a.domain.localeCompare(b.domain));
+  const played = allSkills.filter(s => s.played > 0).sort((a, b) => {
     if (a.rating !== b.rating) return a.rating - b.rating;
     return a.domain.localeCompare(b.domain);
   });
 
-  const lowest1 = sorted[0].domain;
-  const lowest2 = sorted[1].domain;
-  const mod1 = sorted[2] ? sorted[2].domain : sorted[0].domain;
-  const mod2 = sorted[3] ? sorted[3].domain : sorted[1].domain;
-
-  const remaining = sorted.slice(4).map(s => s.domain);
   const hash = hashDayString(dayUTC);
-  const rotatingIndex = remaining.length > 0 ? (hash % remaining.length) : 0;
-  const rotating = remaining.length > 0 ? remaining[rotatingIndex] : sorted[0].domain;
+  const selectedGames = [];
 
-  const games = Array.from(new Set([lowest1, lowest2, mod1, mod2, rotating]));
+  // If there are unplayed domains, pick exactly 1 unplayed domain deterministically
+  let unplayedPick = null;
+  if (unplayed.length > 0) {
+    const unplayedIndex = hash % unplayed.length;
+    unplayedPick = unplayed[unplayedIndex].domain;
+  }
+
+  if (played.length >= 4) {
+    const lowest1 = played[0].domain;
+    const lowest2 = played[1].domain;
+    const mod1 = played[2].domain;
+    const mod2 = played[3].domain;
+    selectedGames.push(lowest1, lowest2, mod1, mod2);
+
+    if (unplayedPick) {
+      selectedGames.push(unplayedPick);
+    } else {
+      // All games have been played at least once: pick 5th rotating slot from remaining
+      const remaining = played.slice(4).map(s => s.domain);
+      const rotatingIndex = remaining.length > 0 ? (hash % remaining.length) : 0;
+      const rotating = remaining.length > 0 ? remaining[rotatingIndex] : played[0].domain;
+      selectedGames.push(rotating);
+    }
+  } else {
+    // Brand new user with fewer than 4 played games
+    for (const p of played) {
+      selectedGames.push(p.domain);
+    }
+    if (unplayedPick && !selectedGames.includes(unplayedPick)) {
+      selectedGames.push(unplayedPick);
+    }
+    let offset = 1;
+    while (selectedGames.length < 5 && selectedGames.length < domainsPool.length) {
+      const candidate = unplayed[(hash + offset) % unplayed.length].domain;
+      if (!selectedGames.includes(candidate)) {
+        selectedGames.push(candidate);
+      }
+      offset++;
+    }
+  }
+
+  const games = Array.from(new Set(selectedGames)).slice(0, 5);
 
   return {
     dayUTC,

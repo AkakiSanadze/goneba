@@ -3,17 +3,50 @@
 A free, private, no-login brain-training Progressive Web App (PWA) built with pure vanilla HTML, CSS, and modern JavaScript (ES Modules).
 
 ## Overview
-Mind Gym provides a 5-minute daily workout across 10 cognitive domains:
-1. **Memory (მეხსიერება)** — *თავსაფრული ბადე* (Grid Recall)
-2. **Attention (ყურადღება)** — *ფერის სიტყვა* (Stroop Color-Word Interference)
-3. **Speed (სიჩქარე)** — *სვლა სიჩქარეზე* (Quick Tap Reaction)
-4. **Logic (ლოგიკა)** — *რიცხვთა ნიმარი* (Number Series Pattern Recognition)
-5. **Spatial (სივრცითი)** — *ბრუნვა გონებაში* (2D Mental Rotation of Polyominoes)
-6. **Flexibility (მოქნილობა)** — *გზაჯვარედინი* (Mind Shift / Task Switching)
-7. **Mental Math (მათემატიკა)** — *არითმეტიკის დუელი* (Chalkboard Math Comparison)
-8. **Working Memory (სამუშაო მეხსიერება)** — *ექო ნაკადი* (N-Back Echo Stream)
-9. **Divided Attention (გაყოფილი ყურადღება)** — *ლიანდაგის დისპეტჩერი* (Rail Switcher Canvas2D)
-10. **Language (ენობრივი მოქნილობა)** — *ანაგრამების რბოლა* (Georgian Word Unscramble)
+Mind Gym provides a 5-minute daily workout across 30 distinct cognitive games spanning 5 major clusters (6 games per category), with 15 progressive difficulty levels each:
+
+### Category Clusters
+1. **Memory (მეხსიერება)**:
+   - *Memory Grid* (`memory`) — Grid Recall & Flash Memory
+   - *Echo Stream* (`nback`) — N-Back Position & Audio Working Memory
+   - *Face & Name* (`memory_faces`) — Associative Facial Recognition
+   - *Maze Route* (`spatial_path`) — Spatial Path Memory
+   - *Memory Juggler* (`ospan`) — Operation Span (Arithmetic + Letter Recall)
+   - *Melody Echo* (`simon`) — Audio-Visual Sequence Memory & Ear Training
+2. **Attention (ყურადღება)**:
+   - *Flanker Focus* (`attention`) — Directional Selective Attention
+   - *Quick Tap* (`speed`) — Simple & Choice Reaction Time
+   - *Eagle Eye* (`visual_search`) — Conjunction Visual Feature Search
+   - *Go / No-Go* (`inhibition`) — Motor & Cognitive Response Inhibition
+   - *Object Tracker* (`mot`) — Multiple Object Tracking (Canvas2D)
+   - *Triplet SET* (`set_game`) — Multi-Attribute Pattern Recognition
+3. **Flexibility & Planning (მოქნილობა და დაგეგმვა)**:
+   - *Mind Shift* (`flexibility`) — Stroop Interference & Task Switching
+   - *Rail Switcher* (`divided`) — Divided Attention & Dual Path Dispatch
+   - *Pipeline Sorter* (`color_flow`) — Dynamic Route Selection
+   - *Emergency Dispatch* (`prioritizer`) — Time-Critical Priority Scheduling
+   - *Tower Plan* (`tower`) — Tower of London Strategic Planning
+   - *Chain Sum* (`pasat`) — Paced Serial Addition Test (PASAT)
+4. **Logic & Numbers (ლოგიკა და რიცხვები)**:
+   - *Number Series* (`logic`) — Inductive Sequence Pattern Recognition
+   - *Chalkboard Duel* (`math`) — Rapid Arithmetic Comparison
+   - *Number Sense* (`estimation`) — Non-Symbolic Quantity Estimation
+   - *Paper Fold* (`spatial_folding`) — Mental Paper Folding & Punching
+   - *Matrix Mystery* (`raven`) — Raven's Progressive Matrices (3x3 Abstract Induction)
+   - *Codebreaker* (`codebreaker`) — Mastermind Deductive Elimination
+5. **Language & Motor (ენა და კოორდინაცია)**:
+   - *Anagram Rush* (`language`) — Morphological & Anagram Reconstruction
+   - *Mind Rotation* (`spatial`) — 2D/3D Mental Rotation
+   - *Semantic Rush* (`word_chains`) — Semantic Clustering & Categorization
+   - *Rhythm Pulse* (`rhythm_tempo`) — Sensorimotor Synchronization & Tapping
+   - *Logic Chain* (`syllogism`) — Transitive Syllogistic Deductions
+   - *Cube Net* (`cube_net`) — 3D Spatial Folding & Isometric Cube Projections
+
+## Interactive Tutorials
+Every game features:
+- An illustrated, animated 2–3 step guide.
+- An interactive practice trial before the first real round.
+- Re-openable at any time via the `?` icon in the gameplay top bar.
 
 ## Juicy Game Feel & Audio Design
 - **Dual-layer Scoring**: Real-time arcade points, dynamic combo multipliers (x1..x4), speed bonuses, and backed by scientific Elo/Glicko ratings.
@@ -24,7 +57,7 @@ Mind Gym provides a 5-minute daily workout across 10 cognitive domains:
 ## Privacy & Offline First
 - **Zero tracking & zero external dependencies**: No CDNs, no remote tracking, no server communication.
 - **100% on-device storage**: All ratings, sessions, streaks, and settings are stored locally in IndexedDB (`gonis` database).
-- **Offline-capable**: Includes a Service Worker (`sw.js`, v2) that precaches all app shell assets and 10 games for instant offline loading.
+- **Offline-capable**: Includes a Service Worker (`sw.js`, `gonis-v14`) that precaches all app shell assets and 30 games for instant offline loading.
 - **Data portability**: Full export and import of all profile and session data as JSON, plus complete local data reset.
 
 ## Scientific Honesty Disclaimer
@@ -34,9 +67,9 @@ Mind Gym provides a 5-minute daily workout across 10 cognitive domains:
 
 ## Rating & Difficulty Engine
 - **Adaptive Rating**: Elo + Glicko-lite rating system with dynamic rating deviation ($rd$).
-- **Learning Sweet Spot**: Dynamic difficulty level selection ($L \in [1..10]$) targeting an expected success rate of 70–75%.
-- **Deterministic Daily Planner**: 5 games per day based on UTC date — balancing weakest domains, developing skills, and rotation.
-- **Streak & Freeze Protection**: Daily streak tracking with automatic freeze mechanics for missed days and freeze regeneration (+1 per 7 days completed, max 2).
+- **15 Difficulty Levels**: Level 1 accessible to beginners, levels 11–15 introducing master twists and strict limits.
+- **Deterministic Daily Planner**: 5 games per day based on UTC date — at most 1 unplayed game per day until all 30 are explored.
+- **Streak & Freeze Protection**: Daily streak tracking with automatic freeze mechanics for missed days.
 
 ## How to Run Locally
 

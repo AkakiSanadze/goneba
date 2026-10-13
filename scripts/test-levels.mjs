@@ -17,7 +17,9 @@ const ALL_GAMES = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
   'flexibility', 'math', 'nback', 'divided', 'language',
   'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
-  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer'
+  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer',
+  'tower', 'raven', 'mot', 'codebreaker', 'ospan',
+  'syllogism', 'set_game', 'cube_net', 'pasat', 'simon'
 ];
 
 const MIME_TYPES = {
@@ -92,10 +94,32 @@ function startStaticServer() {
   });
 }
 
+function findChromeExecutable() {
+  if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
+    return process.env.CHROME_PATH;
+  }
+  const hermesPath = '/home/akaki/.hermes/tools/chromium-1208/chrome-linux64/chrome';
+  if (fs.existsSync(hermesPath)) {
+    return hermesPath;
+  }
+  const candidates = [
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    'google-chrome',
+    'google-chrome-stable',
+    'chromium',
+    'chromium-browser'
+  ];
+  for (const c of candidates) {
+    if (c.startsWith('/') && fs.existsSync(c)) return c;
+  }
+  return 'google-chrome';
+}
+
 function startChrome() {
   return new Promise((resolve, reject) => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'goneba-chrome-'));
-    const chrome = spawn('/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', [
+    const chromePath = findChromeExecutable();
+    const chrome = spawn(chromePath, [
       '--headless=new',
       '--remote-debugging-port=0',
       '--disable-gpu',
@@ -298,6 +322,10 @@ async function run() {
             // Check for twist card got-it button
             const clickedTwist = await cdp.evaluate(`
               (() => {
+                const tutBtn = document.querySelector('#btn-tut-skip, #btn-close-game-tutorial');
+                if (tutBtn && tutBtn.offsetParent !== null) {
+                  tutBtn.click();
+                }
                 const btn = document.querySelector('#btn-got-it, .twist-got-it-btn, .twist-card button, [data-action="got-it"]');
                 if (btn && btn.offsetParent !== null) {
                   btn.click();

@@ -260,6 +260,25 @@ export class ScoreTracker {
       multiplier: 1
     };
   }
+
+  addSuccess(reactionTimeMs = 0, timeLimitMs = 3000) {
+    const res = this.registerHit(reactionTimeMs, timeLimitMs);
+    return res.earned;
+  }
+
+  addFailure() {
+    this.registerMiss();
+    return 0;
+  }
+
+  add(isSuccess, reactionTimeMs = 0, timeLimitMs = 3000) {
+    if (isSuccess) return this.addSuccess(reactionTimeMs, timeLimitMs);
+    return this.addFailure();
+  }
+
+  addTrial(isSuccess, reactionTimeMs = 0, timeLimitMs = 3000) {
+    return this.add(isSuccess, reactionTimeMs, timeLimitMs);
+  }
 }
 
 // Floating Score Pop-up effect
