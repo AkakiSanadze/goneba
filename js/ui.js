@@ -1474,6 +1474,7 @@ export async function renderSettings() {
     if (!profile.settings) profile.settings = {};
     profile.settings.soundOn = val;
     await saveProfile(profile);
+    syncQuickControls(profile);
     renderSettings();
   });
 
@@ -1573,6 +1574,7 @@ export function initUI() {
           activeGameUnmount();
           activeGameUnmount = null;
         }
+        currentGameContext = null;
         showView('view-home');
         renderHome();
       });

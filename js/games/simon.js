@@ -153,7 +153,7 @@ export function mount(root, params, onFinish) {
     if (isCancelled) return;
     const turnEl = root.querySelector('#simon-turn');
     const statusEl = root.querySelector('#simon-status');
-    statusEl.textContent = `${t('common.round') || 'რაუნდი'} ${currentTrial + 1} / ${totalTrials}`;
+    statusEl.textContent = t('common.round', { current: currentTrial + 1, total: totalTrials });
 
     const minLen = cfg.seqLenMin || 4;
     const maxLen = cfg.seqLenMax || 5;

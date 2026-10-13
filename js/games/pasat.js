@@ -202,7 +202,7 @@ export function mount(root, params, onFinish) {
     }
 
     if (totalEvaluated > 0) {
-      statusEl.textContent = `${t('common.round') || 'რაუნდი'} ${totalEvaluated} / ${totalTrials}`;
+      statusEl.textContent = t('common.round', { current: totalEvaluated, total: totalTrials });
       if (params.onProgress) params.onProgress(totalEvaluated, totalTrials);
     } else {
       statusEl.textContent = '...';

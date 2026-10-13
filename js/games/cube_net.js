@@ -278,7 +278,7 @@ export function mount(root, params, onFinish) {
 
     if (!stageEl || !optionsEl) return;
     optionsEl.innerHTML = '';
-    statusEl.textContent = `${t('common.round') || 'რაუნდი'} ${currentTrial + 1} / ${totalTrials}`;
+    statusEl.textContent = t('common.round', { current: currentTrial + 1, total: totalTrials });
 
     const trialType = cfg.type || 'net_to_cube';
     const facePattern = cfg.facePattern || 'colors';

@@ -53,7 +53,7 @@ function generateMaze(gridSize) {
       { dx: 0, dy: -1, wall: 'top', opp: 'bottom' },
       { dx: 1, dy: 0, wall: 'right', opp: 'left' },
       { dx: 0, dy: 1, wall: 'bottom', opp: 'top' },
-      { dx: -1, dy: 0, wall: 'left', opp: 'opp' }
+      { dx: -1, dy: 0, wall: 'left', opp: 'right' }
     ];
 
     for (const d of dirs) {
