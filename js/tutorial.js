@@ -624,6 +624,9 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
   }
 
   if (closeBtn) closeBtn.onclick = closeModal;
+  modal.onclick = (e) => {
+    if (e.target === modal) closeModal();
+  };
 
   function render() {
     if (currentStep < data.steps.length) {
@@ -688,7 +691,7 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
 
         <div class="tut-actions">
           <button id="btn-tut-prev" class="btn btn-secondary">უკან</button>
-          <button id="btn-tut-start" class="btn btn-primary" ${isPracticeCompleted ? '' : 'disabled'}>თამაშის დაწყება ➔</button>
+          <button id="btn-tut-start" class="btn btn-primary ${isPracticeCompleted ? 'btn-pulse' : ''}">თამაშის დაწყება ➔</button>
         </div>
       `;
 
@@ -700,7 +703,42 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
       if (prevBtn) prevBtn.onclick = () => { currentStep--; render(); };
       if (startBtn) startBtn.onclick = closeModal;
 
-      if (prac.options) {
+      if (prac.type === 'grid' && Array.isArray(prac.cells)) {
+        const gridWrap = document.createElement('div');
+        gridWrap.className = 'tut-grid tut-grid-2';
+        gridWrap.style.cssText = 'margin: 16px auto; justify-content: center; gap: 10px;';
+
+        prac.cells.forEach((_, idx) => {
+          const cell = document.createElement('button');
+          cell.type = 'button';
+          cell.className = 'tut-cell' + (idx === prac.target ? ' lit' : '');
+          cell.style.cssText = 'width: 54px; height: 54px; font-size: 1.4rem;';
+          cell.setAttribute('aria-label', `უჯრა ${idx + 1}`);
+
+          cell.onclick = () => {
+            if (idx === prac.target) {
+              cell.classList.remove('lit');
+              cell.classList.add('selected');
+              cell.textContent = '✓';
+              feedbackEl.textContent = '✓ ყოჩაღ, სწორია! მზად ხარ თამაშისთვის.';
+              feedbackEl.className = 'tut-feedback success';
+              playCorrect();
+              triggerHaptic('success');
+              isPracticeCompleted = true;
+              if (startBtn) startBtn.classList.add('btn-pulse');
+            } else {
+              cell.classList.add('error');
+              feedbackEl.textContent = 'სცადე კიდევ ერთხელ! დააჭირე მწვანედ განათებულ უჯრას.';
+              feedbackEl.className = 'tut-feedback error';
+              playWrong();
+              triggerHaptic('error');
+              setTimeout(() => cell.classList.remove('error'), 450);
+            }
+          };
+          gridWrap.appendChild(cell);
+        });
+        optContainer.appendChild(gridWrap);
+      } else if (prac.options) {
         prac.options.forEach((optText, idx) => {
           const btn = document.createElement('button');
           btn.className = 'btn btn-secondary tut-prac-btn';
@@ -713,7 +751,7 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
               playCorrect();
               triggerHaptic('success');
               isPracticeCompleted = true;
-              if (startBtn) startBtn.disabled = false;
+              if (startBtn) startBtn.classList.add('btn-pulse');
             } else {
               btn.classList.add('btn-wrong');
               feedbackEl.textContent = 'სცადე კიდევ ერთხელ!';
