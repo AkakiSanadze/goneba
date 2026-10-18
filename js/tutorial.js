@@ -3,23 +3,28 @@ import { t, getLang } from './i18n.js';
 import { getProfile, saveProfile } from './db.js';
 import { playCorrect, playWrong, triggerHaptic } from './games/base.js';
 
-// Tutorial definitions for all 30 games
+// Comprehensive Georgian & English Tutorial Definitions for all 30 games
 const TUTORIAL_DATA = {
   memory: {
     steps: [
       {
         title: 'დააკვირდი განათებულ უჯრებს',
+        titleEn: 'Observe the highlighted tiles',
         desc: 'ეკრანზე რამდენიმე უჯრა განათდება და მალევე გაქრება.',
+        descEn: 'Several tiles will illuminate on the grid and quickly disappear.',
         visual: '<div class="tut-grid tut-grid-3"><div class="tut-cell"></div><div class="tut-cell lit"></div><div class="tut-cell"></div><div class="tut-cell lit"></div><div class="tut-cell"></div><div class="tut-cell lit"></div></div>'
       },
       {
         title: 'მონიშნე მათი ადგილმდებარეობა',
-        desc: 'გაიხსენე სად იყო განათებული უჯრები და დააჭირე მათ.',
+        titleEn: 'Recall their positions',
+        desc: 'გაიხსენე სად იყო განათებული უჯრები და დააჭირე მათ. თანმიმდევრულ დონეზე შეეხე ანთების რიგითობით.',
+        descEn: 'Recall where the illuminated tiles were and tap them. On sequence levels, tap in the exact order they lit up.',
         visual: '<div class="tut-grid tut-grid-3"><div class="tut-cell"></div><div class="tut-cell selected">✓</div><div class="tut-cell"></div><div class="tut-cell selected">✓</div><div class="tut-cell"></div><div class="tut-cell selected">✓</div></div>'
       }
     ],
     practice: {
-      prompt: 'საცდელი ცდა: დააჭირე მწვანედ განათებულ უჯრას',
+      prompt: 'საცდელი ცდა: დააჭირე განათებულ უჯრას',
+      promptEn: 'Practice trial: Tap the highlighted tile',
       type: 'grid',
       cells: [false, true, false, false],
       target: 1
@@ -28,190 +33,250 @@ const TUTORIAL_DATA = {
   attention: {
     steps: [
       {
-        title: 'ყურადღება ცენტრალურ ისარზე',
-        desc: 'ეკრანზე გამოჩნდება 5 ისარი. შენი ამოცანაა უპასუხო მხოლოდ ცენტრალური ისრის მიმართულებას!',
-        visual: '<div class="tut-arrows"><span>→</span><span>→</span><strong class="tut-target">←</strong><span>→</span><span>→</span></div>'
+        title: 'დააკვირდი ასოების ფერს (Stroop)',
+        titleEn: 'Focus on the ink color (Stroop)',
+        desc: 'ეკრანზე ჩნდება ფერის აღმნიშვნელი სიტყვა, რომელიც სხვა ფერის საღებავით წერია (მაგ. სიტყვა „წითელი“ ლურჯი ფერით).',
+        descEn: 'A color word appears written in a different font color (e.g. the word "Red" written in blue ink).',
+        visual: '<div class="tut-stroop" style="color: #3b82f6; font-size: 26px; font-weight: bold;">წითელი</div>'
       },
       {
-        title: 'უგულებელყავი გვერდითი ისრები',
-        desc: 'გვერდითი ისრები ყურადღების გადასატანადაა. დააჭირე ღილაკს, რომელსაც ცენტრალური ისარი უთითებს.',
-        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">←</button><button class="btn btn-secondary">→</button></div>'
+        title: 'აირჩიე საღებავის ფერი',
+        titleEn: 'Select the ink color',
+        desc: 'არ წაიკითხო სიტყვა! დააჭირე ასოების საღებავის ფერს. მხოლოდ იმ შემთხვევაში, თუ ბარათზე გამოჩნდება ნიშანი ↻, აირჩიე სიტყვის მნიშვნელობა.',
+        descEn: 'Ignore what the word says! Tap the ink color. Only if the card shows the ↻ icon, choose the word meaning instead.',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">წითელი</button><button class="btn btn-secondary" style="border-color:#3b82f6;">ლურჯი ✓</button></div>'
       }
     ],
     practice: {
-      prompt: 'სად უთითებს ცენტრალური ისარი? → → [ ← ] → →',
-      options: ['მარჯვნივ (→)', 'მარცხნივ (←)'],
+      prompt: 'რა ფერის საღებავით წერია სიტყვა: <span style="color:#3b82f6;font-weight:bold;">წითელი</span>?',
+      promptEn: 'What ink color is the word: <span style="color:#3b82f6;font-weight:bold;">RED</span>?',
+      options: ['წითელი (სიტყვა)', 'ლურჯი (საღებავი) ✓', 'მწვანე'],
+      optionsEn: ['Red (Word)', 'Blue (Ink) ✓', 'Green'],
       correctIndex: 1
     }
   },
   speed: {
     steps: [
       {
-        title: 'მოემზადე სიგნალისთვის',
-        desc: 'ეკრანი იქნება ნაცრისფერი ან წითელი. არ იჩქარო და დაელოდე მწვანე ფერს.',
-        visual: '<div class="tut-box tut-box-wait">მოემზადე...</div>'
+        title: 'შეეხე შემცირებად სამიზნეებს',
+        titleEn: 'Tap shrinking targets',
+        desc: 'არენაზე ჩნდება ლურჯი სამიზნე წრეები, რომლებიც თანდათან პატარავდება. შეეხე მათ გაქრობამდე!',
+        descEn: 'Blue circular targets appear in the arena and rapidly shrink. Tap them before they vanish!',
+        visual: '<div class="tut-row"><span style="display:inline-block;width:34px;height:34px;border-radius:50%;background:#0a84ff;box-shadow:0 0 10px #0a84ff;"></span> ➔ <span style="display:inline-block;width:20px;height:20px;border-radius:50%;background:#0a84ff;"></span></div>'
       },
       {
-        title: 'დააჭირე რაც შეიძლება სწრაფად',
-        desc: 'როგორც კი ეკრანი გამწვანდება, დააჭირე ეკრანს მყისიერად!',
-        visual: '<div class="tut-box tut-box-go">დააჭირე!</div>'
+        title: 'მოერიდე სატყუარა სამიზნეებს!',
+        titleEn: 'Avoid decoy targets!',
+        desc: 'წითელ წრეებს ნიშნით ✕ არ შეეხო — ეს მატყუარა სამიზნეებია და ქულას გაკლებს!',
+        descEn: 'Never tap red circles marked with ✕ — they are distractors and penalize your score!',
+        visual: '<div class="tut-row"><span style="color:#0a84ff;font-weight:bold;">🔵 სამიზნე (შეეხე)</span> | <span style="color:#ef4444;font-weight:bold;">🔴✕ სატყუარა (მოერიდე!)</span></div>'
       }
     ],
     practice: {
-      prompt: 'დააჭირე მწვანე ღილაკს როგორც კი დაინახავ:',
-      options: ['დააჭირე ახლავე! ⚡'],
+      prompt: 'ეკრანზე გამოჩნდა ლურჯი სამიზნე 🎯 და წითელი ✕ სატყუარა. რას აკეთებ?',
+      promptEn: 'A blue target 🎯 and a red ✕ decoy appear. What do you do?',
+      options: ['ვეხები ლურჯ სამიზნეს 🎯 ✓', 'ვეხები წითელ ✕-ს'],
+      optionsEn: ['Tap the blue target 🎯 ✓', 'Tap the red ✕ decoy'],
       correctIndex: 0
     }
   },
   logic: {
     steps: [
       {
-        title: 'აღმოაჩინე კანონზომიერება',
-        desc: 'მატრიცაში ფიგურები იცვლება წესის მიხედვით (ზომა, ფერი, ფორმა).',
-        visual: '<div class="tut-row"><span>▲</span><span>▲▲</span><span>▲▲▲</span></div>'
+        title: 'რიცხვთა მიმდევრობა',
+        titleEn: 'Number Sequence',
+        desc: 'დააკვირდი რიცხვების მწკრივს და იპოვე მათ შორის კანონზომიერება (მიმატება, გამრავლება ან სხვაობა).',
+        descEn: 'Observe the number series and identify the mathematical rule (addition, multiplication, alternating).',
+        visual: '<div class="tut-row"><span>2</span> ➔ <span>5</span> (+3) ➔ <span>8</span> (+3) ➔ <span>11</span></div>'
       },
       {
-        title: 'აირჩიე გამოტოვებული ელემენტი',
-        desc: 'რომელი ფიგურა ავსებს ლოგიკურ ჯაჭვს?',
-        visual: '<div class="tut-row"><span>1</span><span>2</span><span>3</span><span class="tut-target">?</span></div>'
+        title: 'გამოთვალე გამოტოვებული რიცხვი',
+        titleEn: 'Find the missing term',
+        desc: 'იპოვე კითხვის ნიშნის (?) ადგილას გამოტოვებული რიცხვი და აირჩიე სწორი ვარიანტი.',
+        descEn: 'Calculate the number that replaces the question mark (?) and choose the correct answer.',
+        visual: '<div class="tut-row"><span>2, 5, 8, 11, </span><span class="tut-target" style="color:var(--accent,#0a84ff);font-weight:bold;">? (=14)</span></div>'
       }
     ],
     practice: {
-      prompt: 'რა მოდის შემდეგ: ●, ●●, ●●●, ...?',
-      options: ['●●', '●●●●', '■■'],
+      prompt: 'რა რიცხვი უნდა იყოს შემდეგი: 3, 6, 9, 12, ?',
+      promptEn: 'Which number comes next: 3, 6, 9, 12, ?',
+      options: ['13', '15 ✓', '16'],
+      optionsEn: ['13', '15 ✓', '16'],
       correctIndex: 1
     }
   },
   spatial: {
     steps: [
       {
-        title: 'დაატრიალე ფიგურა გონებაში',
-        desc: 'ორი ფიგურიდან ერთ-ერთი უბრალოდ შემოტრიალებულია, მეორე კი სარკისებრი ანარეკლია.',
-        visual: '<div class="tut-row"><span class="tut-rot-0">L</span><span class="tut-rot-90">⅃</span></div>'
+        title: 'სამიზნე ფიგურა',
+        titleEn: 'Reference figure',
+        desc: 'ზემოთ მოცემულია სამიზნე ფიგურა. ქვედა ვარიანტებიდან მხოლოდ ერთია ზუსტად იგივე ფიგურა შემობრუნებული სახით.',
+        descEn: 'The reference shape is displayed at the top. Only one of the options below is the exact same shape rotated.',
+        visual: '<div class="tut-row"><span style="font-size:24px;">┏━</span> ➔ შემობრუნებული: <span style="font-size:24px;">━┓</span></div>'
       },
       {
-        title: 'შეამოწმე ემთხვევა თუ არა',
-        desc: 'უპასუხე: არის თუ არა მეორე ფიგურა პირველის ზუსტი როტაცია.',
-        visual: '<div class="tut-row"><button class="btn btn-secondary">ემთხვევა</button><button class="btn btn-secondary">განსხვავდება</button></div>'
+        title: 'მოერიდე სარკისებურ ანარეკლს',
+        titleEn: 'Avoid mirror flips',
+        desc: 'სხვა ვარიანტები სარკისებურად გადაბრუნებულია ან შეცვლილია. იპოვე მხოლოდ შემობრუნებული (და არა გადაბრუნებული) ფიგურა.',
+        descEn: 'Distractor choices are mirrored or altered. Mentally rotate the shape to find the true non-mirrored match.',
+        visual: '<div class="tut-box">მხოლოდ ბრუნვა — არა სარკე!</div>'
       }
     ],
     practice: {
-      prompt: 'F და ᖵ — ემთხვევა თუ სარკისებურია?',
-      options: ['ემთხვევა (როტაცია)', 'სარკისებურია (განსხვავდება)'],
+      prompt: 'რომელია L ფორმის სწორი როტაცია (და არა სარკისებური)?',
+      promptEn: 'Which is a valid rotation of L (and not mirrored)?',
+      options: ['⅃ (სარკისებური)', '⌐ (შემობრუნებული) ✓', 'Z (სხვა ფორმა)'],
+      optionsEn: ['⅃ (Mirrored)', '⌐ (Rotated) ✓', 'Z (Different shape)'],
       correctIndex: 1
     }
   },
   flexibility: {
     steps: [
       {
-        title: 'ფერის და სიტყვის კონფლიქტი',
-        desc: 'ეკრანზე წერია სიტყვა, მაგრამ სხვა ფერით (მაგ. სიტყვა „წითელი“ ლურჯი ფერით).',
-        visual: '<div class="tut-stroop" style="color: #3b82f6; font-size: 26px; font-weight: bold;">წითელი</div>'
+        title: 'აქტიური წესი',
+        titleEn: 'Active matching rule',
+        desc: 'ეკრანის ზემოთ ჩანს აქტიური წესი: ფერი (🎨), ფორმა (🔷) ან რაოდენობა (🔢).',
+        descEn: 'The top header displays the active matching rule: Color (🎨), Shape (🔷), or Count (🔢).',
+        visual: '<div class="tut-box" style="border-color:var(--accent,#0a84ff);font-weight:bold;">წესი: ფორმა 🔷</div>'
       },
       {
-        title: 'დაასახელე შრიფტის ფერი',
-        desc: 'არ წაიკითხო სიტყვა! უპასუხე რა ფერით არის დაწერილი ტექსტი.',
-        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">წითელი</button><button class="btn btn-secondary" style="border-color:#3b82f6;">ლურჯი ✓</button></div>'
+        title: 'შეუსაბამე ბარათი',
+        titleEn: 'Match target card',
+        desc: 'შეუსაბამე ცენტრალური ბარათი ქვედა ბარათებს მხოლოდ მიმდინარე წესით! ყურადღებით იყავი — წესი პერიოდულად იცვლება.',
+        descEn: 'Match the center card to the options based solely on the active rule. Stay alert — the rule shifts frequently!',
+        visual: '<div class="tut-row"><span>▲▲ (წითელი)</span> ➔ წესი: ფორმა ➔ <span>▲ (ლურჯი) ✓</span></div>'
       }
     ],
     practice: {
-      prompt: 'რა ფერითაა დაწერილი სიტყვა: <span style="color:#10b981;font-weight:bold;">ყვითელი</span>?',
-      options: ['ყვითელი', 'მწვანე'],
-      correctIndex: 1
+      prompt: 'აქტიური წესია: ფორმა 🔷. ცენტრალური ბარათია [2 წითელი სამკუთხედი ▲▲]. რომელს შეუსაბამებ?',
+      promptEn: 'Active rule: Shape 🔷. Center card is [2 Red Triangles ▲▲]. Which do you match?',
+      options: ['1 ლურჯ სამკუთხედს [▲] (ფორმა ემთხვევა) ✓', '2 წითელ წრეს [●●] (ფერი და რაოდენობა)'],
+      optionsEn: ['1 Blue Triangle [▲] (Shape matches) ✓', '2 Red Circles [●●] (Color/Count match)'],
+      correctIndex: 0
     }
   },
   math: {
     steps: [
       {
-        title: 'სწრაფი გამოთვლა',
-        desc: 'ეკრანზე ჩნდება არითმეტიკული გამოსახულება.',
-        visual: '<div class="tut-math">14 + 17 = ?</div>'
+        title: 'არითმეტიკის დუელი',
+        titleEn: 'Chalkboard Duel',
+        desc: 'ეკრანზე ჩნდება ორი მათემატიკური გამოსახულება მარცხნივ და მარჯვნივ.',
+        descEn: 'Two math expressions appear side-by-side on the chalkboard.',
+        visual: '<div class="tut-row"><span class="tut-box">12 + 9 (=21)</span> vs <span class="tut-box">4 × 5 (=20)</span></div>'
       },
       {
-        title: 'აირჩიე სწორი პასუხი',
-        desc: 'გამოთვალე გონებაში რაც შეიძლება სწრაფად და ზუსტად.',
-        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">31 ✓</button><button class="btn btn-secondary">29</button></div>'
+        title: 'შეადარე მნიშვნელობები',
+        titleEn: 'Compare values',
+        desc: 'სწრაფად გამოთვალე ორივე მხარე და აირჩიე: [მარცხენა >], [ტოლია =] ან [< მარჯვენა].',
+        descEn: 'Calculate both mentally and tap: [Left >], [Equal =], or [< Right].',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">მარცხენა &gt; ✓</button><button class="btn btn-secondary">=</button><button class="btn btn-secondary">&lt; მარჯვენა</button></div>'
       }
     ],
     practice: {
-      prompt: 'რას უდრის: 15 + 18?',
-      options: ['32', '33', '35'],
-      correctIndex: 1
+      prompt: 'შეადარე გამოსახულებები: 8 + 7   vs   3 × 6',
+      promptEn: 'Compare expressions: 8 + 7   vs   3 × 6',
+      options: ['მარცხენა > (15 > 18)', 'ტოლია =', '< მარჯვენა (15 < 18) ✓'],
+      optionsEn: ['Left > (15 > 18)', 'Equal =', '< Right (15 < 18) ✓'],
+      correctIndex: 2
     }
   },
   nback: {
     steps: [
       {
-        title: 'N ნაბიჯით უკან დამახსოვრება',
-        desc: '1-Back ნიშნავს: ემთხვევა თუ არა წინა ნაბიჯის პოზიციას/ხმას. 2-Back — 2 ნაბიჯით წინას.',
-        visual: '<div class="tut-row"><span>A</span><span>→</span><span>B</span><span>→</span><span class="tut-target">A</span> (2-Back ემთხვევა!)</div>'
+        title: 'დაიმახსოვრე სიმბოლოები',
+        titleEn: 'Memorize visual symbols',
+        desc: 'ეკრანზე სათითაოდ ჩნდება სიმბოლოები (★, ▲, ◆). დაიმახსოვრე მათი მიმდევრობა.',
+        descEn: 'Symbols (★, ▲, ◆) appear one by one. Keep the recent sequence in working memory.',
+        visual: '<div class="tut-row"><span>★</span> ➔ <span>▲</span> ➔ <span>★</span></div>'
       },
       {
-        title: 'დააჭირე მხოლოდ დამთხვევისას',
-        desc: 'თუ მიმდინარე ელემენტი ემთხვევა N ნაბიჯით წინას — დააჭირე „ემთხვევა“ ღილაკს.',
-        visual: '<button class="btn btn-primary">ემთხვევა!</button>'
+        title: 'შეადარე N ნაბიჯის წინანდელს',
+        titleEn: 'Compare N steps back',
+        desc: 'დააჭირე „ემთხვევა“-ს, თუ მიმდინარე სიმბოლო ზუსტად ემთხვევა N ნაბიჯის წინ ნაჩვენებ სიმბოლოს.',
+        descEn: 'Tap "Match" only when the current symbol matches the one shown exactly N steps ago.',
+        visual: '<div class="tut-row"><span>[★] ➔ [▲] ➔ [★] (2-Back: ემთხვევა! ✓)</span></div>'
       }
     ],
     practice: {
-      prompt: 'მიმდევრობა: [7] → [3] → [7]. ემთხვევა თუ არა მიმდინარე ციფრი (7) 2 ნაბიჯით წინას?',
-      options: ['კი, ემთხვევა (2-Back)', 'არა, განსხვავდება'],
+      prompt: '2-Back რეჟიმი. სერია: [◆] ➔ [▲] ➔ [◆]. ემთხვევა თუ არა მიმდინარე [◆] 2 ნაბიჯით წინას?',
+      promptEn: '2-Back mode. Stream: [◆] ➔ [▲] ➔ [◆]. Does the current [◆] match 2 steps ago?',
+      options: ['კი, ემთხვევა (2-Back) ✓', 'არა, განსხვავდება'],
+      optionsEn: ['Yes, matches (2-Back) ✓', 'No, different'],
       correctIndex: 0
     }
   },
   divided: {
     steps: [
       {
-        title: 'ორმაგი დავალება',
-        desc: 'ერთდროულად უნდა აკონტროლო ზედა და ქვედა დავალება.',
-        visual: '<div class="tut-col"><div class="tut-box">დავალება 1: ფერი</div><div class="tut-box">დავალება 2: ფორმა</div></div>'
+        title: 'ლიანდაგის დისპეტჩერი',
+        titleEn: 'Train Dispatcher',
+        desc: 'ფერადი მატარებლები მოძრაობენ რელსებზე. თითოეული უნდა მოხვდეს თავისივე ფერის სადგურში.',
+        descEn: 'Colored trains travel along tracks toward matching terminal stations.',
+        visual: '<div class="tut-row"><span>🔴 მატარებელი</span> ➔ რელსები ➔ <span>🔴 სადგური</span></div>'
       },
       {
-        title: 'გადაანაწილე ყურადღება',
-        desc: 'ნუ ჩაიციკლები მხოლოდ ერთზე — ორივე დავალება თანაბრად მნიშვნელოვანია.',
-        visual: '<div class="tut-row"><span>50%</span> ⚖️ <span>50%</span></div>'
+        title: 'გადართე ისრები',
+        titleEn: 'Toggle junction switches',
+        desc: 'შეეხე რელსის გადამრთველებს (1, 2, 3), რათა მიმართულება შეუცვალო მატარებელს შესაბამის სადგურამდე!',
+        descEn: 'Tap switch levers (1, 2, 3) to guide each approaching train to its matching color station.',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">გადამრთველი #1</button><button class="btn btn-secondary">გადამრთველი #2</button></div>'
       }
     ],
     practice: {
-      prompt: 'თუ ზედა ამოცანა გთხოვს ლუწ რიცხვს, ქვედა კი წითელ ფერს, რომელ წყვილს აირჩევ?',
-      options: ['კენტი + ლურჯი', 'ლუწი + წითელი'],
-      correctIndex: 1
+      prompt: 'წითელი მატარებელი უახლოვდება გადამრთველს, წითელი სადგური მარჯვნივაა. რას აკეთებ?',
+      promptEn: 'A red train approaches a switch; the red station is to the right. What do you do?',
+      options: ['ვრთავ ისარს მარჯვენა მიმართულებით ✓', 'ვტოვებ მარცხნივ'],
+      optionsEn: ['Switch track to the right ✓', 'Leave it to the left'],
+      correctIndex: 0
     }
   },
   language: {
     steps: [
       {
         title: 'არეული ასოები',
+        titleEn: 'Scrambled letters',
         desc: 'ეკრანზე გამოჩნდება არეული ასოები, რომლებიც ქართულ სიტყვას ქმნიან.',
-        visual: '<div class="tut-row"><span>მ</span><span>ზ</span><span>ე</span></div>'
+        descEn: 'Scrambled letter tiles appear on screen forming a valid word.',
+        visual: '<div class="tut-row"><span class="tut-box">ზ</span> <span class="tut-box">ე</span> <span class="tut-box">მ</span> ➔ <strong>მზე</strong></div>'
       },
       {
         title: 'ააწყვე სწორი სიტყვა',
-        desc: 'დაალაგე ასოები სწორი თანმიმდევრობით.',
-        visual: '<div class="tut-row"><strong>მ</strong> <strong>ზ</strong> <strong>ე</strong></div>'
+        titleEn: 'Assemble the word',
+        desc: 'დააჭირე ასოებს სწორი თანმიმდევრობით სიტყვის ასაწყობად.',
+        descEn: 'Tap the letters in the correct sequence to assemble the target word.',
+        visual: '<div class="tut-row"><button class="btn btn-secondary">მ</button><button class="btn btn-secondary">ზ</button><button class="btn btn-secondary">ე</button></div>'
       }
     ],
     practice: {
-      prompt: 'რა სიტყვა იკითხება ასოებიდან: [ვ], [ა], [შ], [ლ], [ი]?',
-      options: ['მსხალი', 'ვაშლი', 'ალუბალი'],
+      prompt: 'რა სიტყვა იკითხება ასოებიდან: [შ], [ვ], [ი], [ლ], [ა]?',
+      promptEn: 'What word can be formed from: [P], [A], [P], [E], [L]?',
+      options: ['მსხალი', 'ვაშლი ✓', 'ალუბალი'],
+      optionsEn: ['Peach', 'Apple ✓', 'Plum'],
       correctIndex: 1
     }
   },
   visual_search: {
     steps: [
       {
-        title: 'იპოვე სამიზნე ობიექტი',
-        desc: 'მრავალ ფიგურას შორის უნდა იპოვო უნიკალური სამიზნე (მაგ. T მრავალ L-ს შორის).',
-        visual: '<div class="tut-row"><span>L</span><span>L</span><strong class="tut-target">T</strong><span>L</span></div>'
+        title: 'ფოკუსირდი მონიშნულ ისარზე',
+        titleEn: 'Focus on the highlighted arrow',
+        desc: 'ეკრანზე ჩნდება ისრების ჯგუფი, სადაც ერთი სამიზნე ისარი მონიშნულია ჩარჩოთი ან ფერით.',
+        descEn: 'A group of arrows appears where one target arrow is cued with a highlight box.',
+        visual: '<div class="tut-row"><span>▶</span> <span>▶</span> <strong class="tut-target" style="border:2px solid var(--accent,#0a84ff);padding:2px 6px;border-radius:6px;">◀</strong> <span>▶</span> <span>▶</span></div>'
       },
       {
-        title: 'მოძებნე სწრაფად',
-        desc: 'დაასკანირე ეკრანი მზერით და დააჭირე სამიზნეს.',
-        visual: '<button class="btn btn-secondary">იპოვე T</button>'
+        title: 'მიუთითე მიმართულება D-Pad-ით',
+        titleEn: 'Indicate direction with D-Pad',
+        desc: 'უგულებელყავი გარშემომყოფი ისრები და დააჭირე მხოლოდ მონიშნული ისრის მიმართულებას (▲, ◀, ▼, ▶).',
+        descEn: 'Ignore flanking distractor arrows and tap the exact heading of the cued arrow (▲, ◀, ▼, ▶).',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">▲</button><button class="btn btn-secondary">◀ ✓</button><button class="btn btn-secondary">▼</button><button class="btn btn-secondary">▶</button></div>'
       }
     ],
     practice: {
-      prompt: 'იპოვე განსხვავებული სიმბოლო: O, O, O, C, O',
-      options: ['O', 'C'],
+      prompt: 'რა მიმართულებას უთითებს მონიშნული ისარი: ▶ ▶ [ ◀ ] ▶ ▶ ?',
+      promptEn: 'Which direction does the cued arrow point: ▶ ▶ [ ◀ ] ▶ ▶ ?',
+      options: ['მარჯვნივ (▶)', 'მარცხნივ (◀) ✓', 'ზემოთ (▲)'],
+      optionsEn: ['Right (▶)', 'Left (◀) ✓', 'Up (▲)'],
       correctIndex: 1
     }
   },
@@ -219,18 +284,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'სახისა და სახელის დაკავშირება',
-        desc: 'დაიმახსოვრე ვის რა სახელი ჰქვია.',
-        visual: '<div class="tut-col"><span>👤</span><strong>ნიკო</strong></div>'
+        titleEn: 'Face and name association',
+        desc: 'დააკვირდი ავატარს და დაიმახსოვრე მისი სახელი, პროფესია ან ქალაქი.',
+        descEn: 'Study each character avatar and memorize their associated name, profession, or city.',
+        visual: '<div class="tut-col"><span>👤</span><strong>ნიკო (არქიტექტორი)</strong></div>'
       },
       {
         title: 'გახსენება',
-        desc: 'როცა სახეს დაინახავ, აირჩიე მისი სწორი სახელი.',
-        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">გიორგი</button><button class="btn btn-secondary">ნიკო ✓</button></div>'
+        titleEn: 'Recall phase',
+        desc: 'როცა სახეს დაინახავ, აირჩიე მისი სწორი სახელი წარმოდგენილი ვარიანტებიდან.',
+        descEn: 'When the avatar reappears during the quiz, select the correct matching name.',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">გიორგი</button><button class="btn btn-secondary" style="border-color:var(--accent,#0a84ff);">ნიკო ✓</button></div>'
       }
     ],
     practice: {
-      prompt: 'თუ პირველ ეტაპზე გაგეცნო „ანა“, ვინ არის ის?',
-      options: ['ანა', 'მარიამი'],
+      prompt: 'თუ შესწავლის ეტაპზე გაგეცნო „ანა“, ვინ არის ის?',
+      promptEn: 'If the study phase introduced "Anna", who is she?',
+      options: ['ანა ✓', 'მარიამი'],
+      optionsEn: ['Anna ✓', 'Mary'],
       correctIndex: 0
     }
   },
@@ -238,113 +309,149 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'Go / No-Go რეაქცია',
+        titleEn: 'Go / No-Go Reaction',
         desc: 'მწვანე წრეზე — დააჭირე სწრაფად (Go). წითელ წრეზე — გაჩერდი, არ დააჭირო (No-Go)!',
-        visual: '<div class="tut-row"><span style="color:#10b981;">🟢 დააჭირე</span> <span style="color:#ef4444;">🔴 გაჩერდი!</span></div>'
+        descEn: 'Green target circle: tap quickly (Go). Red target circle: withhold your response (No-Go)!',
+        visual: '<div class="tut-row"><span style="color:#10b981;font-weight:bold;">🟢 დააჭირე (Go)</span> | <span style="color:#ef4444;font-weight:bold;">🔴 გაჩერდი! (No-Go)</span></div>'
       },
       {
         title: 'აკონტროლე იმპულსი',
-        desc: 'წითელი წრე იშვიათად ჩნდება. არ მისცე თავს უფლება ინერციით დააჭირო.',
-        visual: '<div class="tut-box" style="border-color:#ef4444;">🛑 მოთმინება</div>'
+        titleEn: 'Impulse Control',
+        desc: 'წითელი სიგნალი მოულოდნელად ჩნდება. არ მისცე თავს უფლება ინერციით დააჭირო.',
+        descEn: 'Stop signals appear unexpectedly. Control the impulse to tap on pure momentum.',
+        visual: '<div class="tut-box" style="border-color:#ef4444;color:#ef4444;font-weight:bold;">🛑 მოთმინება / Restraint</div>'
       }
     ],
     practice: {
       prompt: 'ეკრანზე გამოჩნდა 🔴 წითელი ნიშანი. რას აკეთებ?',
-      options: ['ვაჭერ სწრაფად', 'არ ვაჭერ (ვაჩერებ იმპულსს)'],
+      promptEn: 'A 🔴 Red target signal appears. What do you do?',
+      options: ['ვაჭერ სწრაფად', 'არ ვაჭერ (ვაჩერებ იმპულსს) ✓'],
+      optionsEn: ['Tap immediately', 'Do not tap (Inhibit impulse) ✓'],
       correctIndex: 1
     }
   },
   spatial_path: {
     steps: [
       {
-        title: 'თვალი ადევნე მარშრუტს',
-        desc: 'ბადეზე ნაბიჯ-ნაბიჯ განათდება გზა.',
-        visual: '<div class="tut-grid tut-grid-3"><div class="tut-cell lit">1</div><div class="tut-cell lit">2</div><div class="tut-cell lit">3</div></div>'
+        title: 'ლაბირინთის მარშრუტი',
+        titleEn: 'Maze Navigation',
+        desc: 'გადაადგილდი ლაბირინთში ისრებით. გაიარე ყველა დანომრილი საკონტროლო წერტილი (1, 2...) ზუსტი თანმიმდევრობით.',
+        descEn: 'Navigate the grid with arrows. Visit all numbered checkpoints (1, 2...) in strict sequential order.',
+        visual: '<div class="tut-row"><span class="tut-box">1</span> ➔ <span class="tut-box">2</span> ➔ <span class="tut-box">⚑ ფინიში</span></div>'
       },
       {
-        title: 'გაიმეორე ზუსტი თანმიმდევრობით',
-        desc: 'დააჭირე უჯრებს ზუსტად იმ რიგით, როგორც აინთო.',
-        visual: '<div class="tut-row"><span>1 ➔ 2 ➔ 3</span></div>'
+        title: 'მიაღწიე დროშას ლიმიტში',
+        titleEn: 'Reach exit flag',
+        desc: 'ყველა პუნქტის შეგროვების შემდეგ მიდი ფინიშის დროშასთან (⚑) სანამ სვლები ამოგეწურება.',
+        descEn: 'After collecting all checkpoints, reach the exit flag (⚑) before running out of moves.',
+        visual: '<div class="tut-box">დაიცავი სვლების ლიმიტი!</div>'
       }
     ],
     practice: {
-      prompt: 'თუ მარშრუტი იყო [ზემოთ] ➔ [მარჯვნივ], რომელია პირველი ნაბიჯი?',
-      options: ['ზემოთ', 'მარჯვნივ'],
+      prompt: 'ლაბირინთშია საკონტროლო პუნქტი [1] და ფინიშის დროშა [⚑]. რა თანმიმდევრობით მოქმედებ?',
+      promptEn: 'In the maze there is checkpoint [1] and exit flag [⚑]. What sequence do you follow?',
+      options: ['ჯერ გავდივარ [1]-ს, შემდეგ მივდივარ [⚑]-თან ✓', 'პირდაპირ მივდივარ [⚑]-თან'],
+      optionsEn: ['First visit [1], then reach [⚑] ✓', 'Head directly to [⚑]'],
       correctIndex: 0
     }
   },
   estimation: {
     steps: [
       {
-        title: 'წერტილების რაოდენობის შეფასება',
-        desc: 'ეკრანზე წამით გამოჩნდება წერტილების გროვა. დათვლას ვერ მოასწრებ — შეაფასე თვალით!',
-        visual: '<div class="tut-row"><span>•••</span><span>•••••</span></div>'
+        title: 'შეაფასე თვალის ერთი გადავლებით',
+        titleEn: 'Visual group estimation',
+        desc: 'ეკრანზე წამით გამოჩნდება სხვადასხვა ფერის წერტილების ჯგუფები (ლურჯი, ოქროსფერი, მწვანე).',
+        descEn: 'Groups of colored dots (blue, amber, green) flash briefly on screen.',
+        visual: '<div class="tut-row"><span style="color:#0a84ff;">●●●●●●● (ლურჯი)</span> vs <span style="color:#f59e0b;">●●● (ოქროსფერი)</span></div>'
       },
       {
-        title: 'აირჩიე მიახლოებითი რიცხვი',
-        desc: 'აირჩიე ვარიანტებიდან ყველაზე ახლო რიცხვი.',
-        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">8</button><button class="btn btn-secondary">25</button></div>'
+        title: 'აირჩიე ყველაზე მრავალრიცხოვანი',
+        titleEn: 'Pick the largest group',
+        desc: 'დათვლას ვერ მოასწრებ — ინტუიციურად შეაფასე, რომელი ფერის წერტილებია ყველაზე მეტი!',
+        descEn: 'Do not count individually — intuitively estimate which color group has the highest quantity.',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary" style="border-color:#0a84ff;">ლურჯი ✓</button><button class="btn btn-secondary">ოქროსფერი</button></div>'
       }
     ],
     practice: {
-      prompt: 'თუ ეკრანზე დაახლოებით 15 წერტილი იყო, რომელი პასუხია სწორი?',
-      options: ['5', '14', '40'],
-      correctIndex: 1
+      prompt: 'დაფაზეა 14 ლურჯი და 6 ოქროსფერი წერტილი. რომელი ჯგუფია უფრო დიდი?',
+      promptEn: 'There are 14 blue dots and 6 amber dots. Which group is larger?',
+      options: ['ლურჯი ✓', 'ოქროსფერი'],
+      optionsEn: ['Blue ✓', 'Amber'],
+      correctIndex: 0
     }
   },
   word_chains: {
     steps: [
       {
-        title: 'სიტყვათა ჯაჭვი',
-        desc: 'იპოვე სიტყვა, რომელიც ლოგიკურად უკავშირდება მოცემულ ორ სიტყვას.',
-        visual: '<div class="tut-row"><span>ზღვა</span> ➔ <span>?</span> ➔ <span>თევზი</span></div>'
+        title: 'სემანტიკური დახარისხება',
+        titleEn: 'Semantic Categorization',
+        desc: 'ეკრანის ცენტრში ჩნდება სიტყვა, ხოლო ქვემოთ — კატეგორიების ყუთები (მაგ. „ცხოველები“, „მცენარეები“).',
+        descEn: 'A stimulus word appears, along with category bins below (e.g. "Animals", "Plants").',
+        visual: '<div class="tut-col"><div class="tut-box">სიტყვა: „მუხა“</div><div class="tut-row"><span>[ცხოველები]</span> <span>[მცენარეები ✓]</span></div></div>'
       },
       {
-        title: 'ასოციაციური კავშირი',
-        desc: 'დააკავშირე მნიშვნელობით ან გავრცელებული შესიტყვებით.',
-        visual: '<div class="tut-box">წყალი ✓</div>'
+        title: 'სწრაფად გადაანაწილე',
+        titleEn: 'Sort rapidly',
+        desc: 'დააჭირე შესაბამის კატეგორიას. მაღალ დონეებზე ჩნდება უარყოფის წესიც (აირჩიე რასაც სიტყვა არ ეკუთვნის).',
+        descEn: 'Tap the correct bin. On higher tiers, negation rules apply (select what the word does NOT belong to).',
+        visual: '<div class="tut-box">სწრაფი კატეგორიზაცია</div>'
       }
     ],
     practice: {
-      prompt: 'რა აკავშირებს: „მზე“ და „სანაპირო“?',
-      options: ['თოვლი', 'ზაფხული', 'წიგნი'],
-      correctIndex: 1
+      prompt: 'რომელ კატეგორიას ეკუთვნის სიტყვა: „მუხა“?',
+      promptEn: 'Which category does the word "Oak" belong to?',
+      options: ['მცენარეები ✓', 'ცხოველები', 'ტრანსპორტი'],
+      optionsEn: ['Plants ✓', 'Animals', 'Vehicles'],
+      correctIndex: 0
     }
   },
   color_flow: {
     steps: [
       {
-        title: 'წესის უეცარი ცვლა',
-        desc: 'ეკრანის ზედა ნაწილში ინდიკატორი გეუბნება წესს: „ფერი“ თუ „ფორმა“.',
-        visual: '<div class="tut-box">წესი: ფერი</div>'
+        title: 'ფერების ნაკადი და მილები',
+        titleEn: 'Pipeline routing',
+        desc: 'ფერადი წვეთები მოძრაობს მილების ქსელში ქვემოთ მდებარე კოლბებისკენ.',
+        descEn: 'Colored droplets descend through a branched piping network toward matching flasks.',
+        visual: '<div class="tut-row"><span>🔵 წვეთი</span> ➔ მილები ➔ <span>🔵 კოლბა</span></div>'
       },
       {
-        title: 'მყისიერი გადართვა',
-        desc: 'როცა წესი შეიცვლება, დაუყოვნებლივ გადაერთე ახალ პრინციპზე.',
-        visual: '<div class="tut-box" style="border-color:#a855f7;">წესი: ფორმა!</div>'
+        title: 'გადართე სარქველები',
+        titleEn: 'Toggle junction gates',
+        desc: 'შეეხე სარქველებს (1, 2, 3), რათა შეცვალო ნაკადის გზა და თითოეული წვეთი თავისივე ფერის კოლბაში ჩაუშვა!',
+        descEn: 'Toggle junction gates (1, 2, 3) to route each droplet to its matching colored collection flask.',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">სარქველი 1</button><button class="btn btn-secondary">სარქველი 2</button></div>'
       }
     ],
     practice: {
-      prompt: 'თუ აქტიური წესია „ფორმა“, რას აქცევ ყურადღებას?',
-      options: ['არის თუ არა წითელი', 'არის თუ არა წრე/კვადრატი'],
-      correctIndex: 1
+      prompt: 'ლურჯი წვეთი უახლოვდება სარქველს, ლურჯი კოლბა მარცხნივაა. რას აკეთებ?',
+      promptEn: 'A blue droplet approaches a valve; the blue flask is to the left. What do you do?',
+      options: ['ვრთავ სარქველს მარცხნივ ✓', 'ვრთავ მარჯვნივ'],
+      optionsEn: ['Toggle valve to the left ✓', 'Toggle to the right'],
+      correctIndex: 0
     }
   },
   rhythm_tempo: {
     steps: [
       {
         title: 'შეინარჩუნე ტემპი',
+        titleEn: 'Keep the beat',
         desc: 'მოუსმინე მეტრონომის რიტმულ დარტყმებს და აჰყევი თითის დაჭერით.',
+        descEn: 'Listen to the metronome pulse and tap along in tight synchronization.',
         visual: '<div class="tut-row"><span>♪</span><span>♪</span><span>♪</span></div>'
       },
       {
         title: 'გააგრძელე სიჩუმეშიც',
+        titleEn: 'Maintain internal tempo',
         desc: 'როცა ხმა გაჩერდება, გააგრძელე იგივე ტემპით დაჭერა შინაგანი შეგრძნებით.',
+        descEn: 'When the metronome mutes, keep tapping at the exact same tempo using internal timing.',
         visual: '<div class="tut-box">დარტყმა ზუსტ ინტერვალში</div>'
       }
     ],
     practice: {
       prompt: 'როგორ უნდა აჰყვე რიტმს?',
-      options: ['რაც შეიძლება სწრაფად', 'მუდმივი თანაბარი ინტერვალით'],
+      promptEn: 'How should you synchronize with the rhythm?',
+      options: ['რაც შეიძლება სწრაფად', 'მუდმივი თანაბარი ინტერვალით ✓'],
+      optionsEn: ['As fast as possible', 'At a steady, even tempo ✓'],
       correctIndex: 1
     }
   },
@@ -352,56 +459,74 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'ქაღალდის კეცვა და გახვრეტა',
+        titleEn: 'Paper folding and punch hole',
         desc: 'წარმოიდგინე ქაღალდი, რომელიც იკეცება და ერთ ადგილას ნახვრეტი კეთდება.',
+        descEn: 'Visualize a square paper sheet folded along creases and punched with holes.',
         visual: '<div class="tut-row"><div class="tut-box">კეცვა ➔ 🕳️</div></div>'
       },
       {
         title: 'გაშლა გონებაში',
+        titleEn: 'Unfolding in mind',
         desc: 'სად აღმოჩნდება ნახვრეტები ქაღალდის სრულად გაშლის შემდეგ?',
+        descEn: 'Mentally unfold the sheet and determine where all punched holes will reflect.',
         visual: '<div class="tut-grid tut-grid-2"><div class="tut-cell">🕳️</div><div class="tut-cell">🕳️</div></div>'
       }
     ],
     practice: {
       prompt: 'შუაზე გაკეცილ ფურცელზე 1 ნახვრეტის გაკეთების შემდეგ, გაშლისას რამდენი ნახვრეტი იქნება?',
-      options: ['1', '2', '4'],
+      promptEn: 'If a sheet folded in half is punched with 1 hole, how many holes appear when unfolded?',
+      options: ['1', '2 ✓', '4'],
+      optionsEn: ['1', '2 ✓', '4'],
       correctIndex: 1
     }
   },
   prioritizer: {
     steps: [
       {
-        title: 'დრო იწურება!',
-        desc: 'ეკრანზე რამდენიმე დავალებაა, თითოეულს თავისი ტაიმერი და ქულა აქვს.',
-        visual: '<div class="tut-row"><span class="tut-tag" style="background:#ef4444;">1წმ დარჩა!</span> <span class="tut-tag">5წმ</span></div>'
+        title: 'წნევის მატება',
+        titleEn: 'Pressure build-up',
+        desc: 'რამდენიმე წნევის სენსორი ერთდროულად ივსება 0%-დან 100%-მდე.',
+        descEn: 'Multiple pressure gauges steadily rise from 0% to 100% at varying rates.',
+        visual: '<div class="tut-row"><div class="tut-box">სენსორი A: 40%</div> <div class="tut-box" style="border-color:#ef4444;color:#ef4444;font-weight:bold;">სენსორი B: 85% (კრიტიკული!)</div></div>'
       },
       {
-        title: 'გადაწყვიტე პრიორიტეტი',
-        desc: 'პირველ რიგში შეასრულე ის, რისი დროც ყველაზე მეტად იწურება.',
-        visual: '<button class="btn btn-primary">გადაუდებელი დავალება</button>'
+        title: 'განმუხტე კრიტიკულ ზონაში (VENT)',
+        titleEn: 'Vent in the danger zone',
+        desc: 'დააჭირე VENT-ს, როცა წნევა 70%-99% ზონაშია მაქსიმალური ქულისთვის. არ დაუშვა 100%-მდე გადავსება!',
+        descEn: 'Tap VENT when pressure reaches 70%-99% for maximum points. Do not let any gauge hit 100% overflow!',
+        visual: '<button class="btn btn-primary" style="background:#ef4444;">VENT (განმუხტვა) ⚡</button>'
       }
     ],
     practice: {
-      prompt: 'რომელ დავალებას მიანიჭებ უპირატესობას?',
-      options: ['რომელსაც 2 წამი დარჩა', 'რომელსაც 10 წამი დარჩა'],
+      prompt: 'სენსორი A: 25%, სენსორი B: 88% (კრიტიკული). რომელს განმუხტავ პირველ რიგში?',
+      promptEn: 'Gauge A is at 25%, Gauge B is at 88% (critical). Which should you vent first?',
+      options: ['სენსორ B-ს (88%) ✓', 'სენსორ A-ს (25%)'],
+      optionsEn: ['Gauge B (88%) ✓', 'Gauge A (25%)'],
       correctIndex: 0
     }
   },
   tower: {
     steps: [
       {
-        title: 'მიზანი: მიაღწიე სამიზნე კოშკს',
-        desc: 'ზემოთ ნაჩვენებია სამიზნე კონფიგურაცია. გადააწყვე ბურთები საწყისიდან სამიზნემდე.',
-        visual: '<div class="tut-row"><span>საწყისი 🔴🟢</span> ➔ <span>მიზანი 🟢🔴</span></div>'
+        title: 'მიაღწიე სამიზნე კოშკს',
+        titleEn: 'Match target tower',
+        desc: 'ზემოთ ნაჩვენებია სამიზნე განლაგება. შენი მიზანია ბურთების გადატანით მიიღო ზუსტად იგივე კოშკი.',
+        descEn: 'The target arrangement is displayed above. Move balls to match the target peg configuration.',
+        visual: '<div class="tut-row"><span>სამიზნე: 🔴 ზემოთ, 🟢 ქვემოთ</span></div>'
       },
       {
-        title: 'წესები: ტევადობა და 1 ბურთი ერთდროულად',
-        desc: 'სამ თითს განსხვავებული ტევადობა აქვს (3, 2, 1 ბურთი). გადაადგილება ხდება მინიმალურ სვლებში.',
-        visual: '<div class="tut-row"><span>სვეტი 1 (max 3)</span> | <span>სვეტი 2 (max 2)</span></div>'
+        title: 'გადაადგილდება მხოლოდ ზედა ბურთი!',
+        titleEn: 'Only top ball moves',
+        desc: 'სვეტზე დაჭერისას იხსნება მხოლოდ ზედა ბურთი. დააჭირე მეორე სვეტს მის დასადებად. იმოქმედე მინიმალურ სვლებში!',
+        descEn: 'Clicking a peg lifts its uppermost ball. Click another peg to place it. Solve in minimal moves!',
+        visual: '<div class="tut-box">მხოლოდ ზედა ბურთის გადატანა</div>'
       }
     ],
     practice: {
-      prompt: 'თუ სვეტს 2 ბურთის ტევადობა აქვს და უკვე 2 დევს, შეიძლება მესამის დადება?',
-      options: ['არა, ადგილი აღარ არის', 'კი, შეიძლება'],
+      prompt: 'სვეტზე დევს: ქვემოთ წითელი, ზემოთ ლურჯი ბურთი. რომელი ბურთი გადაადგილდება პირველი?',
+      promptEn: 'A peg holds: red ball below, blue ball above. Which ball moves first?',
+      options: ['ზედა (ლურჯი) ბურთი ✓', 'ქვედა (წითელი) ბურთი'],
+      optionsEn: ['Top (blue) ball ✓', 'Bottom (red) ball'],
       correctIndex: 0
     }
   },
@@ -409,37 +534,49 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: '3x3 პროგრესული მატრიცა',
+        titleEn: '3x3 Progressive Matrix',
         desc: 'ფიგურები იცვლება როგორც ჰორიზონტალურად, ისე ვერტიკალურად მკაცრი ლოგიკით.',
+        descEn: 'Shapes transform across rows and columns according to logical visual rules.',
         visual: '<div class="tut-grid tut-grid-3"><div class="tut-cell">○</div><div class="tut-cell">◐</div><div class="tut-cell">●</div></div>'
       },
       {
         title: 'ამოიცანი გამოტოვებული კვადრატი',
+        titleEn: 'Find the missing cell',
         desc: 'ქვედა მარჯვენა უჯრა ცარიელია. აირჩიე ვარიანტებიდან ერთადერთი სწორი ფიგურა.',
-        visual: '<div class="tut-row"><button class="btn btn-secondary">A</button><button class="btn btn-secondary">B ✓</button></div>'
+        descEn: 'The bottom-right cell is empty. Deduce the transformation and select the fitting option.',
+        visual: '<div class="tut-row"><button class="btn btn-secondary">A</button><button class="btn btn-secondary" style="border-color:var(--accent,#0a84ff);">B ✓</button></div>'
       }
     ],
     practice: {
       prompt: 'თუ მწკრივშია: [1 ხაზი] ➔ [2 ხაზი] ➔ [?], რა უნდა იყოს ბოლოს?',
-      options: ['1 ხაზი', '3 ხაზი'],
+      promptEn: 'If a row has: [1 line] ➔ [2 lines] ➔ [?], what should complete it?',
+      options: ['1 ხაზი', '3 ხაზი ✓'],
+      optionsEn: ['1 line', '3 lines ✓'],
       correctIndex: 1
     }
   },
   mot: {
     steps: [
       {
-        title: 'დააკვირდი განათებულ ბურთებს',
-        desc: 'დასაწყისში რამდენიმე ბურთი აინთება მწვანედ — ესენი შენი სამიზნეებია.',
-        visual: '<div class="tut-row"><span style="color:#10b981;font-size:24px;">● ●</span> <span style="font-size:24px;">● ● ●</span></div>'
+        title: 'დააკვირდი ლურჯ სამიზნეებს',
+        titleEn: 'Observe blue targets',
+        desc: 'დასაწყისში რამდენიმე ბურთი აინთება ლურჯად — ესენი შენი სამიზნეებია.',
+        descEn: 'At the start, target balls light up in blue — memorise which ones they are.',
+        visual: '<div class="tut-row"><span style="color:#0a84ff;font-size:24px;">● ●</span> <span style="font-size:24px;">● ● ●</span></div>'
       },
       {
         title: 'ადევნე თვალი მოძრაობისას',
+        titleEn: 'Track during movement',
         desc: 'ყველა ბურთი ერთნაირი გახდება და დაიწყებს მოძრაობას. როცა გაჩერდებიან, მონიშნე სამიზნეები.',
+        descEn: 'All balls turn identical and move rapidly. When they stop, click to select the original targets.',
         visual: '<div class="tut-box">არ მოაცილო თვალი! 👀</div>'
       }
     ],
     practice: {
       prompt: 'როდის უნდა მონიშნო სამიზნე ბურთები?',
-      options: ['მოძრაობის დროს', 'როცა მოძრაობა დასრულდება და გაჩერდებიან'],
+      promptEn: 'When do you select the target balls?',
+      options: ['მოძრაობის დროს', 'როცა მოძრაობა დასრულდება და გაჩერდებიან ✓'],
+      optionsEn: ['While they are moving', 'After they stop moving ✓'],
       correctIndex: 1
     }
   },
@@ -447,18 +584,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'საიდუმლო ფერთა კოდი',
+        titleEn: 'Secret color code',
         desc: 'შენი ამოცანაა გამოიცნო ფარული კოდი მინიმალურ ცდებში.',
+        descEn: 'Deduce the hidden color sequence within a limited number of attempts.',
         visual: '<div class="tut-row"><span style="color:#ef4444;">●</span><span style="color:#3b82f6;">●</span><span style="color:#10b981;">●</span><span style="color:#f59e0b;">●</span></div>'
       },
       {
         title: 'წაიკითხე მინიშნებები',
-        desc: '🟢 მწვანე: სწორი ფერი სწორ ადგილას. ⚪ თეთრი: სწორი ფერი, მაგრამ სხვა ადგილას.',
-        visual: '<div class="tut-row"><span>🟢 სწორი პოზიცია</span> | <span>⚪ არასწორი პოზიცია</span></div>'
+        titleEn: 'Interpret feedback clues',
+        desc: '🟢 მწვანე: სწორი ფერი სწორ ადგილას. 🟡 ყვითელი: სწორი ფერი, მაგრამ სხვა ადგილას.',
+        descEn: '🟢 Green: correct color in correct position. 🟡 Amber: correct color but wrong position.',
+        visual: '<div class="tut-row"><span>🟢 სწორი ადგილი</span> | <span>🟡 სხვა ადგილი</span></div>'
       }
     ],
     practice: {
       prompt: 'რას ნიშნავს 🟢 მწვანე მინიშნება?',
-      options: ['ფერიც სწორია და ადგილიც', 'ეს ფერი კოდში საერთოდ არ არის'],
+      promptEn: 'What does a 🟢 green peg clue mean?',
+      options: ['ფერიც სწორია და ადგილიც ✓', 'ეს ფერი კოდში საერთოდ არ არის'],
+      optionsEn: ['Correct color and position ✓', 'Color is not in the code'],
       correctIndex: 0
     }
   },
@@ -466,18 +609,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'გამოთვალე და დაიმახსოვრე',
-        desc: 'ჯერ შეამოწმე განტოლების სისწორე (კი/არა), შემდეგ კი დაიმახსოვრე ეკრანზე გამოჩენილი ასო.',
-        visual: '<div class="tut-col"><div>(4 × 2) - 1 = 7 ? [კი]</div><div class="tut-target">ასო: „ქ“</div></div>'
+        titleEn: 'Verify and memorize',
+        desc: 'ჯერ შეამოწმე განტოლების სისწორე (სწორია/მცდარი), შემდეგ კი დაიმახსოვრე გამოჩენილი ასო.',
+        descEn: 'Verify whether the arithmetic equation is true or false, then memorize the flashed letter.',
+        visual: '<div class="tut-col"><div>(4 × 2) - 1 = 7 ? [სწორია]</div><div class="tut-target">ასო: „ქ“</div></div>'
       },
       {
         title: 'გაიხსენე ასოების სერია',
+        titleEn: 'Recall letter sequence',
         desc: 'რამდენიმე ტურის შემდეგ, აირჩიე ყველა დამახსოვრებული ასო ზუსტი რიგითობით.',
+        descEn: 'After the sequence ends, tap the recalled letters in their exact presentation order.',
         visual: '<div class="tut-row"><span>ქ</span> ➔ <span>მ</span> ➔ <span>ლ</span></div>'
       }
     ],
     practice: {
       prompt: 'თუ განტოლების შემდეგ გამოჩნდა ასო „ბ“, რა უნდა ქნა?',
-      options: ['დავივიწყო', 'დავიმახსოვრო შემდგომი გახსენებისთვის'],
+      promptEn: 'When a letter appears after an equation, what should you do?',
+      options: ['დავივიწყო', 'დავიმახსოვრო შემდგომი გახსენებისთვის ✓'],
+      optionsEn: ['Ignore it', 'Memorize it for recall ✓'],
       correctIndex: 1
     }
   },
@@ -485,18 +634,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'ლოგიკური დებულებები',
+        titleEn: 'Logical premises',
         desc: 'წაიკითხე წინადადებები (მაგ. „გიორგი ნინოზე მაღალია. ნინო დათოზე მაღალია.“)',
-        visual: '<div class="tut-box">A > B და B > C</div>'
+        descEn: 'Read the premises (e.g. "George is taller than Nina. Nina is taller than David.")',
+        visual: '<div class="tut-box">A &gt; B და B &gt; C</div>'
       },
       {
         title: 'გამოიტანე ლოგიკური დასკვნა',
+        titleEn: 'Deduce conclusion',
         desc: 'უპასუხე კითხვას: „ვინ არის ყველაზე მაღალი?“ ➔ გიორგი.',
-        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary">გიორგი ✓</button><button class="btn btn-secondary">დათო</button></div>'
+        descEn: 'Answer the question: "Who is the tallest?" ➔ George.',
+        visual: '<div class="tut-arrow-keys"><button class="btn btn-secondary" style="border-color:var(--accent,#0a84ff);">გიორგი ✓</button><button class="btn btn-secondary">დათო</button></div>'
       }
     ],
     practice: {
       prompt: 'თუ კატა ძაღლზე სწრაფია, ხოლო ძაღლი კუზე სწრაფია — ვინ არის ყველაზე სწრაფი?',
-      options: ['კუ', 'ძაღლი', 'კატა'],
+      promptEn: 'If Cat is faster than Dog, and Dog is faster than Turtle — who is fastest?',
+      options: ['კუ', 'ძაღლი', 'კატა ✓'],
+      optionsEn: ['Turtle', 'Dog', 'Cat ✓'],
       correctIndex: 2
     }
   },
@@ -504,18 +659,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'რა არის სამეული (SET)?',
+        titleEn: 'What is a SET?',
         desc: '3 ბარათი ქმნის სამეულს, თუ თითოეული ნიშანი (ფორმა, ფერი, რაოდენობა, შევსება) არის ან ყველაში ერთნაირი, ან ყველაში განსხვავებული!',
+        descEn: '3 cards form a SET if each attribute (shape, color, count, shading) is all the same or all different across the three cards!',
         visual: '<div class="tut-row"><span>▲</span> <span>▲▲</span> <span>▲▲▲</span> (რაოდენობა განსხვავებული, ფორმა ერთნაირი)</div>'
       },
       {
         title: 'იპოვე 3 შესაბამისი ბარათი',
+        titleEn: 'Find 3 valid cards',
         desc: 'თუ ორ ბარათზე წითელია და ერთზე ლურჯი — ეს სამეული არ არის! ყველა ერთნაირი ან ყველა განსხვავებული უნდა იყოს.',
+        descEn: 'If two cards are red and one is blue, they do not form a set! Every feature must be all-same or all-different.',
         visual: '<div class="tut-box">ყველა ერთნაირი ან ყველა განსხვავებული!</div>'
       }
     ],
     practice: {
       prompt: 'ორი ბარათი წითელია, მესამე კი მწვანე. ქმნიან თუ არა ისინი ვალიდურ ფერთა სამეულს?',
-      options: ['კი, ქმნიან', 'არა (უნდა იყოს ან 3-ვე ერთნაირი, ან 3-ვე სხვადასხვა)'],
+      promptEn: 'Two cards are red and the third is green. Do their colors form a valid set?',
+      options: ['კი, ქმნიან', 'არა (უნდა იყოს ან 3-ვე ერთნაირი, ან 3-ვე სხვადასხვა) ✓'],
+      optionsEn: ['Yes, they do', 'No (must be all 3 same or all 3 different) ✓'],
       correctIndex: 1
     }
   },
@@ -523,18 +684,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'შლილიდან კუბამდე',
+        titleEn: 'From 2D net to 3D cube',
         desc: 'წარმოიდგინე როგორ იკეცება 2D შლილი 3D კუბად.',
+        descEn: 'Mentally fold the 2D unfolded net into a 3D six-sided cube.',
         visual: '<div class="tut-row"><span>2D შლილი ⊞</span> ➔ <span>3D კუბი 🎲</span></div>'
       },
       {
         title: 'შეამოწმე მეზობელი წახნაგები',
+        titleEn: 'Inspect adjacent faces',
         desc: 'მოპირდაპირე წახნაგები ერთდროულად ვერ გამოჩნდება! აირჩიე კუბი, რომელიც სწორად იკეცება.',
+        descEn: 'Opposite faces can never be visible simultaneously. Deduce the correct folded cube or roll orientation.',
         visual: '<div class="tut-box">მოპირდაპირე წახნაგები ერთად არ ჩანს</div>'
       }
     ],
     practice: {
       prompt: 'შეიძლება თუ არა კუბის ზედა და ქვედა (მოპირდაპირე) წახნაგები ერთად ჩანდეს ერთ ხედში?',
-      options: ['კი, შეიძლება', 'არა, შეუძლებელია'],
+      promptEn: 'Can the top and bottom (opposite) faces of a cube both be visible in one view?',
+      options: ['კი, შეიძლება', 'არა, შეუძლებელია ✓'],
+      optionsEn: ['Yes, possible', 'No, impossible ✓'],
       correctIndex: 1
     }
   },
@@ -542,18 +709,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'ჯაჭვური შეკრება',
+        titleEn: 'Paced Serial Addition',
         desc: 'ეკრანზე რიგრიგობით ჩნდება ციფრები. შენი მიზანია შეკრიბო მიმდინარე ციფრი წინა ციფრთან!',
+        descEn: 'Single digits appear in steady sequence. Add the current digit to the immediately preceding digit.',
         visual: '<div class="tut-row"><span>3</span> ➔ <span>5</span> (პასუხი: 3 + 5 = 8) ➔ <span>2</span> (პასუხი: 5 + 2 = 7)</div>'
       },
       {
         title: 'დაივიწყე ჯამი — დაიმახსოვრე ციფრი!',
+        titleEn: 'Remember the digit, not the sum!',
         desc: 'არ შეკრიბო მიღებულ ჯამთან! დაიმახსოვრე უშუალოდ ის ციფრი, რომელიც ახლახან გამოჩნდა.',
+        descEn: 'Never add to the previous sum! Always add the current digit to the previous individual digit.',
         visual: '<div class="tut-box">მიმდინარე + წინა ციფრი</div>'
       }
     ],
     practice: {
       prompt: 'პირველი ციფრი იყო 4, ახლა გამოჩნდა 3. რა არის პასუხი?',
-      options: ['4', '7', '12'],
+      promptEn: 'First digit was 4, now 3 appears. What is the answer?',
+      options: ['4', '7 ✓', '12'],
+      optionsEn: ['4', '7 ✓', '12'],
       correctIndex: 1
     }
   },
@@ -561,18 +734,24 @@ const TUTORIAL_DATA = {
     steps: [
       {
         title: 'მოუსმინე და დააკვირდი',
+        titleEn: 'Watch and listen',
         desc: 'ფერადი ღილაკები თანმიმდევრობით აინთება და გამოსცემს ბგერებს.',
+        descEn: 'Colored pads light up in sequence and play distinctive tones.',
         visual: '<div class="tut-row"><span style="color:#ef4444;">🔴</span> ➔ <span style="color:#3b82f6;">🔵</span> ➔ <span style="color:#10b981;">🟢</span></div>'
       },
       {
         title: 'გაიმეორე ზუსტი მელოდია',
-        desc: 'როცა შენი ჯერი დადგება, დააჭირე ღილაკებს იმავე თანმიმდევრობით.',
+        titleEn: 'Repeat sequence',
+        desc: 'როცა შენი ჯერი დადგება, დააჭირე ღილაკებს იმავე თანმიმდევრობით (უკუმიმდევრობის დონეზე — ბოლოდან პირველისკენ).',
+        descEn: 'When it is your turn, tap the pads in the same sequence (or in reverse for reverse levels).',
         visual: '<div class="tut-box">შენი ჯერია! 🎵</div>'
       }
     ],
     practice: {
       prompt: 'თუ აინთო [წითელი] და შემდეგ [ლურჯი], რომელს აჭერ პირველად?',
-      options: ['წითელს', 'ლურჯს'],
+      promptEn: 'If [Red] lit up and then [Blue], which do you tap first?',
+      options: ['წითელს ✓', 'ლურჯს'],
+      optionsEn: ['Red ✓', 'Blue'],
       correctIndex: 0
     }
   }
@@ -602,11 +781,14 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
     return;
   }
 
+  const isEn = getLang() === 'en';
   const data = TUTORIAL_DATA[gameId] || {
     steps: [
       {
         title: t('games.names.' + gameId) || 'ინსტრუქცია',
+        titleEn: t('games.names.' + gameId) || 'Instructions',
         desc: t('games.desc.' + gameId) || 'ყურადღებით მიჰყევი წესებს.',
+        descEn: t('games.desc.' + gameId) || 'Follow the rules carefully.',
         visual: ''
       }
     ],
@@ -639,10 +821,16 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
     if (currentStep < data.steps.length) {
       // Step view
       const step = data.steps[currentStep];
+      const title = isEn && step.titleEn ? step.titleEn : step.title;
+      const desc = isEn && step.descEn ? step.descEn : step.desc;
+      const prevLabel = isEn ? 'Back' : 'უკან';
+      const skipLabel = isEn ? 'Skip' : 'გამოტოვება';
+      const nextLabel = currentStep === totalSteps - 1 ? (isEn ? 'Start' : 'დაწყება') : (isEn ? 'Next →' : 'შემდეგი →');
+
       body.innerHTML = `
         <div class="tut-header">
           <span class="domain-tag">${t('domains.' + gameId) || gameId}</span>
-          <h2 class="tut-title">${step.title}</h2>
+          <h2 class="tut-title">${title}</h2>
           <div class="tut-dots">
             ${Array.from({ length: totalSteps }).map((_, i) => `
               <span class="tut-dot ${i === currentStep ? 'active' : (i < currentStep ? 'done' : '')}"></span>
@@ -652,13 +840,13 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
 
         <div class="tut-content">
           ${step.visual ? `<div class="tut-visual-card card">${step.visual}</div>` : ''}
-          <p class="tut-desc">${step.desc}</p>
+          <p class="tut-desc">${desc}</p>
         </div>
 
         <div class="tut-actions">
-          ${currentStep > 0 ? `<button type="button" id="btn-tut-prev" class="btn btn-secondary">უკან</button>` : ''}
-          ${allowSkip ? `<button type="button" id="btn-tut-skip" class="btn btn-subtle">გამოტოვება</button>` : ''}
-          <button type="button" id="btn-tut-next" class="btn btn-primary">${currentStep === totalSteps - 1 ? 'დაწყება' : 'შემდეგი'}</button>
+          ${currentStep > 0 ? `<button type="button" id="btn-tut-prev" class="btn btn-secondary">${prevLabel}</button>` : ''}
+          ${allowSkip ? `<button type="button" id="btn-tut-skip" class="btn btn-subtle">${skipLabel}</button>` : ''}
+          <button type="button" id="btn-tut-next" class="btn btn-primary">${nextLabel}</button>
         </div>
       `;
 
@@ -681,10 +869,22 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
       // Practice trial view
       const prac = data.practice;
       const isGrid = prac.type === 'grid';
+      const pracPrompt = isEn && prac.promptEn ? prac.promptEn : prac.prompt;
+      const tagLabel = isEn ? 'Practice Trial' : 'სავარჯიშო ცდა';
+      const mainTitle = isEn ? 'Try one step!' : 'სცადე ერთი ნაბიჯი!';
+      const defaultHint = isGrid 
+        ? (isEn ? '👇 Tap the highlighted tile' : '👇 შეეხე მწვანედ განათებულ უჯრას')
+        : (isEn ? '👇 Choose the correct answer' : '👇 აირჩიე სწორი პასუხი');
+      const subhintLabel = isEn ? '💡 Or you can start the game directly below' : '💡 ან შეგიძლია პირდაპირ დაიწყო თამაში ქვემოთ';
+      const prevLabel = isEn ? 'Back' : 'უკან';
+      const startLabel = isPracticeCompleted 
+        ? (isEn ? "Let's play! ➔" : 'დავიწყოთ! ➔') 
+        : (isEn ? 'Start game ➔' : 'თამაშის დაწყება ➔');
+
       body.innerHTML = `
         <div class="tut-header">
-          <span class="domain-tag">სავარჯიშო ცდა</span>
-          <h2 class="tut-title">სცადე ერთი ნაბიჯი!</h2>
+          <span class="domain-tag">${tagLabel}</span>
+          <h2 class="tut-title">${mainTitle}</h2>
           <div class="tut-dots">
             ${Array.from({ length: totalSteps }).map((_, i) => `
               <span class="tut-dot ${i === currentStep ? 'active' : 'done'}"></span>
@@ -693,16 +893,16 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
         </div>
 
         <div class="tut-content">
-          <p class="tut-prompt-text">${prac.prompt}</p>
-          <div class="tut-practice-hint" id="tut-prac-hint">${isGrid ? '👇 შეეხე მწვანედ განათებულ უჯრას' : '👇 აირჩიე სწორი პასუხი'}</div>
+          <p class="tut-prompt-text">${pracPrompt}</p>
+          <div class="tut-practice-hint" id="tut-prac-hint">${defaultHint}</div>
           <div class="tut-practice-options" id="tut-prac-options"></div>
           <div class="tut-feedback" id="tut-feedback"></div>
-          <div class="tut-practice-subhint">💡 ან შეგიძლია პირდაპირ დაიწყო თამაში ქვემოთ</div>
+          <div class="tut-practice-subhint">${subhintLabel}</div>
         </div>
 
         <div class="tut-actions">
-          <button type="button" id="btn-tut-prev" class="btn btn-secondary">უკან</button>
-          <button type="button" id="btn-tut-start" class="btn btn-primary ${isPracticeCompleted ? 'btn-pulse' : ''}">${isPracticeCompleted ? 'დავიწყოთ! ➔' : 'თამაშის დაწყება ➔'}</button>
+          <button type="button" id="btn-tut-prev" class="btn btn-secondary">${prevLabel}</button>
+          <button type="button" id="btn-tut-start" class="btn btn-primary ${isPracticeCompleted ? 'btn-pulse' : ''}">${startLabel}</button>
         </div>
       `;
 
@@ -724,7 +924,7 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
           cell.type = 'button';
           const isTarget = idx === prac.target;
           cell.className = 'tut-cell' + (isTarget ? ' lit' : '');
-          cell.setAttribute('aria-label', `უჯრა ${idx + 1}`);
+          cell.setAttribute('aria-label', `Tile ${idx + 1}`);
           if (isTarget) {
             cell.innerHTML = '<span class="cell-tap-hint">👆</span>';
           }
@@ -736,21 +936,21 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
               cell.classList.add('selected');
               cell.textContent = '✓';
               if (hintEl) {
-                hintEl.textContent = '✓ სწორია! მზად ხარ თამაშისთვის.';
+                hintEl.textContent = isEn ? '✓ Correct! You are ready to play.' : '✓ სწორია! მზად ხარ თამაშისთვის.';
                 hintEl.className = 'tut-practice-hint success';
               }
-              feedbackEl.textContent = '✓ ყოჩაღ, წესები ათვისებულია!';
+              feedbackEl.textContent = isEn ? '✓ Well done, rules mastered!' : '✓ ყოჩაღ, წესები ათვისებულია!';
               feedbackEl.className = 'tut-feedback success';
               playCorrect();
               triggerHaptic('success');
               isPracticeCompleted = true;
               if (startBtn) {
-                startBtn.textContent = 'დავიწყოთ! ➔';
+                startBtn.textContent = isEn ? "Let's play! ➔" : 'დავიწყოთ! ➔';
                 startBtn.classList.add('btn-pulse');
               }
             } else {
               cell.classList.add('error');
-              feedbackEl.textContent = 'სცადე კიდევ ერთხელ! დააჭირე განათებულ (მწვანე) უჯრას.';
+              feedbackEl.textContent = isEn ? 'Try again! Tap the highlighted tile.' : 'სცადე კიდევ ერთხელ! დააჭირე განათებულ (მწვანე) უჯრას.';
               feedbackEl.className = 'tut-feedback error';
               playWrong();
               triggerHaptic('error');
@@ -761,7 +961,8 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
         });
         optContainer.appendChild(gridWrap);
       } else if (prac.options) {
-        prac.options.forEach((optText, idx) => {
+        const optionsList = isEn && prac.optionsEn ? prac.optionsEn : prac.options;
+        optionsList.forEach((optText, idx) => {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'btn btn-secondary tut-prac-btn';
@@ -771,21 +972,21 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
             if (idx === prac.correctIndex) {
               btn.classList.add('btn-correct');
               if (hintEl) {
-                hintEl.textContent = '✓ სწორია! მზად ხარ თამაშისთვის.';
+                hintEl.textContent = isEn ? '✓ Correct! You are ready to play.' : '✓ სწორია! მზად ხარ თამაშისთვის.';
                 hintEl.className = 'tut-practice-hint success';
               }
-              feedbackEl.textContent = '✓ ყოჩაღ, სწორია! მზად ხარ თამაშისთვის.';
+              feedbackEl.textContent = isEn ? '✓ Well done, rules mastered!' : '✓ ყოჩაღ, სწორია! მზად ხარ თამაშისთვის.';
               feedbackEl.className = 'tut-feedback success';
               playCorrect();
               triggerHaptic('success');
               isPracticeCompleted = true;
               if (startBtn) {
-                startBtn.textContent = 'დავიწყოთ! ➔';
+                startBtn.textContent = isEn ? "Let's play! ➔" : 'დავიწყოთ! ➔';
                 startBtn.classList.add('btn-pulse');
               }
             } else {
               btn.classList.add('btn-wrong');
-              feedbackEl.textContent = 'სცადე კიდევ ერთხელ!';
+              feedbackEl.textContent = isEn ? 'Try once more!' : 'სცადე კიდევ ერთხელ!';
               feedbackEl.className = 'tut-feedback error';
               playWrong();
               triggerHaptic('error');

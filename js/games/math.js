@@ -51,6 +51,7 @@ export function mount(root, params, onFinish) {
   let trialStartTime = 0;
   let trialActive = false;
   let currentComparison = null; // 'left', 'equal', 'right'
+  let timerInterval = null;
 
   // Setup DOM container
   root.innerHTML = '';
@@ -95,6 +96,14 @@ export function mount(root, params, onFinish) {
   promptEl.className = 'game-instruction-banner';
   promptEl.textContent = t('gameplay.mathPrompt');
   container.appendChild(promptEl);
+
+  // Timer bar
+  const timerTrack = document.createElement('div');
+  timerTrack.className = 'game-timer-track';
+  const timerFill = document.createElement('div');
+  timerFill.className = 'game-timer-fill';
+  timerTrack.appendChild(timerFill);
+  container.appendChild(timerTrack);
 
   // Chalkboard Arena
   const arenaEl = document.createElement('div');
@@ -306,7 +315,9 @@ export function mount(root, params, onFinish) {
         right = { text: `${left.val}`, val: left.val };
       } else {
         const part = Math.floor(Math.random() * Math.max(1, Math.abs(left.val) - 2)) + 1;
-        right = { text: `${part} + ${left.val - part}`, val: left.val };
+        const diff = left.val - part;
+        const rightText = diff < 0 ? `${part} − ${Math.abs(diff)}` : `${part} + ${diff}`;
+        right = { text: rightText, val: left.val };
       }
     }
 
@@ -328,11 +339,41 @@ export function mount(root, params, onFinish) {
 
     trialStartTime = performance.now();
     trialActive = true;
+    timerFill.style.width = '100%';
+
+    clearInterval(timerInterval);
+    const startMs = performance.now();
+    timerInterval = setInterval(() => {
+      if (!trialActive || isCancelled) {
+        clearInterval(timerInterval);
+        return;
+      }
+      const elapsed = performance.now() - startMs;
+      const rem = Math.max(0, 1 - (elapsed / trialLimitMs));
+      timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
+      if (elapsed >= trialLimitMs) {
+        clearInterval(timerInterval);
+        handleTimeout();
+      }
+    }, 25);
+  }
+
+  function handleTimeout() {
+    if (!trialActive || isCancelled) return;
+    trialActive = false;
+    clearInterval(timerInterval);
+    const res = tracker.registerMiss();
+    updateHUD(res.multiplier);
+    playWrong();
+    triggerHaptic('error');
+    triggerScreenShake(container);
+    safeTimeout(nextTrial, 400);
   }
 
   function handleChoice(chosen, btn) {
     if (!trialActive) return;
     trialActive = false;
+    clearInterval(timerInterval);
 
     const rt = performance.now() - trialStartTime;
     const isCorrect = chosen === currentComparison;
@@ -430,6 +471,7 @@ export function mount(root, params, onFinish) {
   return function unmount() {
     isCancelled = true;
     cancelCountdown();
+    clearInterval(timerInterval);
     clearAllTimeouts();
     window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';

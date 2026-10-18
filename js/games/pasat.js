@@ -119,6 +119,12 @@ export function mount(root, params, onFinish) {
 
   function advanceStep() {
     if (isCancelled) return;
+
+    if (stepIndex >= (rule === 'sum_2back' ? 2 : 1) && !answeredThisStep) {
+      tracker.addFailure();
+      playWrong();
+    }
+
     if (totalEvaluated >= totalTrials || stepIndex >= stream.length - 1) {
       finishGame();
       return;
@@ -130,11 +136,6 @@ export function mount(root, params, onFinish) {
     const barEl = root.querySelector('#pasat-bar');
 
     if (!numEl || !hintEl) return;
-
-    if (stepIndex >= (rule === 'sum_2back' ? 2 : 1) && !answeredThisStep) {
-      tracker.addFailure();
-      playWrong();
-    }
 
     answeredThisStep = false;
     const currentDigit = stream[stepIndex];
@@ -159,7 +160,7 @@ export function mount(root, params, onFinish) {
         totalEvaluated++;
         const prevDigit = stream[stepIndex - 2];
         currentTargetAnswer = currentDigit + prevDigit;
-        hintEl.textContent = `${t('pasat.sum_with_2back') || 'შეაჯამე 2 ნაბიჯით წინასთან'} (${prevDigit})`;
+        hintEl.textContent = t('pasat.sum_with_2back') || 'შეაჯამე 2 ნაბიჯით წინასთან';
       } else {
         currentTargetAnswer = null;
         hintEl.textContent = t('pasat.prep_2back') || `დაიმახსოვრე (#${stepIndex + 1})`;
@@ -169,7 +170,7 @@ export function mount(root, params, onFinish) {
         totalEvaluated++;
         const prevDigit = stream[stepIndex - 1];
         currentTargetAnswer = Math.abs(currentDigit - prevDigit);
-        hintEl.textContent = `${t('pasat.diff_with_prev') || 'სხვაობა წინასთან'} (|${currentDigit} - ${prevDigit}|)`;
+        hintEl.textContent = t('pasat.diff_with_prev') || 'სხვაობა წინასთან';
       } else {
         currentTargetAnswer = null;
         hintEl.textContent = t('pasat.first_cue') || 'დაიმახსოვრე პირველი ციფრი';
@@ -180,10 +181,10 @@ export function mount(root, params, onFinish) {
         const prevDigit = stream[stepIndex - 1];
         if (currentOp === 'add') {
           currentTargetAnswer = currentDigit + prevDigit;
-          hintEl.textContent = `${t('pasat.op_add') || 'შეკრება'} (+ ${prevDigit})`;
+          hintEl.textContent = t('pasat.op_add') || 'შეკრება (მწვანე: მიმდინარე + წინა)';
         } else {
           currentTargetAnswer = Math.abs(currentDigit - prevDigit);
-          hintEl.textContent = `${t('pasat.op_diff') || 'სხვაობა'} (– ${prevDigit})`;
+          hintEl.textContent = t('pasat.op_diff') || 'სხვაობა (წითელი: |მიმდინარე - წინა|)';
         }
       } else {
         currentTargetAnswer = null;
@@ -194,7 +195,7 @@ export function mount(root, params, onFinish) {
         totalEvaluated++;
         const prevDigit = stream[stepIndex - 1];
         currentTargetAnswer = currentDigit + prevDigit;
-        hintEl.textContent = `${t('pasat.sum_with_prev') || 'შეაჯამე წინასთან'} (+ ${prevDigit})`;
+        hintEl.textContent = t('pasat.sum_with_prev') || 'შეაჯამე წინასთან';
       } else {
         currentTargetAnswer = null;
         hintEl.textContent = t('pasat.first_cue') || 'დაიმახსოვრე პირველი ციფრი';

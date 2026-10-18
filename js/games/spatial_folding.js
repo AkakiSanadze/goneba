@@ -150,6 +150,9 @@ export function mount(root, params, onFinish) {
 
   function startTrial() {
     trialActive = true;
+    if (params.onProgress) {
+      params.onProgress(currentTrial + 1, totalTrials);
+    }
     banner.textContent = t('gameplay.foldingPrompt');
 
     const foldsCount = cfg.foldsCount || 1;
@@ -163,15 +166,18 @@ export function mount(root, params, onFinish) {
       foldType = 'ortho';
     }
 
-    // Determine base punch point in quadrant or half
-    let bx = 0.65 + Math.random() * 0.2;
-    let by = 0.65 + Math.random() * 0.2;
+    // Determine base punch point in quadrant or half with guaranteed asymmetry
+    let bx = 0.60 + Math.random() * 0.14;
+    let by = 0.78 + Math.random() * 0.14;
     if (foldType === 'horizontal') {
-      bx = 0.2 + Math.random() * 0.6;
-      by = 0.65 + Math.random() * 0.2;
+      bx = 0.25 + Math.random() * 0.5;
+      by = 0.72 + Math.random() * 0.18;
     } else if (foldType === 'vertical') {
-      bx = 0.65 + Math.random() * 0.2;
-      by = 0.2 + Math.random() * 0.6;
+      bx = 0.72 + Math.random() * 0.18;
+      by = 0.25 + Math.random() * 0.5;
+    } else if (foldType === 'diagonal') {
+      bx = 0.58 + Math.random() * 0.12;
+      by = 0.80 + Math.random() * 0.12;
     }
 
     const basePunch = { x: bx, y: by, r: 5 };

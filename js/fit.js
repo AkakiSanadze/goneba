@@ -119,18 +119,25 @@ export function startFitTest(container, onFinished, onCancel) {
     // Calculate & persist seeded ratings
     const calculatedSkills = {};
     for (const domain of FIT_DOMAINS) {
+      const existing = await getSkill(domain);
       const res = results[domain] || { correctRatio: 0.5, medianRtMs: 1500, score: 50 };
       const rawRating = 760 + 240 * (res.correctRatio || 0);
       const rating = Math.min(1300, Math.max(800, Math.round(rawRating)));
       const rd = 180;
 
+      let calibLevel = 1;
+      if (rating >= 1050) calibLevel = 3;
+      else if (rating >= 920) calibLevel = 2;
+
       calculatedSkills[domain] = {
         domain,
         rating,
         rd,
-        played: 1,
+        played: existing ? (existing.played || 1) : 1,
         lastPlayedAt: new Date().toISOString(),
-        bestScore: res.score || 50
+        bestScore: existing ? Math.max(existing.bestScore || 0, res.score || 50) : (res.score || 50),
+        maxUnlockedLevel: existing ? Math.max(existing.maxUnlockedLevel || 1, calibLevel) : calibLevel,
+        levelStars: existing && existing.levelStars ? existing.levelStars : {}
       };
 
       await saveSkill(calculatedSkills[domain]);

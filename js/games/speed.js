@@ -117,17 +117,7 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  function onKeyDown(e) {
-    if ((e.key === ' ' || e.key === 'Enter') && targetActive) {
-      e.preventDefault();
-      if (isCurrentDecoy) {
-        handleDecoyTap();
-      } else {
-        handleHit();
-      }
-    }
-  }
-  window.addEventListener('keydown', onKeyDown);
+
 
   function stopMovement() {
     if (moveRafId) {
@@ -390,7 +380,6 @@ export function mount(root, params, onFinish) {
     stopMovement();
     clearAllTimeouts();
     removeTarget();
-    window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';
   };
 }

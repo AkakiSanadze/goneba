@@ -96,10 +96,14 @@ export function mount(root, params, onFinish) {
   const banner = document.createElement('div');
   banner.className = 'game-instruction-banner';
   banner.id = 'inh-banner';
-  if (cfg.twist === 'inhibition.conditional') {
-    banner.textContent = t('twists.inhibition.conditional.desc');
-  } else if (cfg.twist === 'inhibition.stopsignal') {
-    banner.textContent = t('twists.inhibition.stopsignal.desc');
+  if (cfg.twist === 'inhibition.conditional' || cfg.mode === 'conditional') {
+    banner.textContent = 'დააჭირე მხოლოდ თუ ფერი ემთხვევა წინას!';
+  } else if (cfg.twist === 'inhibition.stopsignal' || cfg.mode === 'stopsignal') {
+    banner.textContent = 'დააჭირე GO-ს, მაგრამ გაჩერდი თუ გაჩნდება 🛑 STOP!';
+  } else if (cfg.mode === 'inner_pattern') {
+    banner.textContent = 'რგოლი = GO (დააჭირე) | სავსე წრე = NO-GO';
+  } else if (cfg.mode === 'shape') {
+    banner.textContent = 'მწვანე წრე = GO | წითელი სამკუთხედი = NO-GO';
   } else {
     banner.textContent = `${t('gameplay.inhibitionGo')} 🟢 | 🔴 ${t('gameplay.inhibitionNoGo')}`;
   }
@@ -202,6 +206,10 @@ export function mount(root, params, onFinish) {
   function startTrial() {
     trialActive = true;
     hasTappedThisTrial = false;
+    stageBox.classList.remove('stop-signal-alert');
+    if (params.onProgress) {
+      params.onProgress(currentTrial + 1, totalTrials);
+    }
     const isiMs = cfg.isiMs || 800;
 
     // Determine Go vs No-Go
@@ -224,9 +232,10 @@ export function mount(root, params, onFinish) {
     // Stop-Signal mechanic
     let stopSignalFired = false;
     if (cfg.mode === 'stopsignal' && Math.random() < 0.25) {
-      isCurrentTrialGo = false; // Turned into No-Go via stop-signal!
+      isCurrentTrialGo = true; // Initially Go
       safeTimeout(() => {
         if (trialActive && !isCancelled) {
+          isCurrentTrialGo = false; // Transitions to No-Go upon stop signal
           stopSignalFired = true;
           playTone(220, 0.15); // Low auditory stop alert
           stageBox.classList.add('stop-signal-alert');
@@ -236,7 +245,7 @@ export function mount(root, params, onFinish) {
             </div>
           `;
         }
-      }, cfg.stopSignalDelay || 150);
+      }, cfg.stopSignalDelay || 180);
     }
 
     trialStartTime = performance.now();

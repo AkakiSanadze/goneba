@@ -246,7 +246,7 @@ export function mount(root, params, onFinish) {
       // Missing term is placed in the middle
       const missingIdx = Math.floor(fullSeries.length / 2);
       target = fullSeries[missingIdx];
-      sequenceItems = fullSeries.slice(0, termsCount).map((val, idx) => (idx === missingIdx ? '?' : val));
+      sequenceItems = fullSeries.map((val, idx) => (idx === missingIdx ? '?' : val));
     } else {
       // Normal: missing term is at the end
       target = fullSeries[termsCount];

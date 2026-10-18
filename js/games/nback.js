@@ -236,22 +236,35 @@ export function mount(root, params, onFinish) {
   if (!isDual && totalTargets === 0 && totalStimuli > nBackStep + 2) {
     symbolSequence[nBackStep + 1] = symbolSequence[1];
     symbolSequence[nBackStep + 4] = symbolSequence[4];
-    totalTargets = 2;
   }
   if (isDual) {
     if (totalSymTargets === 0 && totalStimuli > nBackStep + 2) {
       symbolSequence[nBackStep + 1] = symbolSequence[1];
-      totalSymTargets = 1;
     }
     if (totalPosTargets === 0 && totalStimuli > nBackStep + 2) {
       positionSequence[nBackStep + 2] = positionSequence[2];
-      totalPosTargets = 1;
     }
   }
 
+  // Ground truth recount of actual targets in sequence
+  totalTargets = 0;
+  totalSymTargets = 0;
+  totalPosTargets = 0;
+  for (let i = nBackStep; i < totalStimuli; i++) {
+    if (symbolSequence[i] === symbolSequence[i - nBackStep]) {
+      if (isDual) totalSymTargets++;
+      else totalTargets++;
+    }
+    if (isDual && positionSequence[i] === positionSequence[i - nBackStep]) {
+      totalPosTargets++;
+    }
+  }
+
+  let stimulusActive = false;
+
   // Single mode handler
   function handleSingleMatch() {
-    if (itemHandled || isCancelled || symbolSequence.length === 0) return;
+    if (!stimulusActive || itemHandled || isCancelled || symbolSequence.length === 0) return;
     itemHandled = true;
 
     const rt = performance.now() - itemStartTime;
@@ -285,7 +298,7 @@ export function mount(root, params, onFinish) {
 
   // Dual mode Position match handler
   function handlePosMatch() {
-    if (posHandled || isCancelled) return;
+    if (!stimulusActive || posHandled || isCancelled) return;
     posHandled = true;
 
     const rt = performance.now() - itemStartTime;
@@ -310,7 +323,7 @@ export function mount(root, params, onFinish) {
 
   // Dual mode Symbol match handler
   function handleSymMatch() {
-    if (symHandled || isCancelled) return;
+    if (!stimulusActive || symHandled || isCancelled) return;
     symHandled = true;
 
     const rt = performance.now() - itemStartTime;
@@ -389,9 +402,11 @@ export function mount(root, params, onFinish) {
     }
 
     itemStartTime = performance.now();
+    stimulusActive = true;
 
     safeTimeout(() => {
       if (isCancelled) return;
+      stimulusActive = false;
 
       if (isDual) {
         // Evaluate dual step missed targets

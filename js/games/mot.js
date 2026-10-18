@@ -45,7 +45,7 @@ export function mount(root, params, onFinish) {
     <div class="mot-container">
       <div class="mot-prompt-banner" id="mot-prompt">${t('mot.memorizePrompt')}</div>
       <div class="mot-canvas-card card">
-        <canvas id="mot-canvas" width="340" height="340"></canvas>
+        <canvas id="mot-canvas" class="mot-canvas" width="340" height="340"></canvas>
       </div>
       <div class="mot-action-bar" id="mot-action-bar"></div>
     </div>
@@ -188,7 +188,7 @@ export function mount(root, params, onFinish) {
     });
 
     // Occluders (bars) on high levels
-    if (cfg.occluders) {
+    if (cfg.occluders && phase === 'tracking') {
       ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
       ctx.fillRect(80, 0, 40, height);
       ctx.fillRect(220, 0, 40, height);
@@ -229,6 +229,17 @@ export function mount(root, params, onFinish) {
       safeTimeout(() => {
         phase = 'recall';
         recallStartTime = Date.now();
+        // Separate overlapping balls
+        for (let i = 0; i < balls.length; i++) {
+          for (let j = i + 1; j < balls.length; j++) {
+            const dist = Math.hypot(balls[i].x - balls[j].x, balls[i].y - balls[j].y);
+            if (dist < balls[i].r * 2.2) {
+              const angle = Math.atan2(balls[j].y - balls[i].y, balls[j].x - balls[i].x) || (Math.PI / 4);
+              balls[j].x = Math.max(balls[j].r, Math.min(width - balls[j].r, balls[j].x + Math.cos(angle) * 14));
+              balls[j].y = Math.max(balls[j].r, Math.min(height - balls[j].r, balls[j].y + Math.sin(angle) * 14));
+            }
+          }
+        }
         if (promptEl) promptEl.textContent = t('mot.recallPrompt');
         renderSubmitBtn();
       }, trackMs);
@@ -238,8 +249,9 @@ export function mount(root, params, onFinish) {
   function renderSubmitBtn() {
     const actionBar = root.querySelector('#mot-action-bar');
     if (!actionBar) return;
+    const canSubmit = selectedIndices.size === cfg.targetsCount;
     actionBar.innerHTML = `
-      <button id="btn-mot-submit" class="btn btn-primary btn-large" type="button">
+      <button id="btn-mot-submit" class="btn btn-primary btn-large" type="button" ${canSubmit ? '' : 'disabled'}>
         ${t('mot.submitBtn')} (${selectedIndices.size} / ${cfg.targetsCount})
       </button>
     `;
@@ -250,7 +262,9 @@ export function mount(root, params, onFinish) {
   function updateSubmitLabel() {
     const btn = root.querySelector('#btn-mot-submit');
     if (btn) {
+      const canSubmit = selectedIndices.size === cfg.targetsCount;
       btn.textContent = `${t('mot.submitBtn')} (${selectedIndices.size} / ${cfg.targetsCount})`;
+      btn.disabled = !canSubmit;
     }
   }
 

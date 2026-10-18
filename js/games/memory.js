@@ -249,7 +249,6 @@ export function mount(root, params, onFinish) {
           safeTimeout(nextRound, 650);
         } else {
           playCorrect(tracker.combo + 1);
-          showFloatingScore(btn, `+25`);
         }
       } else {
         roundActive = false;
@@ -318,7 +317,7 @@ export function mount(root, params, onFinish) {
           if (isCancelled) return;
           roundActive = true;
           roundStartTime = performance.now();
-          promptEl.textContent = t('games.desc.memory');
+          promptEl.textContent = 'გაიმეორე თანმიმდევრობით (ნაბიჯ-ნაბიჯ)!';
         }, totalFlashDuration);
       }, 350);
 
@@ -339,7 +338,7 @@ export function mount(root, params, onFinish) {
 
           roundActive = true;
           roundStartTime = performance.now();
-          promptEl.textContent = t('games.desc.memory');
+          promptEl.textContent = 'მონიშნე დამახსოვრებული უჯრები!';
         }, flashMs);
       }, 350);
     }

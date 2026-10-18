@@ -27,7 +27,7 @@ const SET_COLORS = ['#ef4444', '#10b981', '#a855f7'];
 const SET_SHADINGS = ['solid', 'striped', 'open'];
 
 function isSet(c1, c2, c3, attributesCount = 4) {
-  const attrs = ['shape', 'color', 'count', 'shading'];
+  const attrs = ['shape', 'color', 'count', 'shading', 'border'];
   for (let i = 0; i < attributesCount; i++) {
     const a = attrs[i];
     const v1 = c1[a];
@@ -55,18 +55,22 @@ function findValidSets(cards, attributesCount = 4) {
 }
 
 function generateBoard(cardsCount, attributesCount) {
+  const useBorder = attributesCount >= 5;
   for (let attempt = 0; attempt < 100; attempt++) {
     const deck = [];
     for (let s = 0; s < 3; s++) {
       for (let c = 0; c < 3; c++) {
         for (let n = 1; n <= 3; n++) {
           for (let sh = 0; sh < (attributesCount >= 4 ? 3 : 1); sh++) {
-            deck.push({
-              shape: s,
-              color: c,
-              count: n,
-              shading: sh
-            });
+            for (let b = 0; b < (useBorder ? 3 : 1); b++) {
+              deck.push({
+                shape: s,
+                color: c,
+                count: n,
+                shading: sh,
+                border: b
+              });
+            }
           }
         }
       }
@@ -118,6 +122,13 @@ function renderSetCardSVG(card, isSelected = false) {
     glyphs = drawGlyph(16, 45) + drawGlyph(35, 45) + drawGlyph(54, 45);
   }
 
+  let borderDecor = '';
+  if (card.border === 1) {
+    borderDecor = `<rect x="3" y="3" width="64" height="84" rx="6" fill="none" stroke="${color}" stroke-width="2" />`;
+  } else if (card.border === 2) {
+    borderDecor = `<rect x="3" y="3" width="64" height="84" rx="6" fill="none" stroke="${color}" stroke-width="2" stroke-dasharray="4,3" />`;
+  }
+
   return `
     <svg class="set-card-svg ${isSelected ? 'selected' : ''}" viewBox="0 0 70 90" width="70" height="90">
       <defs>
@@ -126,6 +137,7 @@ function renderSetCardSVG(card, isSelected = false) {
         </pattern>
       </defs>
       <rect width="70" height="90" rx="8" fill="#ffffff" stroke="${isSelected ? '#38bdf8' : 'rgba(0,0,0,0.15)'}" stroke-width="${isSelected ? '3' : '1.5'}" />
+      ${borderDecor}
       ${glyphs}
     </svg>
   `;
@@ -164,9 +176,11 @@ export function mount(root, params, onFinish) {
   let reactionTimes = [];
   let board = null;
   let selectedIndices = [];
+  let isBoardLocked = false;
 
   function loadBoard() {
     if (isCancelled) return;
+    isBoardLocked = false;
     board = generateBoard(cfg.cardsCount || 9, cfg.attributesCount || 4);
     selectedIndices = [];
     trialStartTime = Date.now();
@@ -197,7 +211,7 @@ export function mount(root, params, onFinish) {
   }
 
   function onCardClick(idx) {
-    if (isCancelled) return;
+    if (isCancelled || isBoardLocked) return;
     const pos = selectedIndices.indexOf(idx);
     if (pos !== -1) {
       selectedIndices.splice(pos, 1);
@@ -209,6 +223,7 @@ export function mount(root, params, onFinish) {
     renderCards();
 
     if (selectedIndices.length === 3) {
+      isBoardLocked = true;
       checkSelectedTriplet();
     }
   }
@@ -236,11 +251,15 @@ export function mount(root, params, onFinish) {
         safeTimeout(finishGame, 900);
       }
     } else {
+      tracker.add(0, 3000);
       playWrong();
       triggerScreenShake(root);
       triggerHaptic('error');
       selectedIndices = [];
-      safeTimeout(renderCards, 350);
+      safeTimeout(() => {
+        isBoardLocked = false;
+        renderCards();
+      }, 400);
     }
   }
 

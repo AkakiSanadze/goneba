@@ -169,6 +169,9 @@ export function mount(root, params, onFinish) {
 
   function startTrial() {
     trialActive = true;
+    if (params.onProgress) {
+      params.onProgress(currentTrial + 1, totalTrials);
+    }
     const targetColor = activeColorKeys[Math.floor(Math.random() * activeColorKeys.length)];
 
     droplet = {
@@ -262,8 +265,9 @@ export function mount(root, params, onFinish) {
         droplet.x = midX;
         droplet.y = 10 + (t / 0.25) * 60;
       } else {
+        if (droplet.lockedG0 === undefined) droplet.lockedG0 = g0.dir;
         const branchT = (t - 0.25) / 0.75;
-        const targetX = g0.dir === 0 ? f0X : f1X;
+        const targetX = droplet.lockedG0 === 0 ? f0X : f1X;
         droplet.x = midX + (targetX - midX) * branchT;
         droplet.y = 70 + (flaskY - 20 - 70) * branchT;
       }
@@ -279,6 +283,7 @@ export function mount(root, params, onFinish) {
       ctx.beginPath();
       ctx.moveTo(midX, 70);
       ctx.lineTo(branchLeftX, 150);
+      ctx.moveTo(midX, 70);
       ctx.lineTo(branchRightX, 150);
       ctx.stroke();
 
@@ -303,17 +308,20 @@ export function mount(root, params, onFinish) {
         droplet.x = midX;
         droplet.y = 10 + (t / 0.3) * 60;
       } else if (t < 0.6) {
+        if (droplet.lockedG0 === undefined) droplet.lockedG0 = g0.dir;
         const midT = (t - 0.3) / 0.3;
-        const midTargetX = g0.dir === 0 ? branchLeftX : branchRightX;
+        const midTargetX = droplet.lockedG0 === 0 ? branchLeftX : branchRightX;
         droplet.x = midX + (midTargetX - midX) * midT;
         droplet.y = 70 + (150 - 70) * midT;
       } else {
+        if (droplet.lockedG0 === undefined) droplet.lockedG0 = g0.dir;
+        const chosenSub = droplet.lockedG0 === 0 ? g1 : g2;
+        if (droplet.lockedSub === undefined) droplet.lockedSub = chosenSub.dir;
         const bottomT = (t - 0.6) / 0.4;
-        const chosenMid = g0.dir === 0 ? branchLeftX : branchRightX;
-        const activeSubGate = g0.dir === 0 ? g1 : g2;
-        const endFlaskIdx = g0.dir === 0
-          ? (activeSubGate.dir === 0 ? 0 : 1)
-          : (activeSubGate.dir === 0 ? Math.min(2, totalFlasks - 2) : totalFlasks - 1);
+        const chosenMid = droplet.lockedG0 === 0 ? branchLeftX : branchRightX;
+        const endFlaskIdx = droplet.lockedG0 === 0
+          ? (droplet.lockedSub === 0 ? 0 : 1)
+          : (droplet.lockedSub === 0 ? Math.min(2, totalFlasks - 2) : totalFlasks - 1);
         const destX = getFlaskX(endFlaskIdx, totalFlasks);
 
         droplet.x = chosenMid + (destX - chosenMid) * bottomT;

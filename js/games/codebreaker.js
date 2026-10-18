@@ -100,7 +100,10 @@ export function mount(root, params, onFinish) {
   let trialScores = [];
   let trialStartTime = 0;
 
+  let isTransitioning = false;
+
   function initPuzzle() {
+    isTransitioning = false;
     const holes = cfg.holesCount || 4;
     const colors = cfg.colorsCount || 6;
 
@@ -229,7 +232,7 @@ export function mount(root, params, onFinish) {
   }
 
   function onSubmitGuess() {
-    if (isCancelled) return;
+    if (isCancelled || isTransitioning) return;
     const holes = cfg.holesCount || 4;
     if (currentGuess.length < holes) {
       triggerHaptic('error');
@@ -238,9 +241,10 @@ export function mount(root, params, onFinish) {
     }
 
     let result = evaluateGuess(currentGuess, secretCode);
+    const isSolved = (result.exact === holes);
 
-    // If lying twist enabled, simulate an off-by-one clue on random row
-    if (cfg.lyingClue && guessesHistory.length === 2) {
+    // If lying twist enabled, simulate an off-by-one clue on random row, but NEVER if solved!
+    if (cfg.lyingClue && guessesHistory.length === 2 && !isSolved) {
       result = { ...result, exact: Math.max(0, result.exact - 1) };
     }
 
@@ -254,8 +258,9 @@ export function mount(root, params, onFinish) {
     renderHistory();
     renderSlots();
 
-    if (result.exact === holes) {
+    if (isSolved) {
       // Solved!
+      isTransitioning = true;
       const rt = Date.now() - trialStartTime;
       trialRts.push(rt);
 
@@ -278,8 +283,10 @@ export function mount(root, params, onFinish) {
       }
     } else if (guessesHistory.length >= (cfg.maxTries || 8)) {
       // Failed tries
+      isTransitioning = true;
       trialScores.push(0);
       playWrong();
+      tracker.add(0, 4000);
       triggerScreenShake(root);
       triggerHaptic('error');
 
@@ -287,12 +294,12 @@ export function mount(root, params, onFinish) {
       if (params.onProgress) params.onProgress(currentTrial, totalTrials);
 
       if (currentTrial < totalTrials) {
-        safeTimeout(initPuzzle, 1000);
+        safeTimeout(initPuzzle, 1200);
       } else {
-        safeTimeout(finishGame, 1100);
+        safeTimeout(finishGame, 1300);
       }
     } else {
-      triggerHaptic('click');
+      triggerHaptic('light');
     }
   }
 

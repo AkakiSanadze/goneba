@@ -85,8 +85,10 @@ function generatePuzzle(ballsCount, targetMinMoves, pegsCount = 3) {
     }
   }
   // Fallback: simple shift
-  const start = [Array.from({ length: ballsCount }, (_, i) => i), [], []];
-  const target = [[], Array.from({ length: ballsCount }, (_, i) => i), []];
+  const start = Array.from({ length: pegsCount }, () => []);
+  const target = Array.from({ length: pegsCount }, () => []);
+  start[0] = Array.from({ length: ballsCount }, (_, i) => i);
+  target[Math.min(pegsCount - 1, 1)] = Array.from({ length: ballsCount }, (_, i) => i);
   const dist = solveBFS(start, target, pegsCount);
   return { start, target, minMoves: dist > 0 ? dist : targetMinMoves };
 }
@@ -98,6 +100,7 @@ export function mount(root, params, onFinish) {
   const tracker = new ScoreTracker(150);
 
   let isCancelled = false;
+  let isTransitioning = false;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
@@ -180,7 +183,7 @@ export function mount(root, params, onFinish) {
   }
 
   function onPegClick(pegIdx) {
-    if (isCancelled || !puzzle) return;
+    if (isCancelled || !puzzle || isTransitioning) return;
 
     if (selectedPeg === null) {
       if (stateCurrent[pegIdx].length > 0) {
@@ -215,6 +218,7 @@ export function mount(root, params, onFinish) {
     const serialize = (s) => s.map(p => p.join(',')).join('|');
     if (serialize(stateCurrent) === serialize(puzzle.target)) {
       // Solved!
+      isTransitioning = true;
       const rt = Date.now() - trialStartTime;
       trialRts.push(rt);
 
@@ -239,6 +243,7 @@ export function mount(root, params, onFinish) {
 
   function loadTrial() {
     if (isCancelled) return;
+    isTransitioning = false;
     puzzle = generatePuzzle(cfg.ballsCount, cfg.minMoves, cfg.pegsCount || 3);
     stateCurrent = puzzle.start.map(p => [...p]);
     stateHistory = [];
@@ -299,6 +304,9 @@ export function mount(root, params, onFinish) {
       stateCurrent = puzzle.start.map(p => [...p]);
       stateHistory = [];
       selectedPeg = null;
+      currentMoves = 0;
+      const movesCountEl = root.querySelector('#tower-moves-count');
+      if (movesCountEl) movesCountEl.textContent = '0';
       renderCurrent();
     });
     ctrl.appendChild(resetBtn);

@@ -309,8 +309,12 @@ export function mount(root, params, onFinish) {
 
       // Mirror distractors
       const numMirrors = cfg.mirrorDistractors || 2;
+      const used3dAngles = new Set();
+      const mirrorPool = [0, ...angles];
       for (let m = 0; m < numMirrors; m++) {
-        const mirrorAngle = pickAngle([0, ...angles]);
+        const available = mirrorPool.filter(a => !used3dAngles.has(a));
+        const mirrorAngle = available.length > 0 ? pickAngle(available) : pickAngle(mirrorPool);
+        used3dAngles.add(mirrorAngle);
         options.push({
           isCorrect: false,
           render: (sz) => renderIso3dSVG(baseObj.cubes, mirrorAngle, true, sz)
@@ -355,8 +359,11 @@ export function mount(root, params, onFinish) {
 
       // Mirror distractors
       const numMirrors = cfg.mirrorDistractors || 1;
+      const used2dAngles = new Set();
       for (let m = 0; m < numMirrors; m++) {
-        const mirrorAngle = pickAngle(angles);
+        const available = angles.filter(a => !used2dAngles.has(a));
+        const mirrorAngle = available.length > 0 ? pickAngle(available) : pickAngle(angles);
+        used2dAngles.add(mirrorAngle);
         options.push({
           isCorrect: false,
           render: (sz) => renderShapeSVG(baseObj.blocks, mirrorAngle, true, sz)

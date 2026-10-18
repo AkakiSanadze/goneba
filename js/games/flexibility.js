@@ -119,6 +119,7 @@ export function mount(root, params, onFinish) {
   let errorsOnCurrentRule = 0;
   let currentCorrectIndex = -1;
   let currentButtons = [];
+  let timerInterval = null;
 
   // Setup DOM
   root.innerHTML = '';
@@ -162,6 +163,14 @@ export function mount(root, params, onFinish) {
   const ruleBanner = document.createElement('div');
   ruleBanner.className = 'rule-banner';
   container.appendChild(ruleBanner);
+
+  // Timer bar
+  const timerTrack = document.createElement('div');
+  timerTrack.className = 'game-timer-track';
+  const timerFill = document.createElement('div');
+  timerFill.className = 'game-timer-fill';
+  timerTrack.appendChild(timerFill);
+  container.appendChild(timerTrack);
 
   // Stimulus Card
   const stimulusCard = document.createElement('div');
@@ -255,8 +264,11 @@ export function mount(root, params, onFinish) {
     } else {
       // Uncued mode: rule is hidden
       ruleBanner.className = 'rule-banner rule-uncued';
-      const hintBadge = errorsOnCurrentRule >= 1 ? `<span class="uncued-hint">?</span>` : '';
-      ruleBanner.innerHTML = `<span>❓</span> <span>${t('gameplay.flexRuleUncued')}</span>${hintBadge}`;
+      if (errorsOnCurrentRule >= 1) {
+        ruleBanner.innerHTML = '<span>❓</span> <span>წესი შეიცვალა! დააკვირდი ფერს, ფორმას ან რაოდენობას</span>';
+      } else {
+        ruleBanner.innerHTML = `<span>❓</span> <span>${t('gameplay.flexRuleUncued')}</span>`;
+      }
     }
 
     // Render stimulus
@@ -290,11 +302,44 @@ export function mount(root, params, onFinish) {
 
     trialStartTime = performance.now();
     trialActive = true;
+    timerFill.style.width = '100%';
+
+    clearInterval(timerInterval);
+    const startMs = performance.now();
+    timerInterval = setInterval(() => {
+      if (!trialActive || isCancelled) {
+        clearInterval(timerInterval);
+        return;
+      }
+      const elapsed = performance.now() - startMs;
+      const rem = Math.max(0, 1 - (elapsed / trialLimitMs));
+      timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
+      if (elapsed >= trialLimitMs) {
+        clearInterval(timerInterval);
+        handleTimeout();
+      }
+    }, 25);
+  }
+
+  function handleTimeout() {
+    if (!trialActive || isCancelled) return;
+    trialActive = false;
+    clearInterval(timerInterval);
+    errorsOnCurrentRule++;
+    const res = tracker.registerMiss();
+    updateHUD(res.multiplier);
+    playWrong();
+    triggerHaptic('error');
+    triggerScreenShake(container);
+    const correctBtn = currentButtons[currentCorrectIndex];
+    if (correctBtn) correctBtn.classList.add('choice-hint');
+    safeTimeout(nextTrial, 400);
   }
 
   function handleChoice(isCorrect, btn) {
     if (!trialActive) return;
     trialActive = false;
+    clearInterval(timerInterval);
 
     const rt = performance.now() - trialStartTime;
 
@@ -390,6 +435,7 @@ export function mount(root, params, onFinish) {
   return function unmount() {
     isCancelled = true;
     cancelCountdown();
+    clearInterval(timerInterval);
     clearAllTimeouts();
     window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';

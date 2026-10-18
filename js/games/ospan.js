@@ -128,12 +128,18 @@ export function mount(root, params, onFinish) {
         </div>
       `;
 
+      let itemTimer = null;
+      let answered = false;
+
       function onAnswer(userChoice) {
+        if (answered) return;
+        answered = true;
+        if (itemTimer) clearTimeout(itemTimer);
         mathTotal++;
         const rt = Date.now() - tStart;
         reactionTimes.push(rt);
 
-        if (userChoice === eq.isCorrect) {
+        if (userChoice !== null && userChoice === eq.isCorrect) {
           mathCorrect++;
           playCorrect();
         } else {
@@ -146,6 +152,12 @@ export function mount(root, params, onFinish) {
           itemIdx++;
           runNextItem();
         });
+      }
+
+      if (cfg.limitPerItemMs) {
+        itemTimer = safeTimeout(() => {
+          if (!answered) onAnswer(null);
+        }, cfg.limitPerItemMs);
       }
 
       const btnT = card.querySelector('#btn-ospan-true');
@@ -221,6 +233,7 @@ export function mount(root, params, onFinish) {
 
     const doneBtn = card.querySelector('#btn-ospan-done');
     doneBtn.onclick = () => {
+      doneBtn.disabled = true;
       // Evaluate set
       let setHits = 0;
       for (let i = 0; i < targetSeq.length; i++) {

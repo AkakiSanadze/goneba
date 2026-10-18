@@ -44,8 +44,16 @@ const PENTATONIC = [
   1318.51  // E6
 ];
 
-export function playTone(freq = 440, type = 'sine', duration = 0.1, gainVal = 0.08) {
+export function playTone(freq = 440, typeOrDuration = 'sine', duration = 0.1, gainVal = 0.08) {
   if (!soundEnabled) return;
+  let type = 'sine';
+  let dur = duration;
+  if (typeof typeOrDuration === 'number') {
+    dur = typeOrDuration;
+    type = 'sine';
+  } else if (typeof typeOrDuration === 'string') {
+    type = typeOrDuration;
+  }
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
@@ -56,13 +64,13 @@ export function playTone(freq = 440, type = 'sine', duration = 0.1, gainVal = 0.
     osc.frequency.setValueAtTime(freq, ctx.currentTime);
 
     gain.gain.setValueAtTime(gainVal, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
 
     osc.start();
-    osc.stop(ctx.currentTime + duration);
+    osc.stop(ctx.currentTime + dur);
   } catch (e) {}
 }
 
@@ -191,6 +199,10 @@ export function triggerHaptic(type = 'light') {
       navigator.vibrate(12);
     } else if (type === 'medium') {
       navigator.vibrate(24);
+    } else if (type === 'heavy') {
+      navigator.vibrate(40);
+    } else if (type === 'warning') {
+      navigator.vibrate([15, 30, 15]);
     } else if (type === 'error') {
       navigator.vibrate([20, 40, 20]);
     } else if (type === 'success') {
@@ -349,6 +361,7 @@ export function runCountdown(parent, onReady, isCancelled) {
 
   const steps = ['3', '2', '1'];
   let stepIdx = 0;
+  let stepTimer = null;
 
   function next() {
     if (isCancelled && isCancelled()) {
@@ -362,7 +375,7 @@ export function runCountdown(parent, onReady, isCancelled) {
       void numberEl.offsetWidth;
       playCountdownTick();
       stepIdx++;
-      setTimeout(next, 700);
+      stepTimer = setTimeout(next, 700);
     } else {
       playCountdownGo();
       overlay.remove();
@@ -375,6 +388,7 @@ export function runCountdown(parent, onReady, isCancelled) {
   next();
 
   return () => {
+    if (stepTimer) clearTimeout(stepTimer);
     overlay.remove();
   };
 }

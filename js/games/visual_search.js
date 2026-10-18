@@ -83,6 +83,7 @@ export function mount(root, params, onFinish) {
   let expectedDirection = null;
   let trialActive = false;
   let timerInterval = null;
+  let flashTimeout = null;
 
   root.innerHTML = '';
   const container = document.createElement('div');
@@ -256,16 +257,19 @@ export function mount(root, params, onFinish) {
 
     // Flash twist
     if (cfg.flashOnly) {
-      safeTimeout(() => {
+      flashTimeout = safeTimeout(() => {
         if (trialActive && !isCancelled) {
           displayBox.innerHTML = '<div class="vs-flash-mask">?</div>';
         }
-      }, 500);
+      }, 450);
     }
   }
 
   function startTrial() {
     trialActive = true;
+    if (params.onProgress) {
+      params.onProgress(currentTrial + 1, totalTrials);
+    }
     renderStimulus();
     trialStartTime = performance.now();
     timerFill.style.width = '100%';
@@ -294,6 +298,10 @@ export function mount(root, params, onFinish) {
     if (!trialActive || isCancelled) return;
     trialActive = false;
     clearInterval(timerInterval);
+    if (flashTimeout) {
+      clearTimeout(flashTimeout);
+      flashTimeout = null;
+    }
 
     const rt = performance.now() - trialStartTime;
     const isCorrect = !isTimeout && selectedDir === expectedDirection;

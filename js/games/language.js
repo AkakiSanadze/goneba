@@ -180,12 +180,21 @@ export function mount(root, params, onFinish) {
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  function shuffleArray(arr) {
+    const a = [...arr];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
   function scrambleWord(word) {
     const letters = [...word];
-    let scrambled = [...letters];
+    let scrambled = shuffleArray(letters);
     let attempts = 0;
     while (attempts < 10 && scrambled.join('') === word && letters.length > 2) {
-      scrambled.sort(() => Math.random() - 0.5);
+      scrambled = shuffleArray(letters);
       attempts++;
     }
 
@@ -195,7 +204,7 @@ export function mount(root, params, onFinish) {
       const randomChar = GEORGIAN_LETTERS[Math.floor(Math.random() * GEORGIAN_LETTERS.length)];
       scrambled.push(randomChar);
     }
-    scrambled.sort(() => Math.random() - 0.5);
+    scrambled = shuffleArray(scrambled);
 
     return scrambled;
   }
@@ -249,7 +258,8 @@ export function mount(root, params, onFinish) {
     trialActive = false;
 
     const rt = performance.now() - trialStartTime;
-    const isCorrect = word === currentTargetWord;
+    const dictionary = GEORGIAN_WORDS_BY_LENGTH[word.length] || [];
+    const isCorrect = word === currentTargetWord || dictionary.includes(word);
 
     if (isCorrect) {
       correctCount++;

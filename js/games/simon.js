@@ -212,6 +212,8 @@ export function mount(root, params, onFinish) {
       renderStepDots();
 
       if (userStep >= targetInputSequence.length) {
+        isPlaybackActive = true;
+        pads.forEach(p => p.disabled = true);
         reactionTimes.push(rt);
         correctCount++;
         const pts = tracker.addSuccess(rt);

@@ -49,6 +49,21 @@ export function mount(root, params, onFinish) {
   let trainsFinished = 0;
   let correctDeliveries = 0;
   const deliveryTimes = [];
+  let activeTimeouts = [];
+
+  function safeTimeout(fn, ms) {
+    const tid = setTimeout(() => {
+      activeTimeouts = activeTimeouts.filter(item => item !== tid);
+      if (!isCancelled) fn();
+    }, ms);
+    activeTimeouts.push(tid);
+    return tid;
+  }
+
+  function clearAllTimeouts() {
+    activeTimeouts.forEach(clearTimeout);
+    activeTimeouts = [];
+  }
 
   // Setup DOM container
   root.innerHTML = '';
@@ -213,7 +228,7 @@ export function mount(root, params, onFinish) {
       const color1 = activeColors[Math.floor(Math.random() * (nStations / 2))]; // Upper half
       const color2 = activeColors[Math.floor(nStations / 2 + Math.random() * (nStations / 2))]; // Lower half
       doSpawnOneTrain(color1);
-      setTimeout(() => {
+      safeTimeout(() => {
         if (!isCancelled && trainsSpawned < totalTrains) {
           doSpawnOneTrain(color2);
         }
@@ -223,7 +238,7 @@ export function mount(root, params, onFinish) {
     }
 
     if (trainsSpawned < totalTrains) {
-      spawnTimeoutId = setTimeout(spawnTrain, cfg.intervalMs || 3000);
+      spawnTimeoutId = safeTimeout(spawnTrain, cfg.intervalMs || 3000);
     }
   }
 
@@ -380,11 +395,17 @@ export function mount(root, params, onFinish) {
       ctx.stroke();
       ctx.restore();
 
-      // Label above switch
-      ctx.fillStyle = '#1d1d1f';
-      ctx.font = 'bold 13px sans-serif';
+      // Label above switch with high-contrast badge
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.beginPath();
+      ctx.arc(swX, swY - sw.radius - 8, 10, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 12px sans-serif';
       ctx.textAlign = 'center';
-      ctx.fillText(sw.label, swX, swY - sw.radius - 4);
+      ctx.textBaseline = 'middle';
+      ctx.fillText(sw.label, swX, swY - sw.radius - 8);
     });
 
     // Update & Draw Trains
@@ -508,7 +529,7 @@ export function mount(root, params, onFinish) {
         }
 
         if (trainsFinished >= totalTrains) {
-          setTimeout(finishGame, 600);
+          safeTimeout(finishGame, 600);
         }
       }
 
@@ -568,7 +589,7 @@ export function mount(root, params, onFinish) {
   return function unmount() {
     isCancelled = true;
     cancelCountdown();
-    clearTimeout(spawnTimeoutId);
+    clearAllTimeouts();
     if (animId) cancelAnimationFrame(animId);
     window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';

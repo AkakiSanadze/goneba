@@ -270,6 +270,9 @@ export function mount(root, params, onFinish) {
 
   function startRound() {
     roundActive = true;
+    if (params.onProgress) {
+      params.onProgress(currentRound + 1, totalRounds);
+    }
     grid = generateMaze(gridSize);
     player = { x: 0, y: 0 };
     exit = { x: gridSize - 1, y: gridSize - 1 };
@@ -325,7 +328,7 @@ export function mount(root, params, onFinish) {
     const fogRadius = cfg.fogRadius || 1;
 
     // Draw Breadcrumbs
-    if (cfg.breadcrumb || true) {
+    if (cfg.breadcrumb !== false) {
       ctx.fillStyle = 'rgba(10, 132, 255, 0.2)';
       for (const bc of breadcrumbs) {
         ctx.beginPath();
@@ -441,6 +444,17 @@ export function mount(root, params, onFinish) {
             ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
           }
         }
+      }
+      // Target directional beacon through fog
+      const target = currentCheckpointIndex < checkpoints.length ? checkpoints[currentCheckpointIndex] : exit;
+      const tDist = Math.abs(target.x - player.x) + Math.abs(target.y - player.y);
+      if (tDist > fogRadius) {
+        const tx = (target.x + 0.5) * cellSize;
+        const ty = (target.y + 0.5) * cellSize;
+        ctx.fillStyle = 'rgba(234, 179, 8, 0.4)';
+        ctx.beginPath();
+        ctx.arc(tx, ty, cellSize * 0.25, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
   }

@@ -251,7 +251,11 @@ export function mount(root, params, onFinish) {
       if (cfg.twins && i === 1 && cohort[0]) {
         avatar = generateProceduralAvatar(cohort[0].avatar);
       } else {
-        avatar = generateProceduralAvatar();
+        let attempts = 0;
+        do {
+          avatar = generateProceduralAvatar();
+          attempts++;
+        } while (attempts < 15 && cohort.some(c => c.avatar.hairColor === avatar.hairColor && c.avatar.shirtColor === avatar.shirtColor && c.avatar.hairType === avatar.hairType));
       }
 
       cohort.push({
@@ -266,6 +270,9 @@ export function mount(root, params, onFinish) {
   }
 
   function startRound() {
+    if (params.onProgress) {
+      params.onProgress(currentRound + 1, totalRounds);
+    }
     currentCohort = generateCohort();
     banner.textContent = t('gameplay.memorizeFaces');
     stageCard.className = 'mf-stage-card card study-phase';
@@ -337,15 +344,27 @@ export function mount(root, params, onFinish) {
       </div>
     `;
 
+    let intDone = false;
+    let intTimer = null;
+    const finishInterference = () => {
+      if (intDone || isCancelled) return;
+      intDone = true;
+      if (intTimer) {
+        clearTimeout(intTimer);
+        intTimer = null;
+      }
+      startProbePhase();
+    };
+
     const mathBtns = stageCard.querySelectorAll('.mf-interf-btn');
     mathBtns.forEach(b => {
       b.addEventListener('click', () => {
         playTone(380, 0.08);
-        startProbePhase();
+        finishInterference();
       });
     });
 
-    safeTimeout(startProbePhase, 2800);
+    intTimer = safeTimeout(finishInterference, 2800);
   }
 
   function startProbePhase() {

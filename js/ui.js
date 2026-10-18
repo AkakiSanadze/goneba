@@ -105,6 +105,7 @@ let currentGameContext = null;
 
 // Routing helpers
 export function showView(viewId) {
+  document.querySelectorAll('.floating-score-popup, .confetti-container').forEach(el => el.remove());
   document.querySelectorAll('.view').forEach(view => {
     if (view.id === viewId) {
       view.classList.add('active');
@@ -579,6 +580,60 @@ export async function renderHome() {
   workoutCard.appendChild(actionWrap);
   container.appendChild(workoutCard);
 
+  // 3.5 CURATED WORKOUTS
+  const curatedCard = document.createElement('div');
+  curatedCard.className = 'card home-curated-card';
+  curatedCard.innerHTML = `
+    <div class="curated-header">
+      <h3 class="curated-header-title">⚡ ${t('home.curatedTitle')}</h3>
+      <p class="curated-desc">${t('home.curatedSubtitle')}</p>
+    </div>
+    <div class="curated-workouts-grid">
+      <div class="curated-workout-item" data-workout="morning">
+        <span class="curated-icon">🌅</span>
+        <div class="curated-info">
+          <span class="curated-title">${t('curated.morning.title')}</span>
+          <span class="curated-desc">${t('curated.morning.desc')}</span>
+        </div>
+        <span class="curated-arrow">▶</span>
+      </div>
+      <div class="curated-workout-item" data-workout="memory">
+        <span class="curated-icon">🧠</span>
+        <div class="curated-info">
+          <span class="curated-title">${t('curated.memory.title')}</span>
+          <span class="curated-desc">${t('curated.memory.desc')}</span>
+        </div>
+        <span class="curated-arrow">▶</span>
+      </div>
+      <div class="curated-workout-item" data-workout="logic">
+        <span class="curated-icon">🎯</span>
+        <div class="curated-info">
+          <span class="curated-title">${t('curated.logic.title')}</span>
+          <span class="curated-desc">${t('curated.logic.desc')}</span>
+        </div>
+        <span class="curated-arrow">▶</span>
+      </div>
+    </div>
+  `;
+
+  const workoutsMap = {
+    morning: 'attention',
+    memory: 'memory',
+    logic: 'logic'
+  };
+
+  curatedCard.querySelectorAll('.curated-workout-item').forEach(item => {
+    item.addEventListener('click', () => {
+      const type = item.dataset.workout;
+      const gameId = workoutsMap[type];
+      if (gameId) {
+        launchGame(gameId, false);
+      }
+    });
+  });
+
+  container.appendChild(curatedCard);
+
   // 4. BRAIN INDEX / MINI STATS
   const allSessions = await getAllSessions();
   const totalSessionsCount = allSessions.length;
@@ -822,7 +877,7 @@ async function handleGameFinished(result) {
   const medianRtMs = result.medianRtMs || null;
 
   const arcadeScore = result.arcadeScore !== undefined ? result.arcadeScore : score;
-  const maxCombo = result.maxCombo || 1;
+  const maxCombo = result.maxCombo !== undefined ? result.maxCombo : 0;
 
   // Calculate earned stars
   const earnedStars = starsFor(correctRatio);
@@ -1076,6 +1131,201 @@ function renderResultScreen(data) {
   }
 }
 
+// ==========================================================================
+// Phase 6: Radar Chart, Activity Heatmap & Badges Helpers
+// ==========================================================================
+
+const RADAR_DOMAINS = [
+  { key: 'memory', labelKa: 'მეხსიერება', labelEn: 'Memory', games: ['memory', 'nback', 'memory_faces', 'spatial_path', 'ospan', 'simon'] },
+  { key: 'attention', labelKa: 'ყურადღება', labelEn: 'Attention', games: ['attention', 'speed', 'visual_search', 'inhibition', 'mot', 'set_game'] },
+  { key: 'flexibility', labelKa: 'მოქნილობა', labelEn: 'Flexibility', games: ['flexibility', 'divided', 'color_flow', 'prioritizer', 'pasat'] },
+  { key: 'logic', labelKa: 'ლოგიკა', labelEn: 'Logic', games: ['logic', 'math', 'estimation', 'raven', 'codebreaker', 'syllogism'] },
+  { key: 'spatial', labelKa: 'სივრცე', labelEn: 'Spatial', games: ['spatial', 'spatial_folding', 'cube_net', 'tower'] },
+  { key: 'language', labelKa: 'ენა / რიტმი', labelEn: 'Language / Rhythm', games: ['language', 'word_chains', 'rhythm_tempo'] }
+];
+
+function generateRadarSVG(skills) {
+  const isKa = getLang() === 'ka';
+  const skillMap = new Map(skills.map(s => [s.domain, s]));
+
+  const domainScores = RADAR_DOMAINS.map(d => {
+    let sum = 0;
+    let count = 0;
+    d.games.forEach(g => {
+      const sk = skillMap.get(g);
+      if (sk && (sk.played || 0) > 0) {
+        sum += (sk.rating || 1000);
+        count++;
+      }
+    });
+    const rating = count > 0 ? Math.round(sum / count) : 1000;
+    const label = isKa ? d.labelKa : d.labelEn;
+    return { label, rating };
+  });
+
+  const cx = 170;
+  const cy = 170;
+  const maxR = 95;
+  const N = domainScores.length;
+
+  // Grid levels (fractions of maxR)
+  const gridFractions = [0.35, 0.7, 1.0];
+  let gridPolygons = '';
+  gridFractions.forEach(frac => {
+    const pts = [];
+    for (let i = 0; i < N; i++) {
+      const angle = (i * 2 * Math.PI / N) - (Math.PI / 2);
+      const x = cx + maxR * frac * Math.cos(angle);
+      const y = cy + maxR * frac * Math.sin(angle);
+      pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+    }
+    gridPolygons += `<polygon points="${pts.join(' ')}" fill="none" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
+  });
+
+  // Radial axes and labels
+  let axisLines = '';
+  let axisLabels = '';
+  const dataPoints = [];
+
+  domainScores.forEach((d, i) => {
+    const angle = (i * 2 * Math.PI / N) - (Math.PI / 2);
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+
+    const endX = cx + maxR * cos;
+    const endY = cy + maxR * sin;
+    axisLines += `<line x1="${cx}" y1="${cy}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" stroke="var(--border)" stroke-width="1" opacity="0.5"/>`;
+
+    // Data point
+    const norm = Math.max(0.2, Math.min(1.0, (d.rating - 600) / 1000));
+    const px = cx + maxR * norm * cos;
+    const py = cy + maxR * norm * sin;
+    dataPoints.push({ x: px, y: py });
+
+    // Label position (pushed out by 26px)
+    const lx = cx + (maxR + 26) * cos;
+    const ly = cy + (maxR + 26) * sin;
+
+    let anchor = 'middle';
+    if (Math.abs(cos) >= 0.25) {
+      anchor = cos > 0 ? 'start' : 'end';
+    }
+
+    axisLabels += `<text class="radar-axis-label" x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="${anchor}">${d.label} (${d.rating})</text>`;
+  });
+
+  const dataPolyPoints = dataPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const dataDots = dataPoints.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="var(--accent)" stroke="#ffffff" stroke-width="1.5"/>`).join('');
+
+  return `
+    <svg class="radar-svg" viewBox="0 0 340 340" width="100%" height="100%">
+      ${gridPolygons}
+      ${axisLines}
+      <polygon points="${dataPolyPoints}" fill="rgba(10, 132, 255, 0.28)" stroke="var(--accent)" stroke-width="2.5" />
+      ${dataDots}
+      ${axisLabels}
+    </svg>
+  `;
+}
+
+function renderRadarCard(skills) {
+  const card = document.createElement('div');
+  card.className = 'card stats-radar-card';
+  card.innerHTML = `
+    <div class="radar-card-header">
+      <div>
+        <h3 class="radar-title">🕸️ ${t('stats.radarTitle')}</h3>
+        <span class="heatmap-subtitle">${t('stats.radarSubtitle')}</span>
+      </div>
+    </div>
+    <div class="radar-svg-container">
+      ${generateRadarSVG(skills)}
+    </div>
+  `;
+  return card;
+}
+
+function renderHeatmapCard(sessions) {
+  const dayCountMap = new Map();
+  sessions.forEach(s => {
+    const d = s.date || (s.timestamp ? new Date(s.timestamp).toISOString().slice(0, 10) : null);
+    if (d) {
+      dayCountMap.set(d, (dayCountMap.get(d) || 0) + 1);
+    }
+  });
+
+  const days = [];
+  const now = Date.now();
+  for (let i = 27; i >= 0; i--) {
+    const d = new Date(now - i * 86400000);
+    const dateStr = d.toISOString().slice(0, 10);
+    const count = dayCountMap.get(dateStr) || 0;
+    days.push({ dateStr, count });
+  }
+
+  const isKa = getLang() === 'ka';
+  const weekdays = isKa ? ['ორ', 'სა', 'ოთ', 'ხუ', 'პა', 'შა', 'კვ'] : ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+
+  const card = document.createElement('div');
+  card.className = 'card stats-heatmap-card';
+  card.innerHTML = `
+    <div class="heatmap-header">
+      <div>
+        <h3 class="heatmap-title">📅 ${t('stats.heatmapTitle')}</h3>
+        <span class="heatmap-subtitle">${t('stats.heatmapSubtitle')}</span>
+      </div>
+    </div>
+    <div class="heatmap-weekdays">
+      ${weekdays.map(w => `<span>${w}</span>`).join('')}
+    </div>
+    <div class="heatmap-grid">
+      ${days.map(day => {
+        let lvl = 'lvl-0';
+        if (day.count >= 5) lvl = 'lvl-3';
+        else if (day.count >= 3) lvl = 'lvl-2';
+        else if (day.count >= 1) lvl = 'lvl-1';
+        return `<div class="heatmap-cell ${lvl}" title="${day.dateStr}: ${day.count} ${t('stats.sessions')}"></div>`;
+      }).join('')}
+    </div>
+  `;
+  return card;
+}
+
+const BADGES_CONFIG = [
+  { id: 'first_session', icon: '🎯', check: (s, sk, str) => s.length >= 1 },
+  { id: 'streak_3', icon: '🔥', check: (s, sk, str) => (str.longest || 0) >= 3 || (str.current || 0) >= 3 },
+  { id: 'streak_7', icon: '⚡', check: (s, sk, str) => (str.longest || 0) >= 7 || (str.current || 0) >= 7 },
+  { id: 'perfect', icon: '💎', check: (s, sk, str) => s.some(sess => sess.correctRatio >= 1 && (sess.score >= 50 || sess.playedRounds >= 5 || sess.totalTrials >= 5)) },
+  { id: 'versatile', icon: '🌟', check: (s, sk, str) => sk.filter(k => (k.played || 0) > 0).length >= 5 },
+  { id: 'master', icon: '👑', check: (s, sk, str) => sk.some(k => (k.maxUnlockedLevel || 1) >= 5) },
+  { id: 'grandmaster', icon: '🏆', check: (s, sk, str) => sk.some(k => (k.maxUnlockedLevel || 1) >= 10) },
+  { id: 'athlete', icon: '🚀', check: (s, sk, str) => s.length >= 20 }
+];
+
+function renderBadgesCard(sessions, skills, streak) {
+  const card = document.createElement('div');
+  card.className = 'card stats-badges-card';
+  card.innerHTML = `
+    <div class="badges-header">
+      <h3 class="badges-title">🏅 ${t('stats.badgesTitle')}</h3>
+      <span class="heatmap-subtitle">${t('stats.badgesSubtitle')}</span>
+    </div>
+    <div class="badges-grid">
+      ${BADGES_CONFIG.map(b => {
+        const unlocked = b.check(sessions, skills, streak);
+        return `
+          <div class="badge-item ${unlocked ? 'unlocked' : 'locked'}">
+            <span class="badge-icon">${b.icon}</span>
+            <span class="badge-name">${t('badge.' + b.id + '.title')}</span>
+            <span class="badge-desc">${t('badge.' + b.id + '.desc')}</span>
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+  return card;
+}
+
 // STATS VIEW
 export async function renderStats() {
   const container = document.getElementById('stats-content');
@@ -1106,6 +1356,18 @@ export async function renderStats() {
     </div>
   `;
   container.appendChild(overviewCard);
+
+  // 1. Radar Chart (Cognitive Domains)
+  const radarCard = renderRadarCard(skills);
+  container.appendChild(radarCard);
+
+  // 2. 28-Day Activity Heatmap
+  const heatmapCard = renderHeatmapCard(sessions);
+  container.appendChild(heatmapCard);
+
+  // 3. Achievement Badges
+  const badgesCard = renderBadgesCard(sessions, skills, streak);
+  container.appendChild(badgesCard);
 
   // Per-domain cards
   const domainsGrid = document.createElement('div');
@@ -1586,7 +1848,14 @@ export function initUI() {
   if (tutorialBtn) {
     tutorialBtn.addEventListener('click', () => {
       if (currentGameContext && currentGameContext.gameId) {
-        openTutorial(currentGameContext.gameId, null, true);
+        const { gameId, isPractice, level, fromLevelMap, fromDailyPlan } = currentGameContext;
+        if (activeGameUnmount) {
+          try { activeGameUnmount(); } catch (e) {}
+          activeGameUnmount = null;
+        }
+        openTutorial(gameId, () => {
+          launchGame(gameId, isPractice, level, fromLevelMap, fromDailyPlan);
+        }, true);
       }
     });
   }

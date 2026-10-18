@@ -276,9 +276,13 @@ export function mount(root, params, onFinish) {
     if (isMeaningRule) {
       currentTargetColor = wordColorKey; // Answer with word meaning!
       cardEl.innerHTML = `<span>${t('colors.' + wordColorKey)}</span><span class="stroop-meaning-badge" title="Meaning rule">↻</span>`;
+      promptEl.textContent = '↻ მიუთითე სიტყვის მნიშვნელობა (ტექსტი)!';
+      promptEl.className = 'game-instruction-banner text-accent';
     } else {
       currentTargetColor = inkColor; // Standard Stroop: answer with ink color!
       cardEl.innerHTML = `<span>${t('colors.' + wordColorKey)}</span>`;
+      promptEl.textContent = t('gameplay.stroopPrompt');
+      promptEl.className = 'game-instruction-banner';
     }
 
     cardEl.style.color = COLOR_HEX[inkColor];

@@ -181,9 +181,16 @@ export function mount(root, params, onFinish) {
     return pool.map(id => CATEGORIES_DATA[id]);
   }
 
+  activeCategories = pickCategories();
+
   function startTrial() {
     trialActive = true;
-    activeCategories = pickCategories();
+    if (params.onProgress) {
+      params.onProgress(currentTrial + 1, totalTrials);
+    }
+    if (!activeCategories || activeCategories.length === 0) {
+      activeCategories = pickCategories();
+    }
 
     // Pick target category and word
     const targetCat = activeCategories[Math.floor(Math.random() * activeCategories.length)];

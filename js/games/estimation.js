@@ -57,6 +57,7 @@ export function mount(root, params, onFinish) {
   let trialStartTime = 0;
   let trialActive = false;
   let winningGroup = null;
+  let flashTimer = null;
 
   root.innerHTML = '';
   const container = document.createElement('div');
@@ -170,6 +171,9 @@ export function mount(root, params, onFinish) {
 
   function startTrial() {
     trialActive = true;
+    if (params.onProgress) {
+      params.onProgress(currentTrial + 1, totalTrials);
+    }
     const groupCount = cfg.groups || 2;
     const ratio = cfg.ratio || 1.5;
 
@@ -237,7 +241,8 @@ export function mount(root, params, onFinish) {
 
     // Flash timer: clear dots after flashMs
     const flashMs = cfg.flashMs || 600;
-    safeTimeout(() => {
+    if (flashTimer) clearTimeout(flashTimer);
+    flashTimer = safeTimeout(() => {
       if (trialActive && !isCancelled) {
         ctx.fillStyle = '#0f172a';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -277,6 +282,10 @@ export function mount(root, params, onFinish) {
   function handleChoice(chosenGroup) {
     if (!trialActive || isCancelled) return;
     trialActive = false;
+    if (flashTimer) {
+      clearTimeout(flashTimer);
+      flashTimer = null;
+    }
 
     const rt = performance.now() - trialStartTime;
     const isCorrect = chosenGroup === winningGroup;
@@ -335,11 +344,12 @@ export function mount(root, params, onFinish) {
 
   function onKeyDown(e) {
     if (!trialActive) return;
+    const groupCount = cfg.groups || 2;
     if (e.key === '1' || e.key === 'ArrowLeft') {
       handleChoice('blue');
     } else if (e.key === '2' || e.key === 'ArrowRight') {
       handleChoice('gold');
-    } else if (e.key === '3') {
+    } else if (e.key === '3' && groupCount === 3) {
       handleChoice('green');
     }
   }

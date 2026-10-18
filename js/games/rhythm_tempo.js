@@ -56,6 +56,7 @@ export function mount(root, params, onFinish) {
   let beatTimer = null;
   let gameActive = false;
   let lastBeatTimestamp = 0;
+  let lastScoredBeat = -1;
 
   root.innerHTML = '';
   const container = document.createElement('div');
@@ -155,6 +156,9 @@ export function mount(root, params, onFinish) {
     if (!gameActive || isCancelled) return;
 
     currentBeatIndex++;
+    if (params.onProgress) {
+      params.onProgress(currentBeatIndex, totalBeats);
+    }
     if (currentBeatIndex > totalBeats) {
       safeTimeout(finishGame, 400);
       return;
@@ -168,8 +172,8 @@ export function mount(root, params, onFinish) {
 
     if (!isMuted) {
       playTone(440, 0.06); // Crisp metronome click
+      triggerBeatAnimation();
     }
-    triggerBeatAnimation();
 
     // Accelerando twist
     if (cfg.meter === 'accelerando' && bpm < (cfg.bpmEnd || 150)) {
@@ -188,6 +192,10 @@ export function mount(root, params, onFinish) {
     // Distance to nearest beat (either the one that just passed or the upcoming one)
     const timeSinceLast = now - lastBeatTimestamp;
     const timeToNext = nextBeatTime - now;
+    const targetBeat = timeSinceLast < timeToNext ? currentBeatIndex : currentBeatIndex + 1;
+    if (targetBeat === lastScoredBeat) return;
+    lastScoredBeat = targetBeat;
+
     const diff = Math.min(timeSinceLast, timeToNext);
 
     const isHit = diff <= windowMs;

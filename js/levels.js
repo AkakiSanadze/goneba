@@ -212,11 +212,11 @@ export const LEVELS = {
     { grid: 5, flankers: 20, congruent: false, limitMs: 900 },
     { grid: 7, flankers: 28, congruent: false, limitMs: 800 },
     { grid: 7, flankers: 36, congruent: false, limitMs: 700 },
-    { grid: 7, flankers: 40, congruent: false, limitMs: 500, flashOnly: true, twist: 'spotlight.flash' },
-    { grid: 7, flankers: 40, congruent: false, limitMs: 650, colorCued: true, twist: 'spotlight.color' },
-    { grid: 7, flankers: 40, congruent: false, limitMs: 600, invertedRule: true, twist: 'spotlight.inverted' },
-    { grid: 7, flankers: 44, congruent: false, limitMs: 550, moving: true },
-    { grid: 9, flankers: 55, congruent: false, limitMs: 450, directions8: true, twist: 'spotlight.crowd' }
+    { grid: 7, flankers: 40, congruent: false, limitMs: 1400, flashOnly: true, twist: 'spotlight.flash' },
+    { grid: 7, flankers: 40, congruent: false, limitMs: 1300, colorCued: true, twist: 'spotlight.color' },
+    { grid: 7, flankers: 40, congruent: false, limitMs: 1300, invertedRule: true, twist: 'spotlight.inverted' },
+    { grid: 7, flankers: 44, congruent: false, limitMs: 1200, moving: true },
+    { grid: 9, flankers: 55, congruent: false, limitMs: 1200, directions8: true, twist: 'spotlight.crowd' }
   ],
 
   memory_faces: [
@@ -228,13 +228,13 @@ export const LEVELS = {
     { faceCount: 4, attributes: ['name', 'profession'], studyMs: 4000, probeLimitMs: 3000 },
     { faceCount: 4, attributes: ['name', 'profession'], studyMs: 3800, probeLimitMs: 2900 },
     { faceCount: 4, attributes: ['name', 'profession'], studyMs: 3600, probeLimitMs: 2800 },
-    { faceCount: 5, attributes: ['name', 'profession', 'city'], studyMs: 3500, probeLimitMs: 2600 },
-    { faceCount: 5, attributes: ['name', 'profession', 'city'], studyMs: 3300, probeLimitMs: 2500 },
-    { faceCount: 5, attributes: ['name', 'profession'], studyMs: 3500, probeLimitMs: 2500, twins: true, twist: 'faces.twins' },
-    { faceCount: 6, attributes: ['name', 'profession'], studyMs: 3000, probeLimitMs: 2500 },
-    { faceCount: 5, attributes: ['name', 'profession'], studyMs: 3000, probeLimitMs: 2500, interference: true, twist: 'faces.interference' },
-    { faceCount: 6, attributes: ['name', 'profession'], studyMs: 3000, probeLimitMs: 2000, reverseProbe: true },
-    { faceCount: 6, attributes: ['name', 'profession', 'city'], studyMs: 2500, probeLimitMs: 1800, twist: 'faces.master' }
+    { faceCount: 5, attributes: ['name', 'profession', 'city'], studyMs: 5500, probeLimitMs: 2600 },
+    { faceCount: 5, attributes: ['name', 'profession', 'city'], studyMs: 5500, probeLimitMs: 2500 },
+    { faceCount: 5, attributes: ['name', 'profession'], studyMs: 5200, probeLimitMs: 2500, twins: true, twist: 'faces.twins' },
+    { faceCount: 6, attributes: ['name', 'profession'], studyMs: 5500, probeLimitMs: 2500 },
+    { faceCount: 5, attributes: ['name', 'profession'], studyMs: 5000, probeLimitMs: 2500, interference: true, twist: 'faces.interference' },
+    { faceCount: 6, attributes: ['name', 'profession'], studyMs: 5500, probeLimitMs: 2000, reverseProbe: true },
+    { faceCount: 6, attributes: ['name', 'profession', 'city'], studyMs: 5500, probeLimitMs: 1800, twist: 'faces.master' }
   ],
 
   inhibition: [
@@ -318,13 +318,13 @@ export const LEVELS = {
     { colorsCount: 3, gatesCount: 3, exitsCount: 3, speedMult: 1.6 },
     { colorsCount: 3, gatesCount: 3, exitsCount: 3, speedMult: 1.7 },
     { colorsCount: 3, gatesCount: 3, exitsCount: 3, speedMult: 1.8 },
-    { colorsCount: 3, gatesCount: 4, exitsCount: 3, speedMult: 2.0 },
-    { colorsCount: 3, gatesCount: 4, exitsCount: 3, speedMult: 2.1 },
+    { colorsCount: 3, gatesCount: 3, exitsCount: 3, speedMult: 2.0 },
+    { colorsCount: 3, gatesCount: 3, exitsCount: 3, speedMult: 2.1 },
     { colorsCount: 3, gatesCount: 3, exitsCount: 3, speedMult: 1.8, dualTone: true, twist: 'flow.dual' },
-    { colorsCount: 4, gatesCount: 5, exitsCount: 4, speedMult: 2.2 },
-    { colorsCount: 3, gatesCount: 4, exitsCount: 3, speedMult: 2.4, surge: true, twist: 'flow.surge' },
-    { colorsCount: 4, gatesCount: 5, exitsCount: 4, speedMult: 2.4, simultaneous: 2 },
-    { colorsCount: 4, gatesCount: 5, exitsCount: 4, speedMult: 2.6, reverseGate: true, twist: 'flow.master' }
+    { colorsCount: 4, gatesCount: 3, exitsCount: 4, speedMult: 2.2 },
+    { colorsCount: 3, gatesCount: 3, exitsCount: 3, speedMult: 2.4, surge: true, twist: 'flow.surge' },
+    { colorsCount: 4, gatesCount: 3, exitsCount: 4, speedMult: 2.4, simultaneous: 2 },
+    { colorsCount: 4, gatesCount: 3, exitsCount: 4, speedMult: 2.6, reverseGate: true, twist: 'flow.master' }
   ],
 
   rhythm_tempo: [
@@ -481,7 +481,7 @@ export const LEVELS = {
     { premisesCount: 4, itemsCount: 5, qType: 'binary_compare', withNegation: true, limitMs: 13000 },
     { premisesCount: 5, itemsCount: 6, qType: 'extremum', withNegation: true, limitMs: 12000 },
     { premisesCount: 5, itemsCount: 6, qType: 'binary_compare', context: 'names_age', limitMs: 12000 },
-    { premisesCount: 5, itemsCount: 6, qType: 'middle', limitMs: 11000 },
+    { premisesCount: 4, itemsCount: 5, qType: 'middle', limitMs: 11000 },
     { premisesCount: 2, itemsCount: 3, qType: 'categorical', limitMs: 14000, twist: 'syllo.categorical' },
     { premisesCount: 3, itemsCount: 4, qType: 'categorical_nonsense', limitMs: 13000 },
     { premisesCount: 2, itemsCount: 3, qType: 'belief_bias', limitMs: 13000, twist: 'syllo.belief' },

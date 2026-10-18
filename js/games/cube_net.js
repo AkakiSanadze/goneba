@@ -75,8 +75,8 @@ const NET_LAYOUTS = [
     { face: 4, r: 0, c: 1 },
     { face: 0, r: 1, c: 1 },
     { face: 2, r: 1, c: 2 },
-    { face: 1, r: 2, c: 2 },
-    { face: 5, r: 2, c: 3 },
+    { face: 5, r: 2, c: 2 },
+    { face: 1, r: 2, c: 3 },
     { face: 3, r: 1, c: 0 }
   ]
 ];
@@ -344,14 +344,17 @@ export function mount(root, params, onFinish) {
 
       stageEl.innerHTML = `
         <div class="cubenet-roll-stage">
-          <div class="cubenet-initial-label">${t('cube_net.initial_top') || 'საწყისი ზედა წახნაგი:'}</div>
-          <div class="cubenet-initial-box">
-            ${facePattern === 'colors' 
-              ? `<span class="cubenet-color-badge" style="background:${PALETTE[4].color};"></span> ${PALETTE[4].label}`
-              : `<span class="cubenet-sym-badge">${PALETTE[4].symbol}</span>`}
-          </div>
-          <div class="cubenet-roll-steps">
-            ${rollSequence.map(d => `<span class="cubenet-step-pill">${dirLabels[d]}</span>`).join(' ')}
+          <div class="cubenet-net-preview">${renderNetHtml(layout, facePattern)}</div>
+          <div class="cubenet-roll-info">
+            <div class="cubenet-initial-label">${t('cube_net.initial_top') || 'საწყისი ზედა წახნაგი:'}</div>
+            <div class="cubenet-initial-box">
+              ${facePattern === 'colors' 
+                ? `<span class="cubenet-color-badge" style="background:${PALETTE[4].color};"></span> ${PALETTE[4].label}`
+                : `<span class="cubenet-sym-badge">${PALETTE[4].symbol}</span>`}
+            </div>
+            <div class="cubenet-roll-steps">
+              ${rollSequence.map(d => `<span class="cubenet-step-pill">${dirLabels[d]}</span>`).join(' ')}
+            </div>
           </div>
         </div>
       `;

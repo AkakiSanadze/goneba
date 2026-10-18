@@ -162,11 +162,10 @@ export function mount(root, params, onFinish) {
     const val = g.value;
     const cardEl = document.getElementById(`pr-card-${g.id}`);
 
-    ventsCount++;
-    reactionTimes.push(1000);
-
     if (val >= 70 && val < 100) {
       // Optimal Danger Triage!
+      ventsCount++;
+      reactionTimes.push(1000);
       perfectVents++;
       const res = tracker.registerHit(100 - val, 50);
       playCorrect();
@@ -178,13 +177,16 @@ export function mount(root, params, onFinish) {
       updateHUD(res.multiplier);
     } else if (val >= 35) {
       // Normal vent
+      ventsCount++;
+      reactionTimes.push(1000);
       const res = tracker.registerHit(200, 100);
       playTone(480, 0.05);
       showFloatingScore(cardEl, `+${res.earned}`);
       updateHUD(res.multiplier);
     } else {
-      // Too early
+      // Too early (val < 35): no triage progress
       playTone(280, 0.05);
+      return;
     }
 
     g.value = 0; // Vent reset!
@@ -195,7 +197,12 @@ export function mount(root, params, onFinish) {
       other.value = Math.min(96, other.value + 15);
     }
 
+    if (params.onProgress) {
+      params.onProgress(ventsCount, totalVentsTarget);
+    }
+
     if (ventsCount >= totalVentsTarget) {
+      gameActive = false;
       safeTimeout(finishGame, 400);
     }
   }
