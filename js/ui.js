@@ -534,13 +534,16 @@ export async function renderHome() {
     const itemEl = document.createElement('div');
     itemEl.className = `workout-game-item ${isDone ? 'item-done' : 'item-ready'}`;
 
+    const sk = skillMap.get(gameId);
+    const curLevel = selectLevel(sk);
+
     itemEl.innerHTML = `
       <div class="workout-game-thumb">
         ${getGameVisualSVG(gameId, 44)}
       </div>
       <div class="game-item-info">
         <span class="game-item-name">${t('games.names.' + gameId)}</span>
-        <span class="game-item-domain">${t('domains.' + gameId)}</span>
+        <span class="game-item-domain">${t('domains.' + gameId)} • <span class="game-item-level-tag">${t('result.level')} ${curLevel}</span></span>
       </div>
       <div class="game-item-status">
         ${isDone
@@ -567,9 +570,12 @@ export async function renderHome() {
 
   if (nextGameToPlay) {
     const playBtn = document.createElement('button');
+    playBtn.id = 'btn-home-start';
     playBtn.type = 'button';
     playBtn.className = 'btn btn-primary btn-large';
-    playBtn.textContent = t('home.start');
+    const nextSk = skillMap.get(nextGameToPlay);
+    const nextLvl = selectLevel(nextSk);
+    playBtn.textContent = `${t('home.start')} (${t('result.level')} ${nextLvl})`;
     playBtn.addEventListener('click', () => {
       launchGame(nextGameToPlay, false, null, false, true);
     });

@@ -161,16 +161,9 @@ function clearStore(db, storeName) {
 export function migrateSkill(skill) {
   if (!skill) return { skill, changed: false };
   let changed = false;
-  if (skill.maxUnlockedLevel === undefined) {
-    const r = (skill && skill.rating) || 1000;
-    let lvl = 15;
-    for (let L = 1; L <= 15; L++) {
-      if (r <= 940 + L * 40) {
-        lvl = L;
-        break;
-      }
-    }
-    skill.maxUnlockedLevel = Math.max(1, lvl);
+  // If maxUnlockedLevel is missing, or was mistakenly set to 2 without playing level 1:
+  if (skill.maxUnlockedLevel === undefined || (!skill.played && skill.maxUnlockedLevel === 2 && (!skill.levelStars || !skill.levelStars[1]))) {
+    skill.maxUnlockedLevel = 1;
     changed = true;
   }
   if (!skill.levelStars) {

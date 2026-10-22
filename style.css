@@ -601,6 +601,19 @@ input, textarea {
 .game-item-domain {
   font-size: 0.82rem;
   color: var(--tx2);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.game-item-level-tag {
+  font-weight: 600;
+  font-size: 0.78rem;
+  color: var(--accent);
+  background: var(--accent-light);
+  padding: 1px 7px;
+  border-radius: 6px;
+  display: inline-block;
 }
 
 .workout-action-wrap {

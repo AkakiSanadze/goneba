@@ -34,20 +34,15 @@ export function expectedScore(rating, level) {
   return 1 / (1 + Math.pow(10, exponent));
 }
 
-// Level selection: pick smallest L where predicted E <= 0.75 for domain
-// Cold start (played < 3): L = 2
+// Level selection: prioritize player's max unlocked level (progression-based).
+// Brand new games start at Level 1, and scale up as user unlocks higher levels.
 export function selectLevel(skill) {
-  if (!skill || (skill.played || 0) < 3) {
-    return 2;
+  if (!skill) return 1;
+  if (!skill.played || skill.played === 0) {
+    return 1;
   }
-  const R = skill.rating || 1000;
-  for (let L = 1; L <= 15; L++) {
-    const E = expectedScore(R, L);
-    if (E <= 0.75) {
-      return L;
-    }
-  }
-  return 15;
+  const maxLvl = skill.maxUnlockedLevel || 1;
+  return Math.min(15, Math.max(1, maxLvl));
 }
 
 // Rating update: R' = R + K * (A - E) with K = 24
