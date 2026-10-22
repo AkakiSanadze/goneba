@@ -1,12 +1,26 @@
 {
+  "id": "ge.goneba.app",
   "name": "გონების სავარჯიშო",
   "short_name": "გონება",
   "description": "შენი გონება — შენს მოწყობილობაზე. უფასო, პირადი გონების სავარჯიშო ვებ-აპლიკაცია.",
   "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone",
+    "minimal-ui"
+  ],
   "orientation": "portrait-primary",
-  "background_color": "#fafafa",
+  "background_color": "#121214",
   "theme_color": "#0a84ff",
+  "lang": "ka",
+  "dir": "ltr",
+  "categories": [
+    "education",
+    "games",
+    "health"
+  ],
   "icons": [
     {
       "src": "icons/favicon-32.png",
@@ -20,16 +34,66 @@
       "purpose": "any"
     },
     {
+      "src": "icons/icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
       "src": "icons/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     },
     {
       "src": "icons/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "დღიური ვარჯიში",
+      "short_name": "ვარჯიში",
+      "description": "დაიწყე დღევანდელი 5-წუთიანი გონების ვარჯიში",
+      "url": "./index.html?action=daily",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "სტატისტიკა და პროგრესი",
+      "short_name": "სტატისტიკა",
+      "description": "ნახე შენი Elo რეიტინგი და შედეგები",
+      "url": "./index.html?action=stats",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "ყველა თამაში",
+      "short_name": "თამაშები",
+      "description": "გახსენი 10-ვე კოგნიტური სავარჯიშო",
+      "url": "./index.html?action=workouts",
+      "icons": [
+        {
+          "src": "icons/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
     }
   ]
 }

@@ -33,6 +33,15 @@ import { syncSoundSetting, setSoundEnabled, playTone } from './games/base.js';
 import { clampLevel, tierOf, starsFor, MAX_LEVEL, getLevelConfig } from './levels.js';
 import { startFitTest, skipFitTest } from './fit.js';
 import { getGameVisualSVG } from './game-visuals.js';
+import {
+  initPWA,
+  isStandalone,
+  triggerInstall,
+  requestScreenWakeLock,
+  releaseScreenWakeLock,
+  syncAppBadge,
+  pushViewHistory
+} from './pwa.js';
 
 import * as memoryGame from './games/memory.js';
 import * as attentionGame from './games/attention.js';
@@ -104,7 +113,7 @@ let activeGameUnmount = null;
 let currentGameContext = null;
 
 // Routing helpers
-export function showView(viewId) {
+export function showView(viewId, pushHistory = true) {
   document.querySelectorAll('.floating-score-popup, .confetti-container').forEach(el => el.remove());
   document.querySelectorAll('.view').forEach(view => {
     if (view.id === viewId) {
@@ -130,6 +139,10 @@ export function showView(viewId) {
         tab.classList.remove('active');
       }
     });
+  }
+
+  if (pushHistory) {
+    pushViewHistory(viewId);
   }
 
   window.scrollTo(0, 0);
@@ -814,6 +827,7 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null,
 
   const mountGame = () => {
     gameArea.innerHTML = '';
+    requestScreenWakeLock();
     const params = {
       ...gameModule.defaultParams(),
       level,
@@ -825,6 +839,7 @@ export async function launchGame(gameId, isPractice = false, forcedLevel = null,
     };
 
     activeGameUnmount = gameModule.mount(gameArea, params, async (result) => {
+      releaseScreenWakeLock();
       await handleGameFinished(result);
     });
   };
@@ -961,6 +976,9 @@ async function handleGameFinished(result) {
     }
   }
 
+  // Update App Badging
+  updateDailyBadge();
+
   // Render Result Screen
   renderResultScreen({
     gameId,
@@ -980,6 +998,19 @@ async function handleGameFinished(result) {
     nextDailyGame,
     dailyCompletedNow
   });
+}
+
+export async function updateDailyBadge() {
+  try {
+    const todayUTC = getTodayUTC();
+    const plan = await getDailyPlan(todayUTC);
+    if (plan && plan.games) {
+      const remaining = plan.games.length - (plan.completed ? plan.completed.length : 0);
+      await syncAppBadge(remaining);
+    } else {
+      await syncAppBadge(1);
+    }
+  } catch (e) {}
 }
 
 // RENDER RESULT SCREEN
@@ -1638,6 +1669,7 @@ export async function renderSettings() {
   const currentLang = getLang();
   const currentTheme = getSavedTheme();
   const isSoundOn = profile.settings ? profile.settings.soundOn !== false : true;
+  const isInstalled = isStandalone();
 
   container.innerHTML = `
     <div class="settings-group card">
@@ -1682,6 +1714,20 @@ export async function renderSettings() {
           <input type="checkbox" id="chk-sound" ${isSoundOn ? 'checked' : ''}>
           <span class="slider round"></span>
         </label>
+      </div>
+    </div>
+
+    <div class="settings-group card">
+      <div class="settings-toggle-row">
+        <div>
+          <h3 class="settings-section-title">${t('settings.install')}</h3>
+          <p class="settings-subtext">${isInstalled ? t('settings.installed') : t('settings.installDesc')}</p>
+        </div>
+        ${!isInstalled ? `
+          <button type="button" class="btn btn-primary" id="btn-settings-install" style="font-size:0.85rem;padding:8px 14px;">
+            📲 ${t('pwa.installBtn')}
+          </button>
+        ` : `<span class="badge-installed text-ok" style="font-weight:600;font-size:0.88rem;">✓ ${t('settings.installed')}</span>`}
       </div>
     </div>
 
@@ -1739,6 +1785,14 @@ export async function renderSettings() {
     syncQuickControls(profile);
     renderSettings();
   });
+
+  // Install button handler
+  const btnSettingsInstall = document.getElementById('btn-settings-install');
+  if (btnSettingsInstall) {
+    btnSettingsInstall.addEventListener('click', () => {
+      triggerInstall();
+    });
+  }
 
   // Export handler
   document.getElementById('btn-export-data').addEventListener('click', async () => {
@@ -1931,6 +1985,38 @@ export function initUI() {
     // Update global static text strings
     updateStaticLabels();
   });
+
+  // Initialize PWA native polish (Install prompt, History back, Haptics, Badging)
+  initPWA({
+    onNavigateHome: () => {
+      showView('view-home', false);
+      renderHome();
+    },
+    onShowAbortConfirm: () => {
+      if (abortModal) abortModal.classList.add('active');
+    },
+    isGameActive: () => {
+      return !!activeGameUnmount;
+    },
+    closeAllModals: () => {
+      let closed = false;
+      const modalList = [
+        document.getElementById('modal-abort-confirm'),
+        document.getElementById('modal-fit-overlay'),
+        document.getElementById('modal-game-preview'),
+        document.getElementById('modal-ios-install')
+      ];
+      modalList.forEach(m => {
+        if (m && m.classList.contains('active')) {
+          m.classList.remove('active');
+          closed = true;
+        }
+      });
+      return closed;
+    }
+  });
+
+  updateDailyBadge();
 
   updateStaticLabels();
 }

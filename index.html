@@ -2,7 +2,7 @@
 <html lang="ka">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>გონების სავარჯიშო</title>
   
   <meta name="description" content="შენი გონება — შენს მოწყობილობაზე. უფასო, პირადი გონების სავარჯიშო ვებ-აპლიკაცია.">
@@ -31,8 +31,38 @@
     })();
   </script>
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="გონება">
+  <meta name="format-detection" content="telephone=no">
+
+  <!-- Apple Touch Startup Splash Screens (Dark / Light) -->
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-1290x2796.png" media="(device-width: 430px) and (device-height: 932px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-1179x2556.png" media="(device-width: 393px) and (device-height: 852px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-1170x2532.png" media="(device-width: 390px) and (device-height: 844px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-1284x2778.png" media="(device-width: 428px) and (device-height: 926px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-1242x2688.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 3) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-828x1792.png" media="(device-width: 414px) and (device-height: 896px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-750x1334.png" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-2048x2732.png" media="(device-width: 1024px) and (device-height: 1366px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
+
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-dark-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: dark)">
+  <link rel="apple-touch-startup-image" href="icons/splash/splash-light-1668x2388.png" media="(device-width: 834px) and (device-height: 1194px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait) and (prefers-color-scheme: light)">
 
   <link rel="manifest" href="manifest.json">
   <link rel="icon" type="image/x-icon" href="favicon.ico">
@@ -236,10 +266,69 @@
     <!-- TOAST NOTIFICATION -->
     <div id="toast-msg" class="toast-msg" aria-live="polite"></div>
 
+    <!-- SMART INSTALL FLOATING BANNER -->
+    <aside id="pwa-install-banner" class="pwa-install-banner" role="banner" aria-label="Install App">
+      <div class="pwa-banner-left">
+        <img src="icons/icon-192.png" alt="გონება" class="pwa-banner-icon" width="44" height="44">
+        <div class="pwa-banner-text">
+          <span class="pwa-banner-title" data-i18n="pwa.installTitle">დააყენე „გონება“ ეკრანზე</span>
+          <span class="pwa-banner-sub" data-i18n="pwa.installDesc">ნამდვილი აპლიკაციის გამოცდილება</span>
+        </div>
+      </div>
+      <div class="pwa-banner-actions">
+        <button id="btn-pwa-banner-install" class="pwa-btn-install" type="button" data-i18n="pwa.installBtn">დაყენება</button>
+        <button id="btn-pwa-banner-dismiss" class="pwa-btn-dismiss" type="button" aria-label="დახურვა">✕</button>
+      </div>
+    </aside>
+
+    <!-- iOS INSTALL STEP-BY-STEP GUIDE MODAL -->
+    <div id="modal-ios-install" class="modal-ios-install" role="dialog" aria-modal="true" aria-labelledby="ios-guide-title">
+      <div class="modal-ios-sheet">
+        <div class="ios-guide-header">
+          <img src="icons/icon-192.png" alt="გონება" class="ios-guide-icon" width="52" height="52">
+          <div>
+            <h3 id="ios-guide-title" class="ios-guide-title" data-i18n="pwa.iosGuideTitle">როგორ დავაყენოთ iPhone-ზე</h3>
+            <p class="pwa-banner-sub" data-i18n="pwa.installDesc">ნამდვილი აპლიკაციის გამოცდილება</p>
+          </div>
+        </div>
+        <div class="ios-step-list">
+          <div class="ios-step-item">
+            <span class="ios-step-num">1</span>
+            <span class="ios-step-text">
+              <span data-i18n="pwa.iosStep1">დააჭირეთ „გაზიარების“ ღილაკს Safari-ს ქვედა ზოლში</span>
+              <span class="ios-icon-badge" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#0a84ff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                  <polyline points="16 6 12 2 8 6"></polyline>
+                  <line x1="12" y1="2" x2="12" y2="15"></line>
+                </svg>
+              </span>
+            </span>
+          </div>
+          <div class="ios-step-item">
+            <span class="ios-step-num">2</span>
+            <span class="ios-step-text">
+              <span data-i18n="pwa.iosStep2">მენიუში ჩამოსქროლეთ და აირჩიეთ „Add to Home Screen“</span>
+              <span class="ios-icon-badge" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="12" y1="8" x2="12" y2="16"></line>
+                  <line x1="8" y1="12" x2="16" y2="12"></line>
+                </svg>
+              </span>
+            </span>
+          </div>
+        </div>
+        <button id="btn-ios-guide-close" class="btn btn-primary btn-large" type="button" data-i18n="pwa.iosGotIt">
+          გასაგებია
+        </button>
+      </div>
+    </div>
+
   </div>
 
   <script type="module">
-    import { initUI, renderHome } from './js/ui.js';
+    import { initUI, renderHome, showView, renderStats, renderAllGames } from './js/ui.js';
     import { openDB } from './js/db.js';
 
     async function bootstrap() {
@@ -247,6 +336,20 @@
         await openDB();
         initUI();
         await renderHome();
+
+        // Handle Quick Action URLs from Manifest Shortcuts (?action=daily / stats / workouts)
+        const params = new URLSearchParams(window.location.search);
+        const action = params.get('action');
+        if (action === 'stats') {
+          showView('view-stats');
+          renderStats();
+        } else if (action === 'workouts') {
+          showView('view-all-games');
+          renderAllGames();
+        } else if (action === 'daily') {
+          const startBtn = document.getElementById('btn-home-start');
+          if (startBtn) startBtn.click();
+        }
       } catch (err) {
         console.error('Bootstrap failed:', err);
       }
@@ -258,11 +361,21 @@
       bootstrap();
     }
 
-    // Register Service Worker
+    // Register Service Worker with silent background update support
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', () => {
         navigator.serviceWorker.register('./sw.js').then((reg) => {
           reg.update().catch(() => {});
+          reg.addEventListener('updatefound', () => {
+            const newWorker = reg.installing;
+            if (newWorker) {
+              newWorker.addEventListener('statechange', () => {
+                if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+                  console.log('Background update ready for next boot');
+                }
+              });
+            }
+          });
         }).catch(() => {});
       });
     }

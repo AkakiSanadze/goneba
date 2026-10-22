@@ -64,12 +64,9 @@ function extractImportedIdentifiers(fileContent, modulePathPattern) {
 }
 
 function stripCommentsAndStrings(source) {
-  // Simple state machine or regex to strip strings and comments
-  // Replace strings and comments with spaces preserving token separation
   return source
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
-    .replace(/\/\/[^\n\r]*/g, ' ')
-    .replace(/(["'`])(?:\\.|(?!\1)[^\\])*\1/g, ' ');
+    .replace(/\/\/[^\n\r]*/g, ' ');
 }
 
 function runCheck() {
