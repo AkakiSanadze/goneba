@@ -292,7 +292,7 @@ input, textarea {
   overflow-x: hidden;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-y: contain;
-  padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(84px + env(safe-area-inset-bottom, 0px));
+  padding: calc(16px + env(safe-area-inset-top, 0px)) 20px calc(96px + env(safe-area-inset-bottom, 0px));
   animation: fadeIn 250ms ease-out;
 }
 
@@ -375,20 +375,25 @@ input, textarea {
 .badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   padding: 4px 12px;
   border-radius: 9999px;
   font-size: 0.82rem;
   font-weight: 600;
+  white-space: nowrap;
 }
 
-.badge-ready {
+.badge-ready,
+.badge-level {
   background-color: var(--accent-light);
   color: var(--accent);
+  font-weight: 700;
 }
 
 .badge-done {
   background-color: var(--ok-light);
   color: var(--ok);
+  font-weight: 700;
 }
 
 .text-ok { color: var(--ok) !important; }
@@ -556,8 +561,8 @@ input, textarea {
 .workout-game-item {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 12px 14px;
   border-radius: 14px;
   background: var(--bg2);
   border: var(--border);
@@ -589,31 +594,33 @@ input, textarea {
 .game-item-info {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 3px;
   flex: 1;
+  min-width: 0;
 }
 
 .game-item-name {
   font-weight: 600;
-  font-size: 1.05rem;
+  font-size: 1.02rem;
+  line-height: 1.25;
+  color: var(--tx);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .game-item-domain {
   font-size: 0.82rem;
   color: var(--tx2);
-  display: flex;
-  align-items: center;
-  gap: 4px;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.game-item-level-tag {
-  font-weight: 600;
-  font-size: 0.78rem;
-  color: var(--accent);
-  background: var(--accent-light);
-  padding: 1px 7px;
-  border-radius: 6px;
-  display: inline-block;
+.game-item-status {
+  flex-shrink: 0;
+  margin-left: 8px;
 }
 
 .workout-action-wrap {

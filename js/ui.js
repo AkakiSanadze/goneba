@@ -543,12 +543,12 @@ export async function renderHome() {
       </div>
       <div class="game-item-info">
         <span class="game-item-name">${t('games.names.' + gameId)}</span>
-        <span class="game-item-domain">${t('domains.' + gameId)} • <span class="game-item-level-tag">${t('result.level')} ${curLevel}</span></span>
+        <span class="game-item-domain">${t('domains.' + gameId)}</span>
       </div>
       <div class="game-item-status">
         ${isDone
-          ? `<span class="badge badge-done">✓ ${t('ui.completed')}</span>`
-          : `<span class="badge badge-ready">${t('ui.ready')}</span>`
+          ? `<span class="badge badge-done">✓ ${t('result.level')} ${curLevel}</span>`
+          : `<span class="badge badge-level">${t('result.level')} ${curLevel}</span>`
         }
       </div>
     `;
