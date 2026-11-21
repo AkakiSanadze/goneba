@@ -77,19 +77,19 @@ export const LEVELS = {
 
   logic: [
     { modes: ['arith'], terms: 4, choices: 4 },
-    { modes: ['arith'], terms: 4, choices: 4 },
+    { modes: ['arith'], terms: 5, choices: 4 },
     { modes: ['arith_neg'], terms: 4, choices: 4 },
     { modes: ['arith', 'geometric'], terms: 4, choices: 4 },
     { modes: ['arith', 'geometric'], terms: 5, choices: 4 },
+    { modes: ['geometric', 'alternating'], terms: 4, choices: 5 },
     { modes: ['geometric', 'alternating'], terms: 5, choices: 5 },
-    { modes: ['geometric', 'alternating'], terms: 5, choices: 5 },
-    { modes: ['alternating', 'fibonacci', 'secondDiff'], terms: 5, choices: 5 },
-    { modes: ['alternating', 'fibonacci', 'secondDiff'], terms: 5, choices: 5 },
-    { modes: ['alternating', 'fibonacci', 'secondDiff'], terms: 5, choices: 5 },
+    { modes: ['alternating', 'fibonacci'], terms: 5, choices: 5 },
+    { modes: ['fibonacci', 'secondDiff'], terms: 5, choices: 5 },
+    { modes: ['alternating', 'fibonacci', 'secondDiff'], terms: 6, choices: 5 },
     { modes: ['interleaved'], terms: 6, choices: 5, twist: 'logic.interleaved' },
     { modes: ['interleaved', 'powers'], terms: 6, choices: 5 },
-    { modes: ['missingMiddle', 'interleaved', 'powers', 'alternating', 'fibonacci', 'secondDiff'], terms: 6, choices: 5, twist: 'logic.middle' },
-    { modes: ['missingMiddle', 'interleaved', 'powers', 'alternating', 'fibonacci', 'secondDiff'], terms: 6, choices: 5 },
+    { modes: ['missingMiddle'], terms: 5, choices: 5, twist: 'logic.middle' },
+    { modes: ['missingMiddle', 'interleaved', 'powers'], terms: 6, choices: 5 },
     { modes: ['missingMiddle', 'interleaved', 'powers', 'alternating', 'fibonacci', 'secondDiff'], terms: 6, choices: 5 }
   ],
 
@@ -248,11 +248,11 @@ export const LEVELS = {
     { isiMs: 600, noGoRate: 0.25, mode: 'shape' },
     { isiMs: 550, noGoRate: 0.25, mode: 'inner_pattern' },
     { isiMs: 480, noGoRate: 0.25, mode: 'inner_pattern' },
-    { isiMs: 450, noGoRate: 0.25, mode: 'conditional', twist: 'inhibition.conditional' },
-    { isiMs: 420, noGoRate: 0.28, mode: 'dual_lures' },
-    { isiMs: 400, noGoRate: 0.25, mode: 'stopsignal', stopSignalDelay: 150, twist: 'inhibition.stopsignal' },
-    { isiMs: 360, noGoRate: 0.30, mode: 'stopsignal', stopSignalDelay: 120 },
-    { isiMs: 320, noGoRate: 0.33, mode: 'blitz', twist: 'inhibition.blitz' }
+    { isiMs: 450, responseWindowMs: 1100, noGoRate: 0.25, mode: 'conditional', twist: 'inhibition.conditional' },
+    { isiMs: 420, responseWindowMs: 1000, noGoRate: 0.28, mode: 'dual_lures' },
+    { isiMs: 400, responseWindowMs: 950, noGoRate: 0.25, mode: 'stopsignal', stopSignalDelay: 180, twist: 'inhibition.stopsignal' },
+    { isiMs: 360, responseWindowMs: 850, noGoRate: 0.30, mode: 'stopsignal', stopSignalDelay: 150 },
+    { isiMs: 320, responseWindowMs: 780, noGoRate: 0.33, mode: 'blitz', twist: 'inhibition.blitz' }
   ],
 
   spatial_path: [
@@ -342,7 +342,7 @@ export const LEVELS = {
     { meter: '7/8', bpm: 120, windowMs: 48 },
     { meter: '4/4', bpm: 110, windowMs: 45, muteGapBars: 2, twist: 'rhythm.mute' },
     { meter: '4/4', bpm: 125, windowMs: 40, muteGapBars: 3 },
-    { meter: 'accelerando', bpmStart: 100, bpmEnd: 150, windowMs: 35, twist: 'rhythm.master' }
+    { meter: 'accelerando', bpm: 100, bpmStart: 100, bpmEnd: 150, windowMs: 45, twist: 'rhythm.master' }
   ],
 
   spatial_folding: [
@@ -405,16 +405,16 @@ export const LEVELS = {
     { rulesCount: 1, ruleTypes: ['constant_row'], choicesCount: 6, limitMs: 45000 },
     { rulesCount: 2, ruleTypes: ['count', 'rotation'], choicesCount: 6, limitMs: 45000 },
     { rulesCount: 2, ruleTypes: ['shape', 'fill'], choicesCount: 6, limitMs: 40000 },
-    { rulesCount: 2, ruleTypes: ['distribution_three'], choicesCount: 8, limitMs: 40000 },
+    { rulesCount: 2, ruleTypes: ['distribution_three', 'count'], choicesCount: 8, limitMs: 40000 },
     { rulesCount: 2, ruleTypes: ['rotation', 'distribution_three'], choicesCount: 8, limitMs: 35000, smartDistractors: true },
     { rulesCount: 3, ruleTypes: ['count', 'shape', 'rotation'], choicesCount: 8, limitMs: 35000 },
     { rulesCount: 3, ruleTypes: ['shape', 'fill', 'distribution_three'], choicesCount: 8, limitMs: 30000 },
     { rulesCount: 3, ruleTypes: ['rotation', 'fill', 'count'], choicesCount: 8, limitMs: 28000 },
-    { rulesCount: 3, ruleTypes: ['xor_overlay'], choicesCount: 8, limitMs: 30000, twist: 'raven.xor' },
-    { rulesCount: 3, ruleTypes: ['xor_overlay', 'rotation'], choicesCount: 8, limitMs: 26000 },
+    { rulesCount: 1, ruleTypes: ['xor_overlay'], choicesCount: 8, limitMs: 30000, twist: 'raven.xor' },
+    { rulesCount: 2, ruleTypes: ['xor_overlay', 'rotation'], choicesCount: 8, limitMs: 26000 },
     { rulesCount: 3, ruleTypes: ['shape', 'fill', 'rotation'], choicesCount: 8, limitMs: 35000, missingCells: 2, twist: 'raven.dual' },
     { rulesCount: 4, ruleTypes: ['shape', 'fill', 'rotation', 'count'], choicesCount: 8, limitMs: 30000, missingCells: 2 },
-    { rulesCount: 4, ruleTypes: ['xor_overlay', 'distribution_three'], choicesCount: 8, limitMs: 22000, missingCells: 2, twist: 'raven.master' }
+    { rulesCount: 2, ruleTypes: ['xor_overlay', 'distribution_three'], choicesCount: 8, limitMs: 22000, missingCells: 2, twist: 'raven.master' }
   ],
 
   mot: [
@@ -567,7 +567,11 @@ export function getLevelConfig(gameId, level) {
   if (!gameLevels) {
     throw new Error(`Unknown gameId: "${gameId}"`);
   }
-  return { ...gameLevels[clampLevel(level) - 1] };
+  const src = gameLevels[clampLevel(level) - 1];
+  if (typeof structuredClone === 'function') {
+    return structuredClone(src);
+  }
+  return JSON.parse(JSON.stringify(src));
 }
 
 export function starsFor(correctRatio) {
@@ -583,6 +587,6 @@ export function computeScore(correctRatio, level, speedBonus = 0) {
   if (cr === 0) return 0;
   const L = clampLevel(level);
   const sb = Math.min(20, Math.max(0, Math.round(speedBonus || 0)));
-  const score = Math.round(cr * (35 + 3 * L) + sb);
+  const score = Math.round(cr * (35 + 3 * L + sb));
   return Math.min(100, Math.max(0, score));
 }

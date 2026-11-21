@@ -45,6 +45,8 @@ export function mount(root, params, onFinish) {
   }
 
   const tracker = new ScoreTracker(100);
+  const responseWindowMs = cfg.responseWindowMs || cfg.isiMs || 800;
+  const interTrialMs = Math.max(220, Math.min(350, cfg.isiMs || 250));
   let currentTrial = 0;
   let correctResponses = 0;
   const goReactionTimes = [];
@@ -53,6 +55,7 @@ export function mount(root, params, onFinish) {
   let hasTappedThisTrial = false;
   let trialActive = false;
   let timerInterval = null;
+  let stopSignalTimer = null;
   let lastColor = null;
 
   root.innerHTML = '';
@@ -96,14 +99,18 @@ export function mount(root, params, onFinish) {
   const banner = document.createElement('div');
   banner.className = 'game-instruction-banner';
   banner.id = 'inh-banner';
-  if (cfg.twist === 'inhibition.conditional' || cfg.mode === 'conditional') {
-    banner.textContent = 'დააჭირე მხოლოდ თუ ფერი ემთხვევა წინას!';
-  } else if (cfg.twist === 'inhibition.stopsignal' || cfg.mode === 'stopsignal') {
-    banner.textContent = 'დააჭირე GO-ს, მაგრამ გაჩერდი თუ გაჩნდება 🛑 STOP!';
+  if (cfg.mode === 'conditional') {
+    banner.textContent = t('inhibition.condPrompt');
+  } else if (cfg.mode === 'stopsignal') {
+    banner.textContent = t('inhibition.stopPrompt');
   } else if (cfg.mode === 'inner_pattern') {
-    banner.textContent = 'რგოლი = GO (დააჭირე) | სავსე წრე = NO-GO';
+    banner.textContent = t('inhibition.innerPrompt');
   } else if (cfg.mode === 'shape') {
-    banner.textContent = 'მწვანე წრე = GO | წითელი სამკუთხედი = NO-GO';
+    banner.textContent = t('inhibition.shapePrompt');
+  } else if (cfg.mode === 'dual_lures') {
+    banner.textContent = t('inhibition.dualLurePrompt');
+  } else if (cfg.mode === 'blitz') {
+    banner.textContent = t('inhibition.blitzPrompt');
   } else {
     banner.textContent = `${t('gameplay.inhibitionGo')} 🟢 | 🔴 ${t('gameplay.inhibitionNoGo')}`;
   }
@@ -123,7 +130,7 @@ export function mount(root, params, onFinish) {
   timerTrack.appendChild(timerFill);
   container.appendChild(timerTrack);
 
-  // Bottom action tap button (for accessibility & mobile)
+  // Bottom action tap button
   const actionWrap = document.createElement('div');
   actionWrap.className = 'inh-action-wrap';
   const tapBtn = document.createElement('button');
@@ -142,55 +149,70 @@ export function mount(root, params, onFinish) {
 
     let shapeSvg = '';
     if (mode === 'color' || mode === 'color_lure') {
-      const color = isNoGo ? (mode === 'color_lure' ? '#f97316' : '#ef4444') : '#22c55e';
+      const lureColor = mode === 'color_lure' ? (Math.random() < 0.5 ? '#f97316' : '#ef4444') : '#ef4444';
+      const color = isNoGo ? lureColor : '#22c55e';
       shapeSvg = `
-        <svg viewBox="0 0 100 100" width="130" height="130">
+        <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
           <circle cx="50" cy="50" r="42" fill="${color}" stroke="#ffffff" stroke-width="3" />
         </svg>
       `;
     } else if (mode === 'shape') {
       if (isNoGo) {
-        // Triangle
         shapeSvg = `
-          <svg viewBox="0 0 100 100" width="130" height="130">
+          <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
             <polygon points="50,12 90,85 10,85" fill="#ef4444" stroke="#ffffff" stroke-width="3" />
           </svg>
         `;
       } else {
-        // Circle
         shapeSvg = `
-          <svg viewBox="0 0 100 100" width="130" height="130">
+          <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
+            <circle cx="50" cy="50" r="42" fill="#22c55e" stroke="#ffffff" stroke-width="3" />
+          </svg>
+        `;
+      }
+    } else if (mode === 'dual_lures' || mode === 'blitz') {
+      if (isNoGo) {
+        const useTriangle = Math.random() < 0.5;
+        const lureColor = useTriangle ? '#ef4444' : '#f97316';
+        shapeSvg = useTriangle
+          ? `<svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
+               <polygon points="50,12 90,85 10,85" fill="${lureColor}" stroke="#ffffff" stroke-width="3" />
+             </svg>`
+          : `<svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
+               <circle cx="50" cy="50" r="42" fill="${lureColor}" stroke="#ffffff" stroke-width="3" />
+             </svg>`;
+      } else {
+        shapeSvg = `
+          <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
             <circle cx="50" cy="50" r="42" fill="#22c55e" stroke="#ffffff" stroke-width="3" />
           </svg>
         `;
       }
     } else if (mode === 'inner_pattern') {
       if (isNoGo) {
-        // Solid center
         shapeSvg = `
-          <svg viewBox="0 0 100 100" width="130" height="130">
+          <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
             <circle cx="50" cy="50" r="42" fill="#0ea5e9" stroke="#ffffff" stroke-width="3" />
-            <circle cx="50" cy="50" r="22" fill="#ffffff" />
+            <circle cx="50" cy="50" r="20" fill="#ffffff" />
           </svg>
         `;
       } else {
-        // Hollow / Ring
         shapeSvg = `
-          <svg viewBox="0 0 100 100" width="130" height="130">
+          <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
             <circle cx="50" cy="50" r="42" fill="none" stroke="#0ea5e9" stroke-width="12" />
           </svg>
         `;
       }
     } else if (mode === 'conditional') {
       shapeSvg = `
-        <svg viewBox="0 0 100 100" width="130" height="130">
+        <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
           <circle cx="50" cy="50" r="42" fill="${currentColor}" stroke="#ffffff" stroke-width="3" />
         </svg>
       `;
     } else {
       const color = isNoGo ? '#ef4444' : '#22c55e';
       shapeSvg = `
-        <svg viewBox="0 0 100 100" width="130" height="130">
+        <svg viewBox="0 0 100 100" width="130" height="130" aria-hidden="true">
           <circle cx="50" cy="50" r="42" fill="${color}" stroke="#ffffff" stroke-width="3" />
         </svg>
       `;
@@ -204,48 +226,65 @@ export function mount(root, params, onFinish) {
   }
 
   function startTrial() {
+    if (isCancelled) return;
     trialActive = true;
     hasTappedThisTrial = false;
     stageBox.classList.remove('stop-signal-alert');
+    if (stopSignalTimer) {
+      clearTimeout(stopSignalTimer);
+      stopSignalTimer = null;
+    }
     if (params.onProgress) {
       params.onProgress(currentTrial + 1, totalTrials);
     }
-    const isiMs = cfg.isiMs || 800;
 
-    // Determine Go vs No-Go
+    const noGoRate = cfg.noGoRate || 0.20;
+
     if (cfg.mode === 'conditional') {
       const colors = ['#22c55e', '#3b82f6', '#f59e0b', '#ec4899'];
-      const c = colors[Math.floor(Math.random() * colors.length)];
+      let c;
       if (lastColor === null) {
-        isCurrentTrialGo = true; // First trial is always Go
+        c = colors[Math.floor(Math.random() * colors.length)];
+        isCurrentTrialGo = true; // First stimulus establishes the color (tap to anchor)
       } else {
-        isCurrentTrialGo = (c === lastColor);
+        const shouldGo = Math.random() >= noGoRate;
+        if (shouldGo) {
+          c = lastColor;
+          isCurrentTrialGo = true;
+        } else {
+          const other = colors.filter(col => col !== lastColor);
+          c = other[Math.floor(Math.random() * other.length)];
+          isCurrentTrialGo = false;
+        }
       }
       renderStimulus(!isCurrentTrialGo, c);
       lastColor = c;
     } else {
-      const noGoRate = cfg.noGoRate || 0.20;
-      isCurrentTrialGo = Math.random() >= noGoRate;
+      const isDirectNoGo = cfg.mode === 'stopsignal' ? false : Math.random() < noGoRate;
+      isCurrentTrialGo = !isDirectNoGo;
       renderStimulus(!isCurrentTrialGo);
     }
 
-    // Stop-Signal mechanic
-    let stopSignalFired = false;
-    if (cfg.mode === 'stopsignal' && Math.random() < 0.25) {
-      isCurrentTrialGo = true; // Initially Go
-      safeTimeout(() => {
-        if (trialActive && !isCancelled) {
-          isCurrentTrialGo = false; // Transitions to No-Go upon stop signal
-          stopSignalFired = true;
-          playTone(220, 0.15); // Low auditory stop alert
+    // Stop-Signal & Blitz delayed brake mechanic
+    const triggersStop =
+      (cfg.mode === 'stopsignal' && Math.random() < noGoRate) ||
+      (cfg.mode === 'blitz' && isCurrentTrialGo && Math.random() < 0.16);
+
+    if (triggersStop) {
+      const stopDelay = cfg.stopSignalDelay || 180;
+      stopSignalTimer = safeTimeout(() => {
+        stopSignalTimer = null;
+        if (trialActive && !hasTappedThisTrial && !isCancelled) {
+          isCurrentTrialGo = false;
+          playTone(220, 0.14);
           stageBox.classList.add('stop-signal-alert');
           stageBox.innerHTML = `
             <div class="inh-stop-overlay">
-              <span class="inh-stop-icon">🛑</span>
+              <span class="inh-stop-icon" aria-label="STOP">🛑</span>
             </div>
           `;
         }
-      }, cfg.stopSignalDelay || 180);
+      }, stopDelay);
     }
 
     trialStartTime = performance.now();
@@ -260,10 +299,10 @@ export function mount(root, params, onFinish) {
         return;
       }
       const elapsed = performance.now() - startMs;
-      const rem = Math.max(0, 1 - (elapsed / isiMs));
+      const rem = Math.max(0, 1 - (elapsed / responseWindowMs));
       timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
 
-      if (elapsed >= isiMs) {
+      if (elapsed >= responseWindowMs) {
         clearInterval(timerInterval);
         handleTrialExpire();
       }
@@ -275,32 +314,34 @@ export function mount(root, params, onFinish) {
     hasTappedThisTrial = true;
     trialActive = false;
     clearInterval(timerInterval);
+    if (stopSignalTimer) {
+      clearTimeout(stopSignalTimer);
+      stopSignalTimer = null;
+    }
 
     const rt = performance.now() - trialStartTime;
 
     if (isCurrentTrialGo) {
-      // Hit (Correct Go response)
       correctResponses++;
       goReactionTimes.push(rt);
-      const res = tracker.registerHit(rt, cfg.isiMs || 800);
-      playCorrect();
+      const res = tracker.registerHit(rt, responseWindowMs);
+      playCorrect(res.combo);
       triggerHaptic('success');
       showFloatingScore(stageBox, `+${res.earned}`);
-      if (res.multiplier > 1 && res.combo % 3 === 0) {
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
       updateHUD(res.multiplier);
       stageBox.classList.add('correct-flash');
       safeTimeout(() => stageBox.classList.remove('correct-flash'), 200);
     } else {
-      // False Alarm (Commission error on No-Go)
-      const res = tracker.registerMiss();
+      tracker.registerMiss();
       playWrong();
       triggerHaptic('heavy');
       triggerScreenShake(stageBox);
       updateHUD(1);
       stageBox.classList.add('wrong-flash');
-      safeTimeout(() => stageBox.classList.remove('wrong-flash'), 250);
+      safeTimeout(() => stageBox.classList.remove('wrong-flash'), 240);
     }
 
     proceedNext();
@@ -310,25 +351,30 @@ export function mount(root, params, onFinish) {
     if (!trialActive || isCancelled) return;
     trialActive = false;
     clearInterval(timerInterval);
+    if (stopSignalTimer) {
+      clearTimeout(stopSignalTimer);
+      stopSignalTimer = null;
+    }
 
     if (!isCurrentTrialGo) {
-      // Correct Rejection (Successfully refrained on No-Go!)
       correctResponses++;
-      const res = tracker.registerHit(cfg.isiMs, cfg.isiMs);
+      const res = tracker.registerHit(responseWindowMs, responseWindowMs);
       playTone(520, 0.08);
       triggerHaptic('success');
       showFloatingScore(stageBox, `+${res.earned}`);
+      if (res.milestoneReached) {
+        playComboMilestone(res.multiplier);
+      }
       updateHUD(res.multiplier);
       stageBox.classList.add('withheld-flash');
       safeTimeout(() => stageBox.classList.remove('withheld-flash'), 200);
     } else {
-      // Omission error (Missed a Go signal)
-      const res = tracker.registerMiss();
+      tracker.registerMiss();
       playWrong();
       triggerHaptic('error');
       updateHUD(1);
       stageBox.classList.add('wrong-flash');
-      safeTimeout(() => stageBox.classList.remove('wrong-flash'), 250);
+      safeTimeout(() => stageBox.classList.remove('wrong-flash'), 240);
     }
 
     proceedNext();
@@ -337,20 +383,27 @@ export function mount(root, params, onFinish) {
   function proceedNext() {
     currentTrial++;
     if (currentTrial < totalTrials) {
-      safeTimeout(startTrial, 250);
+      safeTimeout(startTrial, interTrialMs);
     } else {
-      safeTimeout(finishGame, 350);
+      safeTimeout(finishGame, 340);
     }
   }
 
   function finishGame() {
+    if (isCancelled) return;
+    trialActive = false;
     clearInterval(timerInterval);
+    if (stopSignalTimer) {
+      clearTimeout(stopSignalTimer);
+      stopSignalTimer = null;
+    }
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalTrials > 0 ? (correctResponses / totalTrials) : 0;
-    const medianRtMs = calculateMedian(goReactionTimes) || 600;
-    const speedBonus = Math.max(0, Math.min(20, Math.round((750 - medianRtMs) / 25)));
+    const medianRtMs = calculateMedian(goReactionTimes);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((750 - medianRtMs) / 25))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -366,6 +419,7 @@ export function mount(root, params, onFinish) {
   }
 
   function onKeyDown(e) {
+    if (!trialActive || hasTappedThisTrial || isCancelled || e.repeat) return;
     if (e.code === 'Space' || e.key === ' ') {
       e.preventDefault();
       handleTap();
@@ -384,6 +438,10 @@ export function mount(root, params, onFinish) {
     isCancelled = true;
     cancelCountdown();
     clearInterval(timerInterval);
+    if (stopSignalTimer) {
+      clearTimeout(stopSignalTimer);
+      stopSignalTimer = null;
+    }
     clearAllTimeouts();
     tapBtn.removeEventListener('click', handleTap);
     stageBox.removeEventListener('click', handleTap);

@@ -32,7 +32,9 @@ export async function skipFitTest() {
         rd: 200,
         played: 0,
         lastPlayedAt: null,
-        bestScore: 0
+        bestScore: 0,
+        maxUnlockedLevel: 1,
+        levelStars: {}
       });
     }
   }
@@ -42,8 +44,17 @@ export function startFitTest(container, onFinished, onCancel) {
   let currentStep = 0;
   const results = {};
   let currentUnmount = null;
+  let stepStartedAt = new Date().toISOString();
+
+  function cleanupCurrent() {
+    if (currentUnmount) {
+      try { currentUnmount(); } catch (e) {}
+      currentUnmount = null;
+    }
+  }
 
   function renderStep() {
+    cleanupCurrent();
     container.innerHTML = '';
 
     if (currentStep >= FIT_DOMAINS.length) {
@@ -53,6 +64,7 @@ export function startFitTest(container, onFinished, onCancel) {
 
     const domain = FIT_DOMAINS[currentStep];
     const gameModule = GAME_MODULES[domain];
+    stepStartedAt = new Date().toISOString();
 
     // Calibration header
     const headerEl = document.createElement('div');
@@ -68,10 +80,10 @@ export function startFitTest(container, onFinished, onCancel) {
     const closeBtn = document.createElement('button');
     closeBtn.className = 'fit-header-close-btn';
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', t('ui.close') || 'Close');
-    closeBtn.innerHTML = '✕';
+    closeBtn.setAttribute('aria-label', t('ui.close'));
+    closeBtn.innerHTML = '<span aria-hidden="true">✕</span>';
     closeBtn.addEventListener('click', () => {
-      if (currentUnmount) currentUnmount();
+      cleanupCurrent();
       if (onCancel) onCancel();
     });
 
@@ -96,68 +108,76 @@ export function startFitTest(container, onFinished, onCancel) {
     gameArea.className = 'fit-game-area';
     container.appendChild(gameArea);
 
-    // Mount game with 3 trials, level 2
     const params = {
       level: 2,
       trials: 3,
       isCalibration: true,
-      onProgress: (cur, tot) => {
-        // Can update mini progress if needed
-      }
+      onProgress: () => {}
     };
 
+    const stepStartSnap = stepStartedAt;
     currentUnmount = gameModule.mount(gameArea, params, (res) => {
-      results[domain] = res;
+      results[domain] = {
+        ...res,
+        startedAt: stepStartSnap,
+        endedAt: new Date().toISOString()
+      };
       currentStep++;
       renderStep();
     });
   }
 
   async function completeFitTest() {
+    cleanupCurrent();
     container.innerHTML = '';
 
-    // Calculate & persist seeded ratings
     const calculatedSkills = {};
     for (const domain of FIT_DOMAINS) {
       const existing = await getSkill(domain);
-      const res = results[domain] || { correctRatio: 0.5, medianRtMs: 1500, score: 50 };
-      const rawRating = 760 + 240 * (res.correctRatio || 0);
-      const rating = Math.min(1300, Math.max(800, Math.round(rawRating)));
+      const res = results[domain] || { correctRatio: 0.5, medianRtMs: null, score: 0 };
+      const cr = Math.min(1, Math.max(0, res.correctRatio || 0));
+      // 800..1200 calibration range so L1 (<920), L2 (920-1049), and L3 (>=1050) are all reachable
+      const rawRating = 800 + 400 * cr;
+      const rating = Math.min(1200, Math.max(800, Math.round(rawRating)));
       const rd = 180;
+      const ratingBefore = existing && typeof existing.rating === 'number' ? existing.rating : 1000;
 
       let calibLevel = 1;
       if (rating >= 1050) calibLevel = 3;
       else if (rating >= 920) calibLevel = 2;
 
+      const scoreVal = typeof res.score === 'number' ? res.score : 0;
+      const arcadeVal = typeof res.arcadeScore === 'number' ? res.arcadeScore : scoreVal;
+
       calculatedSkills[domain] = {
         domain,
         rating,
         rd,
-        played: existing ? (existing.played || 1) : 1,
-        lastPlayedAt: new Date().toISOString(),
-        bestScore: existing ? Math.max(existing.bestScore || 0, res.score || 50) : (res.score || 50),
+        played: (existing ? (existing.played || 0) : 0) + 1,
+        lastPlayedAt: res.endedAt || new Date().toISOString(),
+        bestScore: existing ? Math.max(existing.bestScore || 0, arcadeVal) : arcadeVal,
         maxUnlockedLevel: existing ? Math.max(existing.maxUnlockedLevel || 1, calibLevel) : calibLevel,
         levelStars: existing && existing.levelStars ? existing.levelStars : {}
       };
 
       await saveSkill(calculatedSkills[domain]);
 
-      // Record calibration session
       await addSession({
         game: domain,
         domain,
-        startedAt: new Date(Date.now() - 30000).toISOString(),
-        endedAt: new Date().toISOString(),
+        startedAt: res.startedAt || new Date(Date.now() - 15000).toISOString(),
+        endedAt: res.endedAt || new Date().toISOString(),
         level: 2,
-        correctRatio: res.correctRatio || 0,
-        medianRtMs: res.medianRtMs || null,
-        score: res.score || 50,
-        ratingBefore: 1000,
+        correctRatio: cr,
+        medianRtMs: res.medianRtMs ?? null,
+        score: scoreVal,
+        arcadeScore: arcadeVal,
+        maxCombo: res.maxCombo || 0,
+        ratingBefore,
         ratingAfter: rating
       });
     }
 
-    // Initialize any other unseeded domains to 1000
     for (const domain of DOMAINS) {
       if (!calculatedSkills[domain]) {
         const existing = await getSkill(domain);
@@ -168,13 +188,14 @@ export function startFitTest(container, onFinished, onCancel) {
             rd: 200,
             played: 0,
             lastPlayedAt: null,
-            bestScore: 0
+            bestScore: 0,
+            maxUnlockedLevel: 1,
+            levelStars: {}
           });
         }
       }
     }
 
-    // Update profile
     const profile = await getProfile();
     profile.fitDone = true;
     await saveProfile(profile);
@@ -186,13 +207,12 @@ export function startFitTest(container, onFinished, onCancel) {
     const header = document.createElement('div');
     header.className = 'summary-hero';
     header.innerHTML = `
-      <div class="summary-check-icon">✓</div>
+      <div class="summary-check-icon" aria-hidden="true">✓</div>
       <h2 class="summary-title">${t('fit.summary')}</h2>
       <p class="summary-desc">${t('fit.summaryDesc')}</p>
     `;
     summaryCard.appendChild(header);
 
-    // Domain bars
     const list = document.createElement('div');
     list.className = 'fit-results-list';
 
@@ -201,7 +221,7 @@ export function startFitTest(container, onFinished, onCancel) {
       const item = document.createElement('div');
       item.className = 'fit-result-item';
 
-      const pct = Math.min(100, Math.max(10, Math.round(((skill.rating - 700) / 600) * 100)));
+      const pct = Math.min(100, Math.max(10, Math.round(((skill.rating - 750) / 500) * 100)));
 
       item.innerHTML = `
         <div class="result-item-header">
@@ -216,13 +236,11 @@ export function startFitTest(container, onFinished, onCancel) {
     }
     summaryCard.appendChild(list);
 
-    // Disclaimer
     const disclaimer = document.createElement('div');
     disclaimer.className = 'disclaimer-box';
     disclaimer.innerHTML = `<p>${t('disclaimer')}</p>`;
     summaryCard.appendChild(disclaimer);
 
-    // Action button
     const actions = document.createElement('div');
     actions.className = 'summary-actions';
     const continueBtn = document.createElement('button');
@@ -241,7 +259,7 @@ export function startFitTest(container, onFinished, onCancel) {
   renderStep();
 
   return function abort() {
-    if (currentUnmount) currentUnmount();
+    cleanupCurrent();
     container.innerHTML = '';
   };
 }

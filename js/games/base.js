@@ -1,11 +1,9 @@
-// Base contract, WebAudio feedback, Haptics, FX and shared countdown helper
-import { t } from '../i18n.js';
+// Base contract, WebAudio feedback, Haptics, FX, shared helpers and countdown
 import { getProfile } from '../db.js';
 
 let audioCtx = null;
 let soundEnabled = true;
 
-// Check profile sound settings
 export async function syncSoundSetting() {
   try {
     const profile = await getProfile();
@@ -17,6 +15,10 @@ export async function syncSoundSetting() {
 
 export function setSoundEnabled(enabled) {
   soundEnabled = !!enabled;
+}
+
+export function isSoundEnabled() {
+  return soundEnabled;
 }
 
 function getAudioContext() {
@@ -32,6 +34,12 @@ function getAudioContext() {
   return audioCtx;
 }
 
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
 // Pentatonic scale frequencies for melodic positive progression
 const PENTATONIC = [
   523.25, // C5
@@ -44,7 +52,7 @@ const PENTATONIC = [
   1318.51  // E6
 ];
 
-export function playTone(freq = 440, typeOrDuration = 'sine', duration = 0.1, gainVal = 0.08) {
+export function playTone(freq = 440, typeOrDuration = 'sine', duration = 0.1, gainVal = 0.08, delaySec = 0) {
   if (!soundEnabled) return;
   let type = 'sine';
   let dur = duration;
@@ -57,24 +65,25 @@ export function playTone(freq = 440, typeOrDuration = 'sine', duration = 0.1, ga
   try {
     const ctx = getAudioContext();
     if (!ctx) return;
+    const startTime = ctx.currentTime + Math.max(0, delaySec);
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
 
     osc.type = type;
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    osc.frequency.setValueAtTime(freq, startTime);
 
-    gain.gain.setValueAtTime(gainVal, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + dur);
+    gain.gain.setValueAtTime(gainVal, startTime);
+    gain.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
 
     osc.connect(gain);
     gain.connect(ctx.destination);
 
-    osc.start();
-    osc.stop(ctx.currentTime + dur);
+    osc.start(startTime);
+    osc.stop(startTime + dur);
   } catch (e) {}
 }
 
-// Musical ascending chime that climbs the pentatonic scale with combo
+// Musical ascending chime that climbs the pentatonic scale with combo (clamps at top instead of wrapping down)
 export function playCorrect(combo = 1) {
   if (!soundEnabled) return;
   try {
@@ -82,7 +91,7 @@ export function playCorrect(combo = 1) {
     if (!ctx) return;
     const now = ctx.currentTime;
 
-    const baseIdx = Math.min(PENTATONIC.length - 2, Math.max(0, (combo - 1) % PENTATONIC.length));
+    const baseIdx = Math.min(PENTATONIC.length - 2, Math.max(0, combo - 1));
     const note1 = PENTATONIC[baseIdx];
     const note2 = PENTATONIC[Math.min(PENTATONIC.length - 1, baseIdx + 1)];
 
@@ -149,9 +158,9 @@ export function playComboMilestone(multiplier = 2) {
     const now = ctx.currentTime;
 
     const chords = {
-      2: [523.25, 659.25, 783.99],       // C Major
-      3: [587.33, 739.99, 880.00],       // D Major
-      4: [659.25, 830.61, 987.77, 1318.51] // E Major arpeggio
+      2: [523.25, 659.25, 783.99],           // C Major
+      3: [587.33, 739.99, 880.00],           // D Major
+      4: [659.25, 830.61, 987.77, 1318.51]   // E Major arpeggio
     };
     const notes = chords[multiplier] || chords[2];
     notes.forEach((freq, idx) => {
@@ -177,6 +186,7 @@ export function playCountdownGo() {
   playTone(880, 'triangle', 0.14, 0.08);
 }
 
+// WebAudio timeline scheduled completion arpeggio (no leaking setTimeouts)
 export function playComplete() {
   if (!soundEnabled) return;
   try {
@@ -184,9 +194,7 @@ export function playComplete() {
     if (!ctx) return;
     const notes = [523.25, 659.25, 783.99, 1046.50, 1318.51];
     notes.forEach((freq, idx) => {
-      setTimeout(() => {
-        playTone(freq, 'triangle', 0.18, 0.07);
-      }, idx * 65);
+      playTone(freq, 'triangle', 0.18, 0.07, idx * 0.065);
     });
   } catch (e) {}
 }
@@ -195,8 +203,8 @@ export function playComplete() {
 export function triggerHaptic(type = 'light') {
   if (typeof navigator === 'undefined' || !navigator.vibrate) return;
   try {
-    if (type === 'light') {
-      navigator.vibrate(12);
+    if (type === 'tap' || type === 'light') {
+      navigator.vibrate(10);
     } else if (type === 'medium') {
       navigator.vibrate(24);
     } else if (type === 'heavy') {
@@ -206,14 +214,24 @@ export function triggerHaptic(type = 'light') {
     } else if (type === 'error') {
       navigator.vibrate([20, 40, 20]);
     } else if (type === 'success') {
-      navigator.vibrate([15, 30, 25]);
+      navigator.vibrate([12, 28, 22]);
     }
   } catch (e) {}
 }
 
-// Median calculation helper
+// Unbiased Fisher-Yates shuffle (returns new array)
+export function shuffleArray(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// Median calculation helper (permits 0ms optimal latencies, excludes NaN/Infinity/negative)
 export function calculateMedian(numbers) {
-  const valid = numbers.filter(n => typeof n === 'number' && !isNaN(n) && n > 0);
+  const valid = numbers.filter(n => typeof n === 'number' && Number.isFinite(n) && n >= 0);
   if (!valid.length) return null;
   valid.sort((a, b) => a - b);
   const mid = Math.floor(valid.length / 2);
@@ -240,17 +258,18 @@ export class ScoreTracker {
   }
 
   registerHit(reactionTimeMs = 0, timeLimitMs = 3000) {
+    const prevMult = this.getMultiplier();
     this.combo++;
     if (this.combo > this.maxCombo) {
       this.maxCombo = this.combo;
     }
     const mult = this.getMultiplier();
-    
-    // Time bonus: up to +50% for fast reactions
+
+    // Time bonus: up to +50% of basePerTrial for fast reactions (including 0ms)
     let timeBonus = 0;
-    if (reactionTimeMs > 0 && timeLimitMs > 0) {
-      const speedRatio = Math.max(0, 1 - (reactionTimeMs / timeLimitMs));
-      timeBonus = Math.round(speedRatio * 50);
+    if (typeof reactionTimeMs === 'number' && Number.isFinite(reactionTimeMs) && reactionTimeMs >= 0 && timeLimitMs > 0) {
+      const speedRatio = Math.max(0, Math.min(1, 1 - (reactionTimeMs / timeLimitMs)));
+      timeBonus = Math.round(speedRatio * this.basePerTrial * 0.5);
     }
 
     const earned = Math.round((this.basePerTrial + timeBonus) * mult);
@@ -259,7 +278,8 @@ export class ScoreTracker {
       earned,
       score: this.score,
       combo: this.combo,
-      multiplier: mult
+      multiplier: mult,
+      milestoneReached: mult > prevMult
     };
   }
 
@@ -269,7 +289,8 @@ export class ScoreTracker {
       earned: 0,
       score: this.score,
       combo: 0,
-      multiplier: 1
+      multiplier: 1,
+      milestoneReached: false
     };
   }
 
@@ -295,35 +316,44 @@ export class ScoreTracker {
 
 // Floating Score Pop-up effect
 export function showFloatingScore(anchorEl, text, isBonus = false) {
-  if (!anchorEl) return;
+  if (!anchorEl || !anchorEl.isConnected) return;
   const popup = document.createElement('div');
   popup.className = `floating-score-popup ${isBonus ? 'bonus-pop' : ''}`;
   popup.textContent = text;
 
   const rect = anchorEl.getBoundingClientRect();
+  if (rect.width === 0 && rect.height === 0) return;
+
   popup.style.left = `${rect.left + rect.width / 2}px`;
   popup.style.top = `${rect.top + rect.height / 3}px`;
 
   document.body.appendChild(popup);
   setTimeout(() => {
-    popup.remove();
+    if (popup.parentNode) popup.remove();
   }, 850);
 }
 
+const shakeTimers = new WeakMap();
+
 // Subtle Screen Shake on mistake or big hit
 export function triggerScreenShake(container) {
-  if (!container) return;
+  if (!container || prefersReducedMotion()) return;
+  const prevTimer = shakeTimers.get(container);
+  if (prevTimer) clearTimeout(prevTimer);
+
   container.classList.remove('shake-fx');
-  void container.offsetWidth; // trigger reflow
+  void container.offsetWidth;
   container.classList.add('shake-fx');
-  setTimeout(() => {
+  const tid = setTimeout(() => {
     container.classList.remove('shake-fx');
+    shakeTimers.delete(container);
   }, 350);
+  shakeTimers.set(container, tid);
 }
 
 // Confetti burst for combos and completion
 export function triggerConfetti(parent = document.body, count = 22) {
-  if (!parent) return;
+  if (!parent || prefersReducedMotion()) return;
   const container = document.createElement('div');
   container.className = 'confetti-container';
 
@@ -343,11 +373,11 @@ export function triggerConfetti(parent = document.body, count = 22) {
 
   parent.appendChild(container);
   setTimeout(() => {
-    container.remove();
+    if (container.parentNode) container.remove();
   }, 1200);
 }
 
-// 3-2-1 Countdown overlay
+// 3-2-1 Countdown overlay with proper pop-in animation replay on every step
 export function runCountdown(parent, onReady, isCancelled) {
   const overlay = document.createElement('div');
   overlay.className = 'game-countdown-overlay';
@@ -369,10 +399,10 @@ export function runCountdown(parent, onReady, isCancelled) {
       return;
     }
     if (stepIdx < steps.length) {
-      numberEl.textContent = steps[stepIdx];
-      numberEl.className = 'countdown-number pop-in';
-      // force reflow
+      numberEl.classList.remove('countdown-number');
       void numberEl.offsetWidth;
+      numberEl.textContent = steps[stepIdx];
+      numberEl.classList.add('countdown-number');
       playCountdownTick();
       stepIdx++;
       stepTimer = setTimeout(next, 700);

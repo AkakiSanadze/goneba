@@ -4,15 +4,6 @@
 const DB_NAME = 'gonis';
 const DB_VERSION = 1;
 
-export const PLAYABLE_DOMAINS = [
-  'memory', 'attention', 'speed', 'logic', 'spatial',
-  'flexibility', 'math', 'nback', 'divided', 'language',
-  'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
-  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer',
-  'tower', 'raven', 'mot', 'codebreaker', 'ospan',
-  'syllogism', 'set_game', 'cube_net', 'pasat', 'simon'
-];
-
 export const DOMAINS = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
   'flexibility', 'math', 'nback', 'divided', 'language',
@@ -22,12 +13,66 @@ export const DOMAINS = [
   'syllogism', 'set_game', 'cube_net', 'pasat', 'simon'
 ];
 
+export const PLAYABLE_DOMAINS = DOMAINS;
+
+export const COGNITIVE_DOMAINS = [
+  { id: 'memory', labelKey: 'categories.memory', games: ['memory', 'nback', 'memory_faces', 'spatial_path', 'ospan', 'simon'] },
+  { id: 'attention', labelKey: 'categories.attention', games: ['attention', 'speed', 'visual_search', 'inhibition', 'mot', 'set_game'] },
+  { id: 'flexibility', labelKey: 'categories.flexibility', games: ['flexibility', 'divided', 'color_flow', 'prioritizer', 'pasat'] },
+  { id: 'logic', labelKey: 'categories.logic', games: ['logic', 'math', 'estimation', 'raven', 'codebreaker', 'syllogism'] },
+  { id: 'spatial', labelKey: 'categories.spatial', games: ['spatial', 'spatial_folding', 'cube_net', 'tower'] },
+  { id: 'language', labelKey: 'categories.language', games: ['language', 'word_chains', 'rhythm_tempo'] }
+];
+
 let dbInstance = null;
+let dbPromise = null;
+
+function createDefaultProfile() {
+  return {
+    id: 'local',
+    createdAt: new Date().toISOString(),
+    lang: 'ka',
+    fitDone: false,
+    seenTwists: [],
+    seenTutorials: [],
+    settings: {
+      reduceMotionAuto: true,
+      soundOn: true,
+      theme: 'system'
+    }
+  };
+}
+
+function createDefaultSkill(domain) {
+  return {
+    domain,
+    rating: 1000,
+    rd: 200,
+    played: 0,
+    lastPlayedAt: null,
+    bestScore: 0,
+    maxUnlockedLevel: 1,
+    levelStars: {}
+  };
+}
+
+function createDefaultStreak() {
+  return {
+    id: 'local',
+    current: 0,
+    longest: 0,
+    freezesLeft: 1,
+    lastDayUTC: null,
+    freezeEarnedAt: null,
+    daysCompletedTotal: 0
+  };
+}
 
 export function openDB() {
   if (dbInstance) return Promise.resolve(dbInstance);
+  if (dbPromise) return dbPromise;
 
-  return new Promise((resolve, reject) => {
+  dbPromise = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
 
     request.onupgradeneeded = (e) => {
@@ -53,69 +98,70 @@ export function openDB() {
     };
 
     request.onsuccess = async (e) => {
-      dbInstance = e.target.result;
+      const db = e.target.result;
+      db.onversionchange = () => {
+        db.close();
+        dbInstance = null;
+        dbPromise = null;
+      };
+      db.onclose = () => {
+        dbInstance = null;
+        dbPromise = null;
+      };
       try {
-        await seedDefaults(dbInstance);
-        resolve(dbInstance);
+        await seedDefaults(db);
+        dbInstance = db;
+        resolve(db);
       } catch (err) {
+        dbPromise = null;
         reject(err);
       }
     };
 
     request.onerror = (e) => {
+      dbPromise = null;
       reject(e.target.error);
     };
   });
+
+  return dbPromise;
 }
 
-async function seedDefaults(db) {
-  // Ensure default profile
-  const profile = await getRecord(db, 'profile', 'local');
-  if (!profile) {
-    await putRecord(db, 'profile', {
-      id: 'local',
-      createdAt: new Date().toISOString(),
-      lang: 'ka',
-      fitDone: false,
-      seenTwists: [],
-      settings: {
-        reduceMotionAuto: true,
-        soundOn: true,
-        theme: 'system'
+function seedDefaults(db) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['profile', 'skills', 'streak'], 'readwrite');
+    const profileStore = tx.objectStore('profile');
+    const skillsStore = tx.objectStore('skills');
+    const streakStore = tx.objectStore('streak');
+
+    const profileReq = profileStore.get('local');
+    profileReq.onsuccess = () => {
+      if (!profileReq.result) {
+        profileStore.put(createDefaultProfile());
       }
-    });
-  }
+    };
 
-  // Ensure default skills
-  for (const domain of DOMAINS) {
-    const skill = await getRecord(db, 'skills', domain);
-    if (!skill) {
-      await putRecord(db, 'skills', {
-        domain,
-        rating: 1000,
-        rd: 200,
-        played: 0,
-        lastPlayedAt: null,
-        bestScore: 0,
-        maxUnlockedLevel: 1,
-        levelStars: {}
-      });
-    }
-  }
+    const skillsReq = skillsStore.getAllKeys();
+    skillsReq.onsuccess = () => {
+      const existingKeys = new Set(skillsReq.result || []);
+      for (const domain of DOMAINS) {
+        if (!existingKeys.has(domain)) {
+          skillsStore.put(createDefaultSkill(domain));
+        }
+      }
+    };
 
-  // Ensure default streak
-  const streak = await getRecord(db, 'streak', 'local');
-  if (!streak) {
-    await putRecord(db, 'streak', {
-      id: 'local',
-      current: 0,
-      longest: 0,
-      freezesLeft: 1,
-      lastDayUTC: null,
-      freezeEarnedAt: null,
-      daysCompletedTotal: 0
-    });
-  }
+    const streakReq = streakStore.get('local');
+    streakReq.onsuccess = () => {
+      if (!streakReq.result) {
+        streakStore.put(createDefaultStreak());
+      }
+    };
+
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Seed transaction aborted'));
+  });
 }
 
 function getRecord(db, storeName, key) {
@@ -148,20 +194,9 @@ function getAllRecords(db, storeName) {
   });
 }
 
-function clearStore(db, storeName) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(storeName, 'readwrite');
-    const store = tx.objectStore(storeName);
-    const req = store.clear();
-    req.onsuccess = () => resolve();
-    req.onerror = () => reject(req.error);
-  });
-}
-
 export function migrateSkill(skill) {
   if (!skill) return { skill, changed: false };
   let changed = false;
-  // If maxUnlockedLevel is missing, or was mistakenly set to 2 without playing level 1:
   if (skill.maxUnlockedLevel === undefined || (!skill.played && skill.maxUnlockedLevel === 2 && (!skill.levelStars || !skill.levelStars[1]))) {
     skill.maxUnlockedLevel = 1;
     changed = true;
@@ -176,9 +211,26 @@ export function migrateSkill(skill) {
 // Profile API
 export async function getProfile() {
   const db = await openDB();
-  const profile = await getRecord(db, 'profile', 'local');
-  if (profile && !profile.seenTwists) {
+  let profile = await getRecord(db, 'profile', 'local');
+  if (!profile) {
+    profile = createDefaultProfile();
+    await putRecord(db, 'profile', profile);
+    return profile;
+  }
+  let changed = false;
+  if (!Array.isArray(profile.seenTwists)) {
     profile.seenTwists = [];
+    changed = true;
+  }
+  if (!Array.isArray(profile.seenTutorials)) {
+    profile.seenTutorials = [];
+    changed = true;
+  }
+  if (!profile.settings || typeof profile.settings !== 'object') {
+    profile.settings = { reduceMotionAuto: true, soundOn: true, theme: 'system' };
+    changed = true;
+  }
+  if (changed) {
     await putRecord(db, 'profile', profile);
   }
   return profile;
@@ -194,13 +246,29 @@ export async function saveProfile(profile) {
 export async function getSkills() {
   const db = await openDB();
   const skills = await getAllRecords(db, 'skills');
+  const changedSkills = [];
   for (const skill of skills) {
     const { changed } = migrateSkill(skill);
-    if (changed) {
-      await putRecord(db, 'skills', skill);
-    }
+    if (changed) changedSkills.push(skill);
+  }
+  if (changedSkills.length > 0) {
+    await saveSkillsBatch(changedSkills);
   }
   return skills;
+}
+
+export async function saveSkillsBatch(skills) {
+  if (!Array.isArray(skills) || skills.length === 0) return;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('skills', 'readwrite');
+    const store = tx.objectStore('skills');
+    for (const sk of skills) {
+      store.put(sk);
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
 }
 
 export async function getSkill(domain) {
@@ -237,18 +305,10 @@ export async function getSessions(domain = null, limit = 20) {
   return new Promise((resolve, reject) => {
     const tx = db.transaction('sessions', 'readonly');
     const store = tx.objectStore('sessions');
-    let req;
-
-    if (domain) {
-      const index = store.index('domain');
-      req = index.getAll(domain);
-    } else {
-      req = store.getAll();
-    }
+    const req = domain ? store.index('domain').getAll(domain) : store.getAll();
 
     req.onsuccess = () => {
       let results = req.result || [];
-      // Sort newest first
       results.sort((a, b) => new Date(b.startedAt) - new Date(a.startedAt));
       if (limit > 0) {
         results = results.slice(0, limit);
@@ -267,7 +327,7 @@ export async function getAllSessions() {
 // Streak API
 export async function getStreak() {
   const db = await openDB();
-  return getRecord(db, 'streak', 'local');
+  return (await getRecord(db, 'streak', 'local')) || createDefaultStreak();
 }
 
 export async function saveStreak(streak) {
@@ -290,11 +350,13 @@ export async function saveDailyPlan(plan) {
 // Export / Import / Reset
 export async function exportAllData() {
   const db = await openDB();
-  const profile = await getRecord(db, 'profile', 'local');
-  const skills = await getAllRecords(db, 'skills');
-  const sessions = await getAllRecords(db, 'sessions');
-  const streak = await getRecord(db, 'streak', 'local');
-  const dailyPlans = await getAllRecords(db, 'dailyPlan');
+  const [profile, skills, sessions, streak, dailyPlans] = await Promise.all([
+    getRecord(db, 'profile', 'local'),
+    getAllRecords(db, 'skills'),
+    getAllRecords(db, 'sessions'),
+    getRecord(db, 'streak', 'local'),
+    getAllRecords(db, 'dailyPlan')
+  ]);
 
   return {
     version: 1,
@@ -310,57 +372,78 @@ export async function exportAllData() {
 }
 
 export async function importAllData(payload) {
-  if (!payload || !payload.data) {
+  if (!payload || typeof payload !== 'object' || !payload.data || typeof payload.data !== 'object') {
     throw new Error('Invalid backup file');
   }
 
-  const db = await openDB();
   const { profile, skills, sessions, streak, dailyPlans } = payload.data;
 
-  // Clear current stores
-  await clearStore(db, 'profile');
-  await clearStore(db, 'skills');
-  await clearStore(db, 'sessions');
-  await clearStore(db, 'streak');
-  await clearStore(db, 'dailyPlan');
-
-  // Restore profile
-  if (profile) {
-    await putRecord(db, 'profile', profile);
+  if (profile !== undefined && profile !== null && typeof profile !== 'object') {
+    throw new Error('Invalid profile in backup');
   }
-  // Restore skills
-  if (Array.isArray(skills)) {
-    for (const sk of skills) {
-      await putRecord(db, 'skills', sk);
-    }
+  if (skills !== undefined && !Array.isArray(skills)) {
+    throw new Error('Invalid skills in backup');
   }
-  // Restore sessions
-  if (Array.isArray(sessions)) {
-    for (const sess of sessions) {
-      await putRecord(db, 'sessions', sess);
-    }
+  if (sessions !== undefined && !Array.isArray(sessions)) {
+    throw new Error('Invalid sessions in backup');
   }
-  // Restore streak
-  if (streak) {
-    await putRecord(db, 'streak', streak);
+  if (streak !== undefined && streak !== null && typeof streak !== 'object') {
+    throw new Error('Invalid streak in backup');
   }
-  // Restore daily plans
-  if (Array.isArray(dailyPlans)) {
-    for (const dp of dailyPlans) {
-      await putRecord(db, 'dailyPlan', dp);
-    }
+  if (dailyPlans !== undefined && !Array.isArray(dailyPlans)) {
+    throw new Error('Invalid dailyPlans in backup');
   }
 
-  // Ensure defaults if any missing
+  const validSkills = (skills || []).filter(sk => sk && typeof sk === 'object' && typeof sk.domain === 'string');
+  const validSessions = (sessions || []).filter(sess => sess && typeof sess === 'object' && typeof sess.domain === 'string');
+  const validPlans = (dailyPlans || []).filter(dp => dp && typeof dp === 'object' && typeof dp.dayUTC === 'string');
+
+  const db = await openDB();
+  const stores = ['profile', 'skills', 'sessions', 'streak', 'dailyPlan'];
+
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, 'readwrite');
+    for (const s of stores) {
+      tx.objectStore(s).clear();
+    }
+
+    if (profile) {
+      tx.objectStore('profile').put({ ...createDefaultProfile(), ...profile, id: 'local' });
+    }
+    const skillStore = tx.objectStore('skills');
+    for (const sk of validSkills) {
+      skillStore.put(sk);
+    }
+    const sessStore = tx.objectStore('sessions');
+    for (const sess of validSessions) {
+      sessStore.put(sess);
+    }
+    if (streak) {
+      tx.objectStore('streak').put({ ...createDefaultStreak(), ...streak, id: 'local' });
+    }
+    const planStore = tx.objectStore('dailyPlan');
+    for (const dp of validPlans) {
+      planStore.put(dp);
+    }
+
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () => reject(tx.error || new Error('Import aborted'));
+  });
+
   await seedDefaults(db);
 }
 
 export async function resetAllData() {
   const db = await openDB();
-  await clearStore(db, 'profile');
-  await clearStore(db, 'skills');
-  await clearStore(db, 'sessions');
-  await clearStore(db, 'streak');
-  await clearStore(db, 'dailyPlan');
+  const stores = ['profile', 'skills', 'sessions', 'streak', 'dailyPlan'];
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(stores, 'readwrite');
+    for (const s of stores) {
+      tx.objectStore(s).clear();
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
   await seedDefaults(db);
 }

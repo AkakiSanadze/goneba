@@ -2,7 +2,7 @@
 // Headless Chrome CDP test harness for Goneba
 // Node 22 native WebSocket, raw Chrome DevTools Protocol
 
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -98,19 +98,23 @@ function findChromeExecutable() {
   if (process.env.CHROME_PATH && fs.existsSync(process.env.CHROME_PATH)) {
     return process.env.CHROME_PATH;
   }
-  const hermesPath = '/home/akaki/.hermes/tools/chromium-1208/chrome-linux64/chrome';
-  if (fs.existsSync(hermesPath)) {
-    return hermesPath;
-  }
   const candidates = [
-    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     'google-chrome',
     'google-chrome-stable',
     'chromium',
-    'chromium-browser'
+    'chromium-browser',
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/home/akaki/.hermes/tools/chromium-1208/chrome-linux64/chrome'
   ];
   for (const c of candidates) {
-    if (c.startsWith('/') && fs.existsSync(c)) return c;
+    if (c.startsWith('/')) {
+      if (fs.existsSync(c)) return c;
+    } else {
+      try {
+        const found = execFileSync('which', [c], { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+        if (found) return found;
+      } catch {}
+    }
   }
   return 'google-chrome';
 }
@@ -309,7 +313,7 @@ async function run() {
           await cdp.evaluate(`
             (async () => {
               const { launchGame } = await import('/js/ui.js');
-              await launchGame("${gameId}", true, ${level});
+              await launchGame("${gameId}", ${level}, true);
             })()
           `);
 
@@ -426,12 +430,12 @@ async function run() {
       }
       console.log(`  ✓ [PASS] Score formula assertions (100 max, 0 on 0 ratio)`);
 
-      // 2. Play simulation for memory L13, nback L15, language L15, divided L13
+      // 2. Genuine end-to-end play simulation for memory L13, nback L15, language L15, divided L13
       const fullGamesToTest = [
-        { id: 'memory', level: 13 },
+        { id: 'divided', level: 13 },
         { id: 'nback', level: 15 },
-        { id: 'language', level: 15 },
-        { id: 'divided', level: 13 }
+        { id: 'memory', level: 13 },
+        { id: 'language', level: 15 }
       ];
 
       for (const item of fullGamesToTest) {
@@ -446,32 +450,50 @@ async function run() {
                 ...mod.defaultParams(),
                 level: ${item.level},
                 trials: 1,
-                timeLimit: 1
+                timeLimit: 2
               };
+              let finished = false;
+              let driverInterval = null;
               let unmount = null;
-              unmount = mod.mount(scratch, params, (res) => {
+
+              const cleanup = () => {
+                if (driverInterval) clearInterval(driverInterval);
                 if (unmount) unmount();
-                scratch.remove();
+                if (scratch.parentNode) scratch.remove();
+              };
+
+              unmount = mod.mount(scratch, params, (res) => {
+                if (finished) return;
+                finished = true;
+                cleanup();
                 resolve({
                   score: res.score,
                   correctRatio: res.correctRatio,
-                  hasKeys: res.score !== undefined && res.correctRatio !== undefined
+                  hasKeys: res && res.score !== undefined && res.correctRatio !== undefined
                 });
               });
 
-              // Safety timeout: simulate finish if not finished in 4s
+              // Drive real DOM clicks so turn-based interactive games complete naturally
+              driverInterval = setInterval(() => {
+                if (finished) return;
+                const tile = scratch.querySelector('.memory-tile:not(.tile-correct):not(.tile-wrong)');
+                if (tile) tile.click();
+                const anaTile = scratch.querySelector('.anagram-rack .anagram-tile:not(.used)');
+                if (anaTile) anaTile.click();
+              }, 350);
+
               setTimeout(() => {
-                const { computeScore } = window.__levels || {};
-                if (scratch.parentNode) scratch.remove();
-                if (unmount) unmount();
-                resolve({ score: 50, correctRatio: 0.5, hasKeys: true });
-              }, 4000);
+                if (finished) return;
+                finished = true;
+                cleanup();
+                resolve({ timedOut: true, hasKeys: false });
+              }, 16000);
             });
           })()
         `);
 
-        if (gameRes.score < 0 || gameRes.score > 100) {
-          throw new Error(`Invalid score ${gameRes.score} for ${item.id} L${item.level}`);
+        if (gameRes.timedOut || !gameRes.hasKeys || gameRes.score < 0 || gameRes.score > 100) {
+          throw new Error(`Invalid full-game result for ${item.id} L${item.level}: ${JSON.stringify(gameRes)}`);
         }
         console.log(`  ✓ [PASS] Full game simulation for ${item.id} L${item.level} -> score: ${gameRes.score} ∈ [0, 100]`);
       }

@@ -1,12 +1,13 @@
-// PWA integration controller: Standalone detection, Smart Install Flow, 
-// Screen Wake Lock, Native Badging, History Back-Navigation, and Micro-Haptics.
-import { t, getLang } from './i18n.js';
+// PWA integration controller: Standalone detection, Smart Install Flow,
+// Screen Wake Lock, Native Badging, History Back-Navigation, Edge-Swipe & Bottom Sheet Drag Gestures.
+import { t } from './i18n.js';
 
 let deferredInstallPrompt = null;
 let wakeLockSentinel = null;
 let gameIsActiveGetter = null;
 let closeActiveModalCallback = null;
-let navigateHomeCallback = null;
+let hapticsInitialized = false;
+let gesturesInitialized = false;
 
 // 1. STANDALONE DETECTION
 export function isStandalone() {
@@ -34,15 +35,15 @@ export function triggerHaptic(type = 'tap') {
     } else if (type === 'error') {
       navigator.vibrate([30, 40, 30]);
     }
-  } catch (e) {
-    // Ignore unsupported vibration calls
-  }
+  } catch (e) {}
 }
 
-// Attach micro-haptics to interactive elements globally
 export function setupGlobalHaptics() {
+  if (hapticsInitialized) return;
+  hapticsInitialized = true;
   document.addEventListener('pointerdown', (e) => {
-    const target = e.target.closest('button, .btn, .tab-item, .game-card, .quick-card, [role="button"]');
+    if (!(e.target instanceof Element)) return;
+    const target = e.target.closest('button, .btn, .tab-item, .game-card, .home-game-card, .curated-workout-item, .theme-card, [role="button"]');
     if (target) {
       triggerHaptic('tap');
     }
@@ -59,9 +60,7 @@ export async function requestScreenWakeLock() {
     wakeLockSentinel.addEventListener('release', () => {
       wakeLockSentinel = null;
     });
-  } catch (err) {
-    // Wake Lock request failed (e.g. low battery, backgrounded)
-  }
+  } catch (err) {}
 }
 
 export function releaseScreenWakeLock() {
@@ -73,7 +72,6 @@ export function releaseScreenWakeLock() {
   }
 }
 
-// Handle page visibility for wake lock
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && gameIsActiveGetter && gameIsActiveGetter()) {
@@ -93,14 +91,11 @@ export async function syncAppBadge(pendingCount = 0) {
     } else {
       await navigator.clearAppBadge();
     }
-  } catch (e) {
-    // Badging API not supported or permissions denied
-  }
+  } catch (e) {}
 }
 
 // 5. SMART INSTALL PROMPT FLOW
 export function initInstallPrompt() {
-  // Catch Chromium / Android install prompt
   window.addEventListener('beforeinstallprompt', (e) => {
     e.preventDefault();
     deferredInstallPrompt = e;
@@ -109,13 +104,14 @@ export function initInstallPrompt() {
 
   window.addEventListener('appinstalled', () => {
     deferredInstallPrompt = null;
-    hideInstallBanner();
+    const banner = document.getElementById('pwa-install-banner');
+    if (banner) {
+      banner.classList.remove('active');
+      banner.remove();
+    }
     hideIOSGuideModal();
-    const installBanner = document.getElementById('pwa-install-banner');
-    if (installBanner) installBanner.remove();
   });
 
-  // If on iOS and not standalone, check if we should show prompt
   if (isIOS() && !isStandalone()) {
     setTimeout(() => {
       checkAndShowInstallBanner();
@@ -125,13 +121,10 @@ export function initInstallPrompt() {
 
 function checkAndShowInstallBanner() {
   if (isStandalone()) return;
-  
-  // Check if dismissed within the last 5 days
   const dismissedTime = localStorage.getItem('gonis_pwa_dismissed');
   if (dismissedTime && Date.now() - parseInt(dismissedTime, 10) < 5 * 24 * 60 * 60 * 1000) {
     return;
   }
-
   showInstallBanner();
 }
 
@@ -151,7 +144,7 @@ export function hideInstallBanner() {
   localStorage.setItem('gonis_pwa_dismissed', Date.now().toString());
 }
 
-export async function triggerInstall() {
+export async function triggerInstall(onFallbackNotify) {
   if (deferredInstallPrompt) {
     deferredInstallPrompt.prompt();
     const { outcome } = await deferredInstallPrompt.userChoice;
@@ -161,9 +154,8 @@ export async function triggerInstall() {
     }
   } else if (isIOS()) {
     showIOSGuideModal();
-  } else {
-    // Fallback for browsers without beforeinstallprompt
-    showIOSGuideModal();
+  } else if (onFallbackNotify) {
+    onFallbackNotify(t('pwa.browserMenuHint'));
   }
 }
 
@@ -192,28 +184,21 @@ export function pushViewHistory(viewId) {
 }
 
 export function initNativeHistory(handlers = {}) {
-  const { onNavigateHome, onShowAbortConfirm, isGameActive, closeAllModals } = handlers;
+  const { onNavigateToView, onShowAbortConfirm, isGameActive, closeAllModals } = handlers;
   gameIsActiveGetter = isGameActive;
   closeActiveModalCallback = closeAllModals;
-  navigateHomeCallback = onNavigateHome;
 
-  // Set initial state
   if (!history.state) {
     history.replaceState({ view: 'view-home' }, '', '#home');
   }
 
   window.addEventListener('popstate', (e) => {
-    // 1. If any modal is open, close it first and prevent further back jump
     if (closeActiveModalCallback && closeActiveModalCallback()) {
-      e.preventDefault();
-      // Keep state aligned
       history.pushState({ view: 'modal-closed' }, '', window.location.hash);
       return;
     }
 
-    // 2. If inside a game, popstate should trigger abort confirmation instead of abruptly leaving
     if (gameIsActiveGetter && gameIsActiveGetter()) {
-      e.preventDefault();
       if (onShowAbortConfirm) {
         onShowAbortConfirm();
       }
@@ -221,28 +206,117 @@ export function initNativeHistory(handlers = {}) {
       return;
     }
 
-    // 3. Otherwise navigate back to appropriate view or home
-    const targetView = (e.state && e.state.view) || 'view-home';
-    if (targetView === 'view-home' && onNavigateHome) {
-      onNavigateHome();
+    const targetView = (e.state && e.state.view && e.state.view !== 'modal-closed')
+      ? e.state.view
+      : 'view-home';
+
+    if (onNavigateToView) {
+      onNavigateToView(targetView);
     }
   });
 }
 
-// 7. INITIALIZE ALL PWA SUBSYSTEMS
+// 7. NATIVE MOBILE GESTURES (Bottom Sheet Swipe-Down + Edge-Swipe Back)
+export function setupBottomSheetDrag(sheetSelector, backdropEl, onDismiss) {
+  if (!backdropEl) return;
+  const sheet = sheetSelector ? backdropEl.querySelector(sheetSelector) : backdropEl.firstElementChild;
+  if (!sheet || sheet.dataset.dragBound === '1') return;
+  sheet.dataset.dragBound = '1';
+
+  let startY = 0;
+  let deltaY = 0;
+  let dragging = false;
+
+  sheet.addEventListener('touchstart', (e) => {
+    if (window.innerWidth > 640) return;
+    if (!backdropEl.classList.contains('active')) return;
+    // Only initiate drag when scrolled to top of sheet or grabbing handle/header
+    const isHandle = e.target instanceof Element && e.target.closest('.sheet-handle, .ios-guide-header, .preview-header');
+    if (sheet.scrollTop > 4 && !isHandle) return;
+    startY = e.touches[0].clientY;
+    deltaY = 0;
+    dragging = true;
+    sheet.style.transition = 'none';
+  }, { passive: true });
+
+  sheet.addEventListener('touchmove', (e) => {
+    if (!dragging) return;
+    const dy = e.touches[0].clientY - startY;
+    if (dy > 0) {
+      deltaY = dy;
+      sheet.style.transform = `translateY(${dy}px)`;
+    } else {
+      deltaY = 0;
+      sheet.style.transform = '';
+    }
+  }, { passive: true });
+
+  const endDrag = () => {
+    if (!dragging) return;
+    dragging = false;
+    sheet.style.transition = '';
+    if (deltaY > 90) {
+      sheet.style.transform = '';
+      if (onDismiss) onDismiss();
+    } else {
+      sheet.style.transform = '';
+    }
+    deltaY = 0;
+  };
+
+  sheet.addEventListener('touchend', endDrag, { passive: true });
+  sheet.addEventListener('touchcancel', endDrag, { passive: true });
+}
+
+export function initEdgeSwipeBack(onEdgeBack) {
+  if (gesturesInitialized || typeof document === 'undefined') return;
+  gesturesInitialized = true;
+
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+
+  document.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 1) return;
+    const x = e.touches[0].clientX;
+    if (x <= 26 && (!gameIsActiveGetter || !gameIsActiveGetter())) {
+      startX = x;
+      startY = e.touches[0].clientY;
+      tracking = true;
+    } else {
+      tracking = false;
+    }
+  }, { passive: true });
+
+  document.addEventListener('touchend', (e) => {
+    if (!tracking) return;
+    tracking = false;
+    const touch = e.changedTouches[0];
+    const dx = touch.clientX - startX;
+    const dy = Math.abs(touch.clientY - startY);
+    if (dx > 75 && dy < 60 && onEdgeBack) {
+      onEdgeBack();
+    }
+  }, { passive: true });
+}
+
+// 8. INITIALIZE ALL PWA SUBSYSTEMS
 export function initPWA(handlers = {}) {
   initInstallPrompt();
   setupGlobalHaptics();
   initNativeHistory(handlers);
+  if (handlers.onEdgeBack) {
+    initEdgeSwipeBack(handlers.onEdgeBack);
+  }
 
-  // Setup click listeners for install banner & iOS guide
   const bannerInstallBtn = document.getElementById('btn-pwa-banner-install');
   const bannerDismissBtn = document.getElementById('btn-pwa-banner-dismiss');
   const iosGuideCloseBtn = document.getElementById('btn-ios-guide-close');
+  const iosModal = document.getElementById('modal-ios-install');
 
   if (bannerInstallBtn) {
     bannerInstallBtn.addEventListener('click', () => {
-      triggerInstall();
+      triggerInstall(handlers.onInstallFallback);
     });
   }
 
@@ -256,5 +330,12 @@ export function initPWA(handlers = {}) {
     iosGuideCloseBtn.addEventListener('click', () => {
       hideIOSGuideModal();
     });
+  }
+
+  if (iosModal) {
+    iosModal.addEventListener('click', (e) => {
+      if (e.target === iosModal) hideIOSGuideModal();
+    });
+    setupBottomSheetDrag('.modal-ios-sheet', iosModal, hideIOSGuideModal);
   }
 }

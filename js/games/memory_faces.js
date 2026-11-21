@@ -1,5 +1,5 @@
 // Game 12: Memory Faces (სახე და სახელი — Cross-Modal Associative Memory)
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import {
   runCountdown,
   playTone,
@@ -12,7 +12,8 @@ import {
   showFloatingScore,
   triggerScreenShake,
   triggerHaptic,
-  triggerConfetti
+  triggerConfetti,
+  shuffleArray
 } from './base.js';
 import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
@@ -29,15 +30,32 @@ const GEORGIAN_NAMES = [
   'თინათინი', 'ზურა', 'სოფიო', 'ნიკოლოზი', 'ქეთევანი'
 ];
 
-const PROFESSIONS = [
+const GEORGIAN_PROFESSIONS = [
   'არქიტექტორი', 'მუსიკოსი', 'ექიმი', 'მხატვარი',
   'ინჟინერი', 'მასწავლებელი', 'მზარეული', 'ფოტოგრაფი',
   'მწერალი', 'ასტრონომი', 'იურისტი', 'ბიოლოგი'
 ];
 
-const CITIES = [
+const GEORGIAN_CITIES = [
   'თბილისი', 'ბათუმი', 'ქუთაისი', 'თელავი',
   'სიღნაღი', 'ბორჯომი', 'მესტია', 'გორი'
+];
+
+const ENGLISH_NAMES = [
+  'David', 'Nina', 'George', 'Anna', 'Lucas', 'Mary',
+  'Alex', 'Tamara', 'Eric', 'Clara', 'Daniel', 'Sophie',
+  'Nicholas', 'kate', 'Oliver', 'Elena'
+].map(s => s[0].toUpperCase() + s.slice(1));
+
+const ENGLISH_PROFESSIONS = [
+  'Architect', 'Musician', 'Doctor', 'Painter',
+  'Engineer', 'Teacher', 'Chef', 'Photographer',
+  'Writer', 'Astronomer', 'Lawyer', 'Biologist'
+];
+
+const ENGLISH_CITIES = [
+  'London', 'Paris', 'Tokyo', 'Rome',
+  'Vienna', 'Prague', 'Oslo', 'Lisbon'
 ];
 
 const SKIN_TONES = ['#fcd34d', '#fbcfe8', '#fed7aa', '#fde68a', '#e2e8f0', '#fdba74'];
@@ -45,6 +63,8 @@ const HAIR_COLORS = ['#1e293b', '#78350f', '#ca8a04', '#b91c1c', '#475569'];
 const HAIR_TYPES = ['short', 'wavy', 'bun', 'curly'];
 const EYE_COLORS = ['#1e293b', '#0284c7', '#15803d', '#92400e'];
 const SHIRT_COLORS = ['#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899', '#06b6d4'];
+
+let avatarClipUid = 0;
 
 function generateProceduralAvatar(isTwinOf = null) {
   if (isTwinOf) {
@@ -56,7 +76,7 @@ function generateProceduralAvatar(isTwinOf = null) {
       glasses: !isTwinOf.glasses,
       shirtColor: isTwinOf.shirtColor,
       mouthType: isTwinOf.mouthType,
-      hasBeard: isTwinOf.hasBeard
+      hasBeard: !isTwinOf.hasBeard
     };
   }
 
@@ -74,6 +94,7 @@ function generateProceduralAvatar(isTwinOf = null) {
 }
 
 function renderAvatarSvg(av, size = 88) {
+  const clipId = `avatar-clip-${++avatarClipUid}`;
   let hairPath = '';
   if (av.hairType === 'short') {
     hairPath = `<path d="M 24 44 C 24 20, 76 20, 76 44 C 70 32, 60 26, 50 26 C 40 26, 30 32, 24 44 Z" fill="${av.hairColor}" />`;
@@ -103,53 +124,40 @@ function renderAvatarSvg(av, size = 88) {
   return `
     <svg class="procedural-avatar-svg" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true">
       <defs>
-        <clipPath id="avatar-clip-${Math.random().toString(36).substring(2, 8)}">
-          <circle cx="50" cy="50" r="48" />
+        <clipPath id="${clipId}">
+          <circle cx="50" cy="50" r="47" />
         </clipPath>
       </defs>
-      <circle cx="50" cy="50" r="48" fill="var(--card, #1e293b)" stroke="var(--border, #334155)" stroke-width="2" />
-      <g>
-        <!-- Shoulders / Shirt -->
+      <circle cx="50" cy="50" r="48" fill="var(--card, #1e293b)" stroke="var(--border-color, #334155)" stroke-width="2" />
+      <g clip-path="url(#${clipId})">
         <path d="M 18 100 C 18 76, 82 76, 82 100 Z" fill="${av.shirtColor}" />
-        <!-- Neck -->
         <path d="M 40 64 L 40 76 L 60 76 L 60 64 Z" fill="${av.skinColor}" />
-        <!-- Head -->
         <circle cx="50" cy="46" r="26" fill="${av.skinColor}" />
-        <!-- Eyes -->
         <circle cx="40" cy="45" r="3.2" fill="${av.eyeColor}" />
         <circle cx="60" cy="45" r="3.2" fill="${av.eyeColor}" />
         <circle cx="41.2" cy="44" r="1.1" fill="#ffffff" />
         <circle cx="61.2" cy="44" r="1.1" fill="#ffffff" />
-        <!-- Eyebrows -->
         <path d="M 35 39 Q 40 37 45 39" stroke="${av.hairColor}" stroke-width="2" fill="none" stroke-linecap="round" />
         <path d="M 55 39 Q 60 37 65 39" stroke="${av.hairColor}" stroke-width="2" fill="none" stroke-linecap="round" />
-        <!-- Nose -->
         <path d="M 50 46 L 48 51 L 52 51" stroke="#ea580c" stroke-width="1.8" fill="none" stroke-linecap="round" stroke-linejoin="round" />
-        <!-- Mouth & Beard -->
         ${mouthSvg}
         ${beardSvg}
-        <!-- Glasses -->
         ${glassesSvg}
-        <!-- Hair -->
         ${hairPath}
       </g>
     </svg>
   `;
 }
 
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
-
 export function mount(root, params, onFinish) {
   const level = clampLevel(params.level);
   const cfg = getLevelConfig(id, level);
   const totalRounds = params.trials || (level <= 5 ? 3 : 4);
+  const isEn = getLang() === 'en';
+  const namePool = isEn ? ENGLISH_NAMES : GEORGIAN_NAMES;
+  const profPool = isEn ? ENGLISH_PROFESSIONS : GEORGIAN_PROFESSIONS;
+  const cityPool = isEn ? ENGLISH_CITIES : GEORGIAN_CITIES;
+
   let isCancelled = false;
   let activeTimeouts = [];
 
@@ -174,7 +182,8 @@ export function mount(root, params, onFinish) {
   const probeReactionTimes = [];
   let probeStartTime = 0;
   let probeActive = false;
-  let timerInterval = null;
+  let probeButtons = [];
+  let rafId = null;
 
   root.innerHTML = '';
   const container = document.createElement('div');
@@ -236,14 +245,40 @@ export function mount(root, params, onFinish) {
 
   root.appendChild(container);
 
+  function stopTimer() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
+  function startBarTimer(durationMs, isStillActive, onExpire) {
+    stopTimer();
+    const startMs = performance.now();
+    timerFill.style.width = '100%';
+    const tick = () => {
+      if (isCancelled || !isStillActive()) return;
+      const elapsed = performance.now() - startMs;
+      const rem = Math.max(0, 1 - (elapsed / durationMs));
+      timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
+      if (elapsed >= durationMs) {
+        rafId = null;
+        onExpire();
+      } else {
+        rafId = requestAnimationFrame(tick);
+      }
+    };
+    rafId = requestAnimationFrame(tick);
+  }
+
   let currentCohort = [];
   let probeQueue = [];
 
   function generateCohort() {
     const count = cfg.faceCount || 3;
-    const names = shuffle(GEORGIAN_NAMES).slice(0, count);
-    const profs = shuffle(PROFESSIONS).slice(0, count);
-    const cities = shuffle(CITIES).slice(0, count);
+    const names = shuffleArray(namePool).slice(0, count);
+    const profs = shuffleArray(profPool).slice(0, count);
+    const cities = shuffleArray(cityPool).slice(0, count);
 
     const cohort = [];
     for (let i = 0; i < count; i++) {
@@ -255,7 +290,14 @@ export function mount(root, params, onFinish) {
         do {
           avatar = generateProceduralAvatar();
           attempts++;
-        } while (attempts < 15 && cohort.some(c => c.avatar.hairColor === avatar.hairColor && c.avatar.shirtColor === avatar.shirtColor && c.avatar.hairType === avatar.hairType));
+        } while (
+          attempts < 15 &&
+          cohort.some(c =>
+            c.avatar.hairColor === avatar.hairColor &&
+            c.avatar.shirtColor === avatar.shirtColor &&
+            c.avatar.hairType === avatar.hairType
+          )
+        );
       }
 
       cohort.push({
@@ -270,6 +312,7 @@ export function mount(root, params, onFinish) {
   }
 
   function startRound() {
+    if (isCancelled) return;
     if (params.onProgress) {
       params.onProgress(currentRound + 1, totalRounds);
     }
@@ -277,7 +320,6 @@ export function mount(root, params, onFinish) {
     banner.textContent = t('gameplay.memorizeFaces');
     stageCard.className = 'mf-stage-card card study-phase';
 
-    // Render Study Grid
     const cardsHtml = currentCohort.map(person => {
       let detailsHtml = `<div class="mf-person-name">${person.name}</div>`;
       if (cfg.attributes.includes('profession')) {
@@ -297,43 +339,27 @@ export function mount(root, params, onFinish) {
 
     stageCard.innerHTML = `<div class="mf-study-grid">${cardsHtml}</div>`;
 
-    // Study countdown timer
     const studyMs = cfg.studyMs || 4000;
-    const startStudy = performance.now();
-    timerFill.style.width = '100%';
-
-    clearInterval(timerInterval);
-    timerInterval = setInterval(() => {
-      if (isCancelled) {
-        clearInterval(timerInterval);
-        return;
+    let studyActive = true;
+    startBarTimer(studyMs, () => studyActive, () => {
+      studyActive = false;
+      if (cfg.interference) {
+        runInterferenceTask();
+      } else {
+        startProbePhase();
       }
-      const elapsed = performance.now() - startStudy;
-      const rem = Math.max(0, 1 - (elapsed / studyMs));
-      timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
-
-      if (elapsed >= studyMs) {
-        clearInterval(timerInterval);
-        if (cfg.interference) {
-          runInterferenceTask();
-        } else {
-          startProbePhase();
-        }
-      }
-    }, 25);
+    });
   }
 
   function runInterferenceTask() {
+    if (isCancelled) return;
     stageCard.className = 'mf-stage-card card interference-phase';
-    banner.textContent = t('twists.faces.interference.title');
+    banner.textContent = t('memory_faces.mathCheck');
 
     const n1 = Math.floor(Math.random() * 8) + 3;
     const n2 = Math.floor(Math.random() * 8) + 2;
     const ans = n1 + n2;
-    const wrong1 = ans + 1;
-    const wrong2 = Math.max(1, ans - 1);
-    const wrong3 = ans + 2;
-    const choices = shuffle([ans, wrong1, wrong2, wrong3]);
+    const choices = shuffleArray([ans, ans + 1, Math.max(1, ans - 1), ans + 2]);
 
     stageCard.innerHTML = `
       <div class="mf-interference-box">
@@ -344,35 +370,40 @@ export function mount(root, params, onFinish) {
       </div>
     `;
 
-    let intDone = false;
-    let intTimer = null;
+    let intActive = true;
     const finishInterference = () => {
-      if (intDone || isCancelled) return;
-      intDone = true;
-      if (intTimer) {
-        clearTimeout(intTimer);
-        intTimer = null;
-      }
-      startProbePhase();
+      if (!intActive || isCancelled) return;
+      intActive = false;
+      stopTimer();
+      safeTimeout(startProbePhase, 260);
     };
 
-    const mathBtns = stageCard.querySelectorAll('.mf-interf-btn');
-    mathBtns.forEach(b => {
+    stageCard.querySelectorAll('.mf-interf-btn').forEach(b => {
       b.addEventListener('click', () => {
-        playTone(380, 0.08);
+        if (!intActive || isCancelled) return;
+        const ok = parseInt(b.dataset.val, 10) === ans;
+        if (ok) {
+          playTone(540, 'sine', 0.08);
+          b.classList.add('choice-correct');
+        } else {
+          playTone(220, 'sine', 0.1);
+          b.classList.add('choice-wrong');
+        }
         finishInterference();
       });
     });
 
-    intTimer = safeTimeout(finishInterference, 2800);
+    startBarTimer(2800, () => intActive, finishInterference);
   }
 
   function startProbePhase() {
-    probeQueue = shuffle([...currentCohort]);
+    if (isCancelled) return;
+    probeQueue = shuffleArray(currentCohort);
     runNextProbe();
   }
 
   function runNextProbe() {
+    if (isCancelled) return;
     if (probeQueue.length === 0) {
       currentRound++;
       if (currentRound < totalRounds) {
@@ -388,21 +419,18 @@ export function mount(root, params, onFinish) {
     probeActive = true;
     stageCard.className = 'mf-stage-card card probe-phase';
 
-    // Choose query type: name or profession or city
     let queryAttr = 'name';
     if (cfg.attributes.length > 1) {
       queryAttr = cfg.attributes[Math.floor(Math.random() * cfg.attributes.length)];
     }
 
     const isReverse = cfg.reverseProbe && Math.random() < 0.5;
-
     let probeHtml = '';
     let optionsHtml = '';
 
     if (isReverse) {
-      // Show Name/Profession, player picks matching Face among 4
-      banner.textContent = t('gameplay.whoIsThis');
-      const distractorAvatars = shuffle(
+      banner.textContent = t('memory_faces.askName');
+      const distractorAvatars = shuffleArray(
         currentCohort.filter(p => p.id !== targetPerson.id).map(p => p.avatar)
       ).slice(0, 3);
 
@@ -410,7 +438,7 @@ export function mount(root, params, onFinish) {
         distractorAvatars.push(generateProceduralAvatar());
       }
 
-      const allAvatarChoices = shuffle([
+      const allAvatarChoices = shuffleArray([
         { isCorrect: true, svg: renderAvatarSvg(targetPerson.avatar, 64) },
         ...distractorAvatars.map(av => ({ isCorrect: false, svg: renderAvatarSvg(av, 64) }))
       ]);
@@ -418,29 +446,33 @@ export function mount(root, params, onFinish) {
       probeHtml = `
         <div class="mf-probe-prompt-text">
           <strong>${targetPerson.name}</strong>
-          ${targetPerson.profession ? `<div class="mf-probe-subtext">${targetPerson.profession}</div>` : ''}
+          ${cfg.attributes.includes('profession') && targetPerson.profession ? `<div class="mf-probe-subtext">${targetPerson.profession}</div>` : ''}
+          ${cfg.attributes.includes('city') && targetPerson.city ? `<div class="mf-probe-subtext">${targetPerson.city}</div>` : ''}
         </div>
       `;
 
       optionsHtml = `
         <div class="mf-options-grid avatar-options">
           ${allAvatarChoices.map((c, i) => `
-            <button class="btn btn-secondary mf-option-avatar-btn" type="button" data-correct="${c.isCorrect}" data-idx="${i}">
+            <button class="btn btn-secondary mf-option-avatar-btn" type="button" data-correct="${c.isCorrect}" data-idx="${i}" aria-label="${targetPerson.name} ${i + 1}">
               ${c.svg}
             </button>
           `).join('')}
         </div>
       `;
     } else {
-      // Standard: Show Face, player picks Name / Attribute
-      banner.textContent = queryAttr === 'profession'
-        ? 'რა არის მისი პროფესია?'
-        : (queryAttr === 'city' ? 'რომელ ქალაქში ცხოვრობს?' : t('gameplay.whoIsThis'));
+      if (queryAttr === 'profession') {
+        banner.textContent = t('memory_faces.askProfession');
+      } else if (queryAttr === 'city') {
+        banner.textContent = t('memory_faces.askCity');
+      } else {
+        banner.textContent = t('memory_faces.askName');
+      }
 
-      let correctVal = targetPerson[queryAttr];
-      let pool = queryAttr === 'profession' ? PROFESSIONS : (queryAttr === 'city' ? CITIES : GEORGIAN_NAMES);
-      const distractors = shuffle(pool.filter(item => item !== correctVal)).slice(0, 3);
-      const allChoices = shuffle([correctVal, ...distractors]);
+      const correctVal = targetPerson[queryAttr];
+      const pool = queryAttr === 'profession' ? profPool : (queryAttr === 'city' ? cityPool : namePool);
+      const distractors = shuffleArray(pool.filter(item => item !== correctVal)).slice(0, 3);
+      const allChoices = shuffleArray([correctVal, ...distractors]);
 
       probeHtml = `
         <div class="mf-probe-avatar-wrap">
@@ -450,8 +482,8 @@ export function mount(root, params, onFinish) {
 
       optionsHtml = `
         <div class="mf-options-grid text-options">
-          ${allChoices.map(c => `
-            <button class="btn btn-secondary mf-option-btn" type="button" data-val="${c}" data-correct="${c === correctVal}">
+          ${allChoices.map((c, i) => `
+            <button class="btn btn-secondary mf-option-btn" type="button" data-val="${c}" data-correct="${c === correctVal}" data-idx="${i}">
               ${c}
             </button>
           `).join('')}
@@ -466,43 +498,25 @@ export function mount(root, params, onFinish) {
       </div>
     `;
 
-    // Attach click listener
-    const buttons = stageCard.querySelectorAll('.mf-option-btn, .mf-option-avatar-btn');
-    buttons.forEach(btn => {
+    probeButtons = Array.from(stageCard.querySelectorAll('.mf-option-btn, .mf-option-avatar-btn'));
+    probeButtons.forEach(btn => {
       btn.addEventListener('click', () => {
-        if (!probeActive) return;
-        const isCorrect = btn.dataset.correct === 'true';
-        handleProbeAnswer(isCorrect);
+        if (!probeActive || isCancelled) return;
+        handleProbeAnswer(btn.dataset.correct === 'true', btn);
       });
     });
 
-    // Probe timer
     const limitMs = cfg.probeLimitMs || 3000;
-    const startMs = performance.now();
-    probeStartTime = startMs;
-    timerFill.style.width = '100%';
-
-    clearInterval(timerInterval);
-    timerInterval = setInterval(() => {
-      if (!probeActive || isCancelled) {
-        clearInterval(timerInterval);
-        return;
-      }
-      const elapsed = performance.now() - startMs;
-      const rem = Math.max(0, 1 - (elapsed / limitMs));
-      timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
-
-      if (elapsed >= limitMs) {
-        clearInterval(timerInterval);
-        handleProbeAnswer(false, true);
-      }
-    }, 25);
+    probeStartTime = performance.now();
+    startBarTimer(limitMs, () => probeActive, () => {
+      handleProbeAnswer(false, null);
+    });
   }
 
-  function handleProbeAnswer(isCorrect, isTimeout = false) {
+  function handleProbeAnswer(isCorrect, clickedBtn) {
     if (!probeActive || isCancelled) return;
     probeActive = false;
-    clearInterval(timerInterval);
+    stopTimer();
 
     const rt = performance.now() - probeStartTime;
 
@@ -510,36 +524,54 @@ export function mount(root, params, onFinish) {
       correctProbes++;
       probeReactionTimes.push(rt);
       const res = tracker.registerHit(rt, cfg.probeLimitMs || 3000);
-      playCorrect();
+      playCorrect(res.combo);
       triggerHaptic('success');
+      if (clickedBtn) clickedBtn.classList.add('choice-correct');
       showFloatingScore(stageCard, `+${res.earned}`);
-      if (res.multiplier > 1 && res.combo % 3 === 0) {
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
       updateHUD(res.multiplier);
       stageCard.classList.add('correct-flash');
       safeTimeout(() => stageCard.classList.remove('correct-flash'), 250);
     } else {
-      const res = tracker.registerMiss();
+      tracker.registerMiss();
       playWrong();
       triggerHaptic('error');
       triggerScreenShake(stageCard);
+      if (clickedBtn) clickedBtn.classList.add('choice-wrong');
+      const correctBtn = probeButtons.find(b => b.dataset.correct === 'true');
+      if (correctBtn) correctBtn.classList.add('choice-hint');
       updateHUD(1);
       stageCard.classList.add('wrong-flash');
       safeTimeout(() => stageCard.classList.remove('wrong-flash'), 250);
     }
 
-    safeTimeout(runNextProbe, 350);
+    safeTimeout(runNextProbe, 380);
   }
 
+  function onKeyDown(e) {
+    if (!probeActive || isCancelled || e.repeat) return;
+    const keyNum = parseInt(e.key, 10);
+    if (keyNum >= 1 && keyNum <= probeButtons.length) {
+      e.preventDefault();
+      const btn = probeButtons[keyNum - 1];
+      if (btn) handleProbeAnswer(btn.dataset.correct === 'true', btn);
+    }
+  }
+  window.addEventListener('keydown', onKeyDown);
+
   function finishGame() {
-    clearInterval(timerInterval);
+    if (isCancelled) return;
+    probeActive = false;
+    stopTimer();
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalProbes > 0 ? (correctProbes / totalProbes) : 0;
-    const medianRtMs = calculateMedian(probeReactionTimes) || 1500;
-    const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 50)));
+    const medianRtMs = calculateMedian(probeReactionTimes);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 50))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -561,8 +593,9 @@ export function mount(root, params, onFinish) {
   return function unmount() {
     isCancelled = true;
     cancelCountdown();
-    clearInterval(timerInterval);
+    stopTimer();
     clearAllTimeouts();
+    window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';
   };
 }

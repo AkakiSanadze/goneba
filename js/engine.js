@@ -45,19 +45,25 @@ export function selectLevel(skill) {
   return Math.min(15, Math.max(1, maxLvl));
 }
 
-// Rating update: R' = R + K * (A - E) with K = 24
+// Dynamic Glicko-lite K factor based on Rating Deviation (rd)
+export function getDynamicK(rd = 200) {
+  const clampedRd = Math.min(350, Math.max(45, rd || 200));
+  return Math.round(16 + (clampedRd / 350) * 24);
+}
+
+// Rating update: R' = R + K(rd) * (A - E)
 // rd' = clamp(rd - 8 * (1 - |A - E|), 45, 350)
 export function updateRating(R, rd, level, correctRatio) {
   const A = Math.min(1, Math.max(0, correctRatio));
   const E = expectedScore(R, level);
-  const K = 24;
+  const K = getDynamicK(rd);
 
   const rawDelta = K * (A - E);
   const newR = Math.round(R + rawDelta);
   const deltaR = newR - R;
 
   const absDiff = Math.abs(A - E);
-  const newRd = Math.round(Math.min(350, Math.max(45, rd - 8 * (1 - absDiff))));
+  const newRd = Math.round(Math.min(350, Math.max(45, (rd || 200) - 8 * (1 - absDiff))));
 
   return {
     newRating: newR,
@@ -68,9 +74,12 @@ export function updateRating(R, rd, level, correctRatio) {
 }
 
 // Inactivity deviation growth: rd + 6 per full UTC day of inactivity
+// Returns { skill, changed } so callers only persist modified skills
 export function applyInactivityDecay(skill, nowUTC = getTodayUTC()) {
-  if (!skill) return skill;
-  const lastCheck = skill.lastInactivityCheckUTC || (skill.lastPlayedAt ? skill.lastPlayedAt.slice(0, 10) : null);
+  if (!skill) return { skill, changed: false };
+  const prevRd = skill.rd;
+  const prevCheck = skill.lastInactivityCheckUTC;
+  const lastCheck = prevCheck || (skill.lastPlayedAt ? skill.lastPlayedAt.slice(0, 10) : null);
 
   if (lastCheck) {
     const elapsedDays = daysBetweenUTC(lastCheck, nowUTC);
@@ -81,7 +90,8 @@ export function applyInactivityDecay(skill, nowUTC = getTodayUTC()) {
   }
 
   skill.lastInactivityCheckUTC = nowUTC;
-  return skill;
+  const changed = skill.rd !== prevRd || skill.lastInactivityCheckUTC !== prevCheck;
+  return { skill, changed };
 }
 
 // Simple deterministic hash for seed = dayUTC
@@ -119,7 +129,6 @@ export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
   const hash = hashDayString(dayUTC);
   const selectedGames = [];
 
-  // If there are unplayed domains, pick exactly 1 unplayed domain deterministically
   let unplayedPick = null;
   if (unplayed.length > 0) {
     const unplayedIndex = hash % unplayed.length;
@@ -136,14 +145,12 @@ export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
     if (unplayedPick) {
       selectedGames.push(unplayedPick);
     } else {
-      // All games have been played at least once: pick 5th rotating slot from remaining
       const remaining = played.slice(4).map(s => s.domain);
       const rotatingIndex = remaining.length > 0 ? (hash % remaining.length) : 0;
       const rotating = remaining.length > 0 ? remaining[rotatingIndex] : played[0].domain;
       selectedGames.push(rotating);
     }
   } else {
-    // Brand new user with fewer than 4 played games
     for (const p of played) {
       selectedGames.push(p.domain);
     }
@@ -151,12 +158,13 @@ export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
       selectedGames.push(unplayedPick);
     }
     let offset = 1;
-    while (selectedGames.length < 5 && selectedGames.length < domainsPool.length) {
+    while (selectedGames.length < 5 && selectedGames.length < domainsPool.length && unplayed.length > 0) {
       const candidate = unplayed[(hash + offset) % unplayed.length].domain;
       if (!selectedGames.includes(candidate)) {
         selectedGames.push(candidate);
       }
       offset++;
+      if (offset > unplayed.length * 2) break;
     }
   }
 
@@ -170,13 +178,13 @@ export function generateDailyPlan(skillsList, dayUTC = getTodayUTC()) {
 }
 
 // Streak Maintenance & Freeze logic
-// Freeze: if user misses a day and freezesLeft > 0, auto-consume freeze on open and keep streak
-// freezesLeft regenerates up to max 2, +1 per 7 completed days.
+// Freeze: if user has an active streak (current > 0), misses days, and freezesLeft >= missedDays,
+// auto-consume freeze(s) on open and preserve streak.
 export function checkAndApplyStreakFreeze(streak, todayUTC = getTodayUTC()) {
   let updated = false;
   let freezeConsumed = false;
 
-  if (!streak.lastDayUTC) {
+  if (!streak || !streak.lastDayUTC || !streak.current || streak.current <= 0) {
     return { streak, freezeConsumed, updated };
   }
 
@@ -184,7 +192,6 @@ export function checkAndApplyStreakFreeze(streak, todayUTC = getTodayUTC()) {
   const yesterday = getPreviousDayUTC(todayUTC);
 
   if (diff <= 1) {
-    // 0: completed today, 1: completed yesterday. Streak is safe!
     return { streak, freezeConsumed, updated };
   }
 
@@ -192,15 +199,12 @@ export function checkAndApplyStreakFreeze(streak, todayUTC = getTodayUTC()) {
 
   if (streak.freezesLeft && streak.freezesLeft >= missedDays) {
     streak.freezesLeft -= missedDays;
-    streak.lastDayUTC = yesterday; // Rescued by freeze
+    streak.lastDayUTC = yesterday;
     freezeConsumed = true;
     updated = true;
   } else {
-    // Streak expired
-    if (streak.current > 0) {
-      streak.current = 0;
-      updated = true;
-    }
+    streak.current = 0;
+    updated = true;
   }
 
   return { streak, freezeConsumed, updated };

@@ -23,7 +23,8 @@ export function defaultParams() {
   return { level: 1, trials: 3 };
 }
 
-// Maze cell structure: walls: { top, right, bottom, left }
+const LOGICAL_SIZE = 340;
+
 function generateMaze(gridSize) {
   const grid = [];
   for (let y = 0; y < gridSize; y++) {
@@ -39,7 +40,6 @@ function generateMaze(gridSize) {
     grid.push(row);
   }
 
-  // Recursive Backtracker algorithm
   const stack = [];
   const startCell = grid[0][0];
   startCell.visited = true;
@@ -48,7 +48,6 @@ function generateMaze(gridSize) {
   while (stack.length > 0) {
     const current = stack[stack.length - 1];
     const neighbors = [];
-
     const dirs = [
       { dx: 0, dy: -1, wall: 'top', opp: 'bottom' },
       { dx: 1, dy: 0, wall: 'right', opp: 'left' },
@@ -59,10 +58,8 @@ function generateMaze(gridSize) {
     for (const d of dirs) {
       const nx = current.x + d.dx;
       const ny = current.y + d.dy;
-      if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize) {
-        if (!grid[ny][nx].visited) {
-          neighbors.push({ cell: grid[ny][nx], wall: d.wall, opp: d.opp });
-        }
+      if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize && !grid[ny][nx].visited) {
+        neighbors.push({ cell: grid[ny][nx], wall: d.wall, opp: d.opp });
       }
     }
 
@@ -77,7 +74,6 @@ function generateMaze(gridSize) {
     }
   }
 
-  // Braid 15% of dead ends to provide multiple routing choices
   for (let y = 0; y < gridSize; y++) {
     for (let x = 0; x < gridSize; x++) {
       const c = grid[y][x];
@@ -97,18 +93,26 @@ function generateMaze(gridSize) {
   return grid;
 }
 
-// Shortest path length between two points using BFS
-function bfsDistance(grid, startX, startY, endX, endY) {
+function bfsPath(grid, startX, startY, endX, endY) {
   const gridSize = grid.length;
-  const queue = [{ x: startX, y: startY, dist: 0 }];
-  const visited = new Set();
-  visited.add(`${startX},${startY}`);
+  const queue = [{ x: startX, y: startY }];
+  const parent = new Map();
+  const visited = new Set([`${startX},${startY}`]);
 
   while (queue.length > 0) {
-    const { x, y, dist } = queue.shift();
-    if (x === endX && y === endY) return dist;
+    const curr = queue.shift();
+    if (curr.x === endX && curr.y === endY) {
+      const path = [];
+      let trace = `${endX},${endY}`;
+      while (trace) {
+        const [tx, ty] = trace.split(',').map(Number);
+        path.unshift({ x: tx, y: ty });
+        trace = parent.get(trace);
+      }
+      return path;
+    }
 
-    const cell = grid[y][x];
+    const cell = grid[curr.y][curr.x];
     const moves = [
       { dx: 0, dy: -1, can: !cell.walls.top },
       { dx: 1, dy: 0, can: !cell.walls.right },
@@ -118,17 +122,18 @@ function bfsDistance(grid, startX, startY, endX, endY) {
 
     for (const m of moves) {
       if (m.can) {
-        const nx = x + m.dx;
-        const ny = y + m.dy;
+        const nx = curr.x + m.dx;
+        const ny = curr.y + m.dy;
         const key = `${nx},${ny}`;
         if (nx >= 0 && nx < gridSize && ny >= 0 && ny < gridSize && !visited.has(key)) {
           visited.add(key);
-          queue.push({ x: nx, y: ny, dist: dist + 1 });
+          parent.set(key, `${curr.x},${curr.y}`);
+          queue.push({ x: nx, y: ny });
         }
       }
     }
   }
-  return (gridSize * 2); // Fallback
+  return [];
 }
 
 export function mount(root, params, onFinish) {
@@ -169,7 +174,11 @@ export function mount(root, params, onFinish) {
   let maxAllowedSteps = 20;
   let breadcrumbs = [];
   let hideWalls = false;
+  let invisTimer = null;
   let laserGateOpen = true;
+  let laserCell = null;
+  let laserInterval = null;
+  let chaser = null;
 
   root.innerHTML = '';
   const container = document.createElement('div');
@@ -214,22 +223,26 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Instruction banner
   const banner = document.createElement('div');
   banner.className = 'game-instruction-banner';
   banner.id = 'sp-banner';
   banner.textContent = t('gameplay.mazePrompt');
   container.appendChild(banner);
 
-  // Canvas container
+  // HiDPI Canvas container
   const canvasWrap = document.createElement('div');
   canvasWrap.className = 'sp-canvas-wrap card';
   const canvas = document.createElement('canvas');
-  canvas.width = 340;
-  canvas.height = 340;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = LOGICAL_SIZE * dpr;
+  canvas.height = LOGICAL_SIZE * dpr;
+  canvas.style.width = '100%';
+  canvas.style.maxWidth = `${LOGICAL_SIZE}px`;
+  canvas.style.aspectRatio = '1 / 1';
   canvasWrap.appendChild(canvas);
   container.appendChild(canvasWrap);
   const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
 
   // Controls D-Pad
   const dpadWrap = document.createElement('div');
@@ -248,14 +261,24 @@ export function mount(root, params, onFinish) {
 
   root.appendChild(container);
 
+  function stopRoundTimers() {
+    if (invisTimer) {
+      clearTimeout(invisTimer);
+      invisTimer = null;
+    }
+    if (laserInterval) {
+      clearInterval(laserInterval);
+      laserInterval = null;
+    }
+  }
+
   function placeCheckpoints(count) {
     const pts = [];
-    const used = new Set();
-    used.add('0,0');
-    used.add(`${gridSize - 1},${gridSize - 1}`);
+    const used = new Set(['0,0', `${gridSize - 1},${gridSize - 1}`]);
+    if (cfg.chaser) used.add(`${gridSize - 1},0`);
 
     let attempts = 0;
-    while (pts.length < count && attempts < 100) {
+    while (pts.length < count && attempts < 120) {
       attempts++;
       const rx = Math.floor(Math.random() * gridSize);
       const ry = Math.floor(Math.random() * gridSize);
@@ -269,10 +292,13 @@ export function mount(root, params, onFinish) {
   }
 
   function startRound() {
+    if (isCancelled) return;
+    stopRoundTimers();
     roundActive = true;
     if (params.onProgress) {
       params.onProgress(currentRound + 1, totalRounds);
     }
+
     grid = generateMaze(gridSize);
     player = { x: 0, y: 0 };
     exit = { x: gridSize - 1, y: gridSize - 1 };
@@ -280,27 +306,44 @@ export function mount(root, params, onFinish) {
     breadcrumbs = [{ x: 0, y: 0 }];
     currentCheckpointIndex = 0;
     hideWalls = false;
+    laserGateOpen = true;
+    laserCell = null;
+    chaser = cfg.chaser ? { x: gridSize - 1, y: 0 } : null;
 
     checkpoints = placeCheckpoints(cfg.checkpoints || 0);
 
-    // Calculate optimal steps visiting checkpoints then exit
     let optimalSteps = 0;
     let cx = 0, cy = 0;
+    let mainPath = [];
     for (const cp of checkpoints) {
-      optimalSteps += bfsDistance(grid, cx, cy, cp.x, cp.y);
+      const seg = bfsPath(grid, cx, cy, cp.x, cp.y);
+      mainPath = mainPath.concat(seg.slice(1));
+      optimalSteps += Math.max(0, seg.length - 1);
       cx = cp.x;
       cy = cp.y;
     }
-    optimalSteps += bfsDistance(grid, cx, cy, exit.x, exit.y);
+    const tailSeg = bfsPath(grid, cx, cy, exit.x, exit.y);
+    mainPath = mainPath.concat(tailSeg.slice(1));
+    optimalSteps += Math.max(0, tailSeg.length - 1);
 
     const buffer = cfg.stepBuffer !== undefined ? cfg.stepBuffer : 4;
     maxAllowedSteps = optimalSteps + buffer;
 
-    // Invisible walls preview twist
+    if (cfg.laserGate && mainPath.length >= 4) {
+      const gateNode = mainPath[Math.floor(mainPath.length * 0.55)];
+      laserCell = { x: gateNode.x, y: gateNode.y };
+      laserInterval = setInterval(() => {
+        if (!roundActive || isCancelled) return;
+        laserGateOpen = !laserGateOpen;
+        drawMaze();
+      }, 1500);
+    }
+
     if (cfg.invisibleWalls) {
       hideWalls = false;
-      banner.textContent = t('twists.maze.invisible.title') + ': ' + t('twists.maze.invisible.desc');
-      safeTimeout(() => {
+      banner.textContent = `${t('twists.maze.invisible.title')}: ${t('twists.maze.invisible.desc')}`;
+      invisTimer = safeTimeout(() => {
+        invisTimer = null;
         if (roundActive && !isCancelled) {
           hideWalls = true;
           drawMaze();
@@ -316,67 +359,67 @@ export function mount(root, params, onFinish) {
   }
 
   function drawMaze() {
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const cellSize = canvas.width / gridSize;
+    ctx.clearRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
+    const cellSize = LOGICAL_SIZE / gridSize;
 
-    // Background
     ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillRect(0, 0, LOGICAL_SIZE, LOGICAL_SIZE);
 
-    // Fog of war radius check
-    const fogActive = cfg.fog;
+    const fogActive = !!cfg.fog;
     const fogRadius = cfg.fogRadius || 1;
+    const showBreadcrumbs = Boolean(cfg.breadcrumb) || (!fogActive && !cfg.invisibleWalls && !cfg.laserGate && level <= 10);
 
-    // Draw Breadcrumbs
-    if (cfg.breadcrumb !== false) {
-      ctx.fillStyle = 'rgba(10, 132, 255, 0.2)';
+    if (showBreadcrumbs) {
+      ctx.fillStyle = cfg.breadcrumb ? 'rgba(250, 204, 21, 0.35)' : 'rgba(10, 132, 255, 0.22)';
       for (const bc of breadcrumbs) {
         ctx.beginPath();
-        ctx.arc((bc.x + 0.5) * cellSize, (bc.y + 0.5) * cellSize, cellSize * 0.18, 0, Math.PI * 2);
+        ctx.arc((bc.x + 0.5) * cellSize, (bc.y + 0.5) * cellSize, cellSize * (cfg.breadcrumb ? 0.22 : 0.16), 0, Math.PI * 2);
         ctx.fill();
       }
     }
 
-    // Draw Walls
     if (!hideWalls) {
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 3.5;
+      ctx.lineWidth = 3.2;
       ctx.lineCap = 'round';
 
       for (let y = 0; y < gridSize; y++) {
         for (let x = 0; x < gridSize; x++) {
-          if (fogActive) {
-            const dist = Math.abs(x - player.x) + Math.abs(y - player.y);
-            if (dist > fogRadius) continue;
-          }
+          if (fogActive && Math.abs(x - player.x) + Math.abs(y - player.y) > fogRadius) continue;
 
           const c = grid[y][x];
           const px = x * cellSize;
           const py = y * cellSize;
 
           ctx.beginPath();
-          if (c.walls.top) {
-            ctx.moveTo(px, py);
-            ctx.lineTo(px + cellSize, py);
-          }
-          if (c.walls.right) {
-            ctx.moveTo(px + cellSize, py);
-            ctx.lineTo(px + cellSize, py + cellSize);
-          }
-          if (c.walls.bottom) {
-            ctx.moveTo(px, py + cellSize);
-            ctx.lineTo(px + cellSize, py + cellSize);
-          }
-          if (c.walls.left) {
-            ctx.moveTo(px, py);
-            ctx.lineTo(px, py + cellSize);
-          }
+          if (c.walls.top) { ctx.moveTo(px, py); ctx.lineTo(px + cellSize, py); }
+          if (c.walls.right) { ctx.moveTo(px + cellSize, py); ctx.lineTo(px + cellSize, py + cellSize); }
+          if (c.walls.bottom) { ctx.moveTo(px, py + cellSize); ctx.lineTo(px + cellSize, py + cellSize); }
+          if (c.walls.left) { ctx.moveTo(px, py); ctx.lineTo(px, py + cellSize); }
           ctx.stroke();
         }
       }
     }
 
-    // Draw Checkpoints
+    // Laser Gate hazard tile
+    if (laserCell) {
+      const lx = laserCell.x * cellSize;
+      const ly = laserCell.y * cellSize;
+      ctx.fillStyle = laserGateOpen ? 'rgba(34, 197, 94, 0.16)' : 'rgba(239, 68, 68, 0.32)';
+      ctx.fillRect(lx + 3, ly + 3, cellSize - 6, cellSize - 6);
+      ctx.strokeStyle = laserGateOpen ? '#22c55e' : '#ef4444';
+      ctx.lineWidth = laserGateOpen ? 1.5 : 3;
+      ctx.setLineDash(laserGateOpen ? [4, 4] : []);
+      ctx.beginPath();
+      ctx.moveTo(lx + 4, ly + 4);
+      ctx.lineTo(lx + cellSize - 4, ly + cellSize - 4);
+      ctx.moveTo(lx + cellSize - 4, ly + 4);
+      ctx.lineTo(lx + 4, ly + cellSize - 4);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Checkpoints
     for (let i = 0; i < checkpoints.length; i++) {
       const cp = checkpoints[i];
       if (fogActive && Math.abs(cp.x - player.x) + Math.abs(cp.y - player.y) > fogRadius) continue;
@@ -403,7 +446,7 @@ export function mount(root, params, onFinish) {
       }
     }
 
-    // Draw Exit Portal
+    // Exit Portal
     const exX = (exit.x + 0.5) * cellSize;
     const exY = (exit.y + 0.5) * cellSize;
     if (!fogActive || Math.abs(exit.x - player.x) + Math.abs(exit.y - player.y) <= fogRadius) {
@@ -419,7 +462,20 @@ export function mount(root, params, onFinish) {
       ctx.fillText('⚑', exX, exY);
     }
 
-    // Draw Player Beacon
+    // Chaser Drone (Level 15)
+    if (chaser) {
+      const chX = (chaser.x + 0.5) * cellSize;
+      const chY = (chaser.y + 0.5) * cellSize;
+      ctx.fillStyle = '#ef4444';
+      ctx.beginPath();
+      ctx.arc(chX, chY, cellSize * 0.27, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#fecaca';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+    }
+
+    // Player Beacon
     const plX = (player.x + 0.5) * cellSize;
     const plY = (player.y + 0.5) * cellSize;
     ctx.shadowColor = '#0a84ff';
@@ -434,26 +490,21 @@ export function mount(root, params, onFinish) {
     ctx.arc(plX, plY, cellSize * 0.12, 0, Math.PI * 2);
     ctx.fill();
 
-    // Fog mask overlay outside radius
+    // Fog overlay outside radius
     if (fogActive) {
       for (let y = 0; y < gridSize; y++) {
         for (let x = 0; x < gridSize; x++) {
-          const dist = Math.abs(x - player.x) + Math.abs(y - player.y);
-          if (dist > fogRadius) {
+          if (Math.abs(x - player.x) + Math.abs(y - player.y) > fogRadius) {
             ctx.fillStyle = '#020617';
             ctx.fillRect(x * cellSize, y * cellSize, cellSize, cellSize);
           }
         }
       }
-      // Target directional beacon through fog
       const target = currentCheckpointIndex < checkpoints.length ? checkpoints[currentCheckpointIndex] : exit;
-      const tDist = Math.abs(target.x - player.x) + Math.abs(target.y - player.y);
-      if (tDist > fogRadius) {
-        const tx = (target.x + 0.5) * cellSize;
-        const ty = (target.y + 0.5) * cellSize;
+      if (Math.abs(target.x - player.x) + Math.abs(target.y - player.y) > fogRadius) {
         ctx.fillStyle = 'rgba(234, 179, 8, 0.4)';
         ctx.beginPath();
-        ctx.arc(tx, ty, cellSize * 0.25, 0, Math.PI * 2);
+        ctx.arc((target.x + 0.5) * cellSize, (target.y + 0.5) * cellSize, cellSize * 0.25, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -481,42 +532,55 @@ export function mount(root, params, onFinish) {
       else nx--;
     }
 
+    // Laser barrier check
+    if (!blocked && laserCell && !laserGateOpen && nx === laserCell.x && ny === laserCell.y) {
+      blocked = true;
+    }
+
     if (blocked) {
-      playTone(180, 0.05);
+      playTone(180, 'sine', 0.05);
       triggerHaptic('warning');
       return;
     }
 
-    // Valid move!
     player.x = nx;
     player.y = ny;
     stepsTaken++;
     breadcrumbs.push({ x: nx, y: ny });
-    playTone(480, 0.04);
+    playTone(480, 'sine', 0.04);
     updateHUD(tracker.getMultiplier());
 
-    // Check Checkpoint collision
     if (currentCheckpointIndex < checkpoints.length) {
       const targetCp = checkpoints[currentCheckpointIndex];
       if (targetCp.x === player.x && targetCp.y === player.y) {
         targetCp.collected = true;
         currentCheckpointIndex++;
-        playTone(660, 0.1);
+        playTone(660, 'sine', 0.1);
         triggerHaptic('success');
       }
     }
 
-    // Check Exit collision
-    if (player.x === exit.x && player.y === exit.y) {
-      const allCollected = currentCheckpointIndex >= checkpoints.length;
-      if (allCollected) {
-        handleRoundSuccess();
+    if (player.x === exit.x && player.y === exit.y && currentCheckpointIndex >= checkpoints.length) {
+      handleRoundSuccess();
+      return;
+    }
+
+    // Pursuer moves 1 step every 2 player moves
+    if (chaser && stepsTaken % 2 === 0) {
+      const chasePath = bfsPath(grid, chaser.x, chaser.y, player.x, player.y);
+      if (chasePath.length >= 2) {
+        chaser.x = chasePath[1].x;
+        chaser.y = chasePath[1].y;
+      }
+      if (chaser.x === player.x && chaser.y === player.y) {
+        drawMaze();
+        handleRoundFail();
         return;
       }
     }
 
-    // Check Step Quota
     if (stepsTaken >= maxAllowedSteps) {
+      drawMaze();
       handleRoundFail();
       return;
     }
@@ -526,16 +590,20 @@ export function mount(root, params, onFinish) {
 
   function handleRoundSuccess() {
     roundActive = false;
+    stopRoundTimers();
     roundsWon++;
     const duration = performance.now() - roundStartTime;
     roundDurations.push(duration);
 
     const stepsLeft = Math.max(0, maxAllowedSteps - stepsTaken);
     const res = tracker.registerHit(stepsTaken * 400, maxAllowedSteps * 400);
-    playCorrect();
+    const bonusPts = stepsLeft * 10;
+    tracker.score += bonusPts;
+
+    playCorrect(res.combo);
     triggerHaptic('success');
-    showFloatingScore(canvasWrap, `+${res.earned + stepsLeft * 10}`);
-    if (res.multiplier > 1 && res.combo % 3 === 0) {
+    showFloatingScore(canvasWrap, `+${res.earned + bonusPts}`);
+    if (res.milestoneReached) {
       playComboMilestone(res.multiplier);
     }
     updateHUD(res.multiplier);
@@ -551,7 +619,8 @@ export function mount(root, params, onFinish) {
 
   function handleRoundFail() {
     roundActive = false;
-    const res = tracker.registerMiss();
+    stopRoundTimers();
+    tracker.registerMiss();
     playWrong();
     triggerHaptic('heavy');
     triggerScreenShake(canvasWrap);
@@ -566,12 +635,16 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
+    if (isCancelled) return;
+    roundActive = false;
+    stopRoundTimers();
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalRounds > 0 ? (roundsWon / totalRounds) : 0;
-    const medianRtMs = calculateMedian(roundDurations) || 8000;
-    const speedBonus = Math.max(0, Math.min(20, Math.round((12000 - medianRtMs) / 300)));
+    const medianRtMs = calculateMedian(roundDurations);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((12000 - medianRtMs) / 300))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -588,12 +661,13 @@ export function mount(root, params, onFinish) {
 
   function onDpadClick(e) {
     const btn = e.target.closest('.sp-dpad-btn');
-    if (!btn || !roundActive) return;
+    if (!btn || !roundActive || isCancelled) return;
     move(btn.dataset.dir);
   }
 
   function onKeyDown(e) {
-    if (!roundActive) return;
+    if (!roundActive || isCancelled || e.repeat) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     const map = {
       ArrowUp: 'up',
       ArrowRight: 'right',
@@ -604,9 +678,9 @@ export function mount(root, params, onFinish) {
       s: 'down',
       a: 'left'
     };
-    if (map[e.key]) {
+    if (map[k]) {
       e.preventDefault();
-      move(map[e.key]);
+      move(map[k]);
     }
   }
 
@@ -619,7 +693,9 @@ export function mount(root, params, onFinish) {
 
   return function unmount() {
     isCancelled = true;
+    roundActive = false;
     cancelCountdown();
+    stopRoundTimers();
     clearAllTimeouts();
     dpadWrap.removeEventListener('click', onDpadClick);
     window.removeEventListener('keydown', onKeyDown);

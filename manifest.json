@@ -86,7 +86,7 @@
     {
       "name": "ყველა თამაში",
       "short_name": "თამაშები",
-      "description": "გახსენი 10-ვე კოგნიტური სავარჯიშო",
+      "description": "გახსენი 30-ვე კოგნიტური სავარჯიშო",
       "url": "./index.html?action=workouts",
       "icons": [
         {

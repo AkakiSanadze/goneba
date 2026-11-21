@@ -11,7 +11,8 @@ import {
   showFloatingScore,
   triggerScreenShake,
   triggerHaptic,
-  triggerConfetti
+  triggerConfetti,
+  shuffleArray
 } from './base.js';
 import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
@@ -34,19 +35,12 @@ const DIR_ROTATION = {
   'up-left': 315
 };
 
-const DIR_ARROWS = {
-  up: '↑',
-  right: '→',
-  down: '↓',
-  left: '←'
-};
-
-function createArrowSvg(dir, isTarget = false, customColor = null, isFlanker = false) {
+function createArrowSvg(dir, isTarget = false, customColor = null, iconSize = 32) {
   const rot = DIR_ROTATION[dir] !== undefined ? DIR_ROTATION[dir] : 0;
   const color = customColor || (isTarget ? 'var(--accent, #0a84ff)' : 'var(--tx, #ffffff)');
   return `
     <div class="flanker-item ${isTarget ? 'is-target' : 'is-flanker'}" style="transform: rotate(${rot}deg); color: ${color};" aria-hidden="true">
-      <svg viewBox="0 0 24 24" width="32" height="32" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <svg viewBox="0 0 24 24" width="${iconSize}" height="${iconSize}" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round">
         <line x1="12" y1="19" x2="12" y2="5"></line>
         <polyline points="5 12 12 5 19 12"></polyline>
       </svg>
@@ -82,7 +76,7 @@ export function mount(root, params, onFinish) {
   let trialStartTime = 0;
   let expectedDirection = null;
   let trialActive = false;
-  let timerInterval = null;
+  let rafId = null;
   let flashTimeout = null;
 
   root.innerHTML = '';
@@ -122,20 +116,17 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Instruction banner
   const banner = document.createElement('div');
   banner.className = 'game-instruction-banner';
   banner.id = 'vs-banner';
   banner.textContent = t('gameplay.visualSearchPrompt');
   container.appendChild(banner);
 
-  // Stimulus Display Area
   const displayBox = document.createElement('div');
   displayBox.className = 'vs-display-box card';
   displayBox.id = 'vs-display-box';
   container.appendChild(displayBox);
 
-  // Timer bar
   const timerTrack = document.createElement('div');
   timerTrack.className = 'game-timer-track';
   const timerFill = document.createElement('div');
@@ -143,7 +134,6 @@ export function mount(root, params, onFinish) {
   timerTrack.appendChild(timerFill);
   container.appendChild(timerTrack);
 
-  // Controls (D-Pad style or 4 directional buttons)
   const controlsBox = document.createElement('div');
   controlsBox.className = 'vs-controls-box';
   controlsBox.innerHTML = `
@@ -167,6 +157,13 @@ export function mount(root, params, onFinish) {
   container.appendChild(controlsBox);
   root.appendChild(container);
 
+  function stopTimer() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
   function pickRandom(arr) {
     return arr[Math.floor(Math.random() * arr.length)];
   }
@@ -175,7 +172,6 @@ export function mount(root, params, onFinish) {
     displayBox.innerHTML = '';
     const isFlockAmber = cfg.invertedRule && Math.random() < 0.5;
 
-    // Pick target direction
     const targetDir = pickRandom(DIRECTIONS);
     let flankerDir = targetDir;
 
@@ -186,30 +182,35 @@ export function mount(root, params, onFinish) {
       }
     }
 
-    // Determine expected direction
     if (isFlockAmber) {
       expectedDirection = flankerDir;
-      banner.textContent = t('twists.spotlight.inverted.title') + ': ' + t('twists.spotlight.inverted.desc');
+      banner.textContent = `${t('twists.spotlight.inverted.title')}: ${t('twists.spotlight.inverted.desc')}`;
     } else {
       expectedDirection = targetDir;
       banner.textContent = t('gameplay.visualSearchPrompt');
     }
 
     if (cfg.grid > 0) {
-      // Grid mode (peripheral search)
       const gridSize = cfg.grid;
+      const iconSize = gridSize >= 9 ? 22 : (gridSize >= 7 ? 26 : 30);
       displayBox.className = `vs-display-box card vs-grid-${gridSize}`;
       const totalCells = gridSize * gridSize;
-      const targetIndex = Math.floor(Math.random() * totalCells);
+      const indices = shuffleArray(Array.from({ length: totalCells }, (_, i) => i));
+      const targetIndex = indices[0];
+      const maxFlankers = Math.min(totalCells - 1, cfg.flankers || (totalCells - 1));
+      const flankerIndices = new Set(indices.slice(1, 1 + maxFlankers));
 
       const itemsHtml = [];
       for (let i = 0; i < totalCells; i++) {
         const isTarget = i === targetIndex;
-        let itemDir = isTarget ? targetDir : flankerDir;
+        if (!isTarget && !flankerIndices.has(i)) {
+          itemsHtml.push(`<div class="vs-grid-cell"></div>`);
+          continue;
+        }
 
+        let itemDir = isTarget ? targetDir : flankerDir;
         if (cfg.directions8 && !isTarget && Math.random() < 0.4) {
-          const d8 = ['up-right', 'down-right', 'down-left', 'up-left'];
-          itemDir = pickRandom(d8);
+          itemDir = pickRandom(['up-right', 'down-right', 'down-left', 'up-left']);
         }
 
         let customColor = null;
@@ -219,34 +220,25 @@ export function mount(root, params, onFinish) {
           customColor = '#ff9f0a';
         }
 
-        const arrowSvg = createArrowSvg(itemDir, isTarget, customColor, !isTarget);
         itemsHtml.push(`
           <div class="vs-grid-cell ${isTarget ? 'is-target-cell' : ''} ${cfg.moving ? 'vs-moving' : ''}">
-            ${arrowSvg}
+            ${createArrowSvg(itemDir, isTarget, customColor, iconSize)}
           </div>
         `);
       }
       displayBox.innerHTML = itemsHtml.join('');
     } else {
-      // Linear centered flanker mode (5 arrows)
       displayBox.className = 'vs-display-box card vs-linear-row';
       const itemsHtml = [];
-      const flankerCount = cfg.flankers || 4; // 2 left, 1 center, 2 right
+      const flankerCount = cfg.flankers || 4;
       const half = Math.floor(flankerCount / 2);
 
-      let customColor = null;
-      if (isFlockAmber) {
-        customColor = '#ff9f0a';
-      }
-
+      const baseColor = isFlockAmber ? '#ff9f0a' : null;
       for (let i = 0; i < flankerCount + 1; i++) {
         const isTarget = i === half;
         const dir = isTarget ? targetDir : flankerDir;
-        let itemColor = customColor;
-        if (cfg.colorCued) {
-          itemColor = isTarget ? '#34c759' : '#ff3b30';
-        }
-        itemsHtml.push(createArrowSvg(dir, isTarget, itemColor, !isTarget));
+        const itemColor = cfg.colorCued ? (isTarget ? '#34c759' : '#ff3b30') : baseColor;
+        itemsHtml.push(createArrowSvg(dir, isTarget, itemColor, 32));
       }
       displayBox.innerHTML = `
         <div class="flanker-row-wrap ${cfg.moving ? 'vs-moving' : ''}">
@@ -255,9 +247,10 @@ export function mount(root, params, onFinish) {
       `;
     }
 
-    // Flash twist
     if (cfg.flashOnly) {
+      if (flashTimeout) clearTimeout(flashTimeout);
       flashTimeout = safeTimeout(() => {
+        flashTimeout = null;
         if (trialActive && !isCancelled) {
           displayBox.innerHTML = '<div class="vs-flash-mask">?</div>';
         }
@@ -266,6 +259,7 @@ export function mount(root, params, onFinish) {
   }
 
   function startTrial() {
+    if (isCancelled) return;
     trialActive = true;
     if (params.onProgress) {
       params.onProgress(currentTrial + 1, totalTrials);
@@ -274,30 +268,26 @@ export function mount(root, params, onFinish) {
     trialStartTime = performance.now();
     timerFill.style.width = '100%';
 
-    const limitMs = cfg.limitMs;
-    const startMs = performance.now();
-
-    clearInterval(timerInterval);
-    timerInterval = setInterval(() => {
-      if (!trialActive || isCancelled) {
-        clearInterval(timerInterval);
-        return;
-      }
-      const elapsed = performance.now() - startMs;
+    const limitMs = cfg.limitMs || 1500;
+    stopTimer();
+    const tick = () => {
+      if (!trialActive || isCancelled) return;
+      const elapsed = performance.now() - trialStartTime;
       const rem = Math.max(0, 1 - (elapsed / limitMs));
       timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
-
       if (elapsed >= limitMs) {
-        clearInterval(timerInterval);
         handleAnswer(null, true);
+      } else {
+        rafId = requestAnimationFrame(tick);
       }
-    }, 25);
+    };
+    rafId = requestAnimationFrame(tick);
   }
 
   function handleAnswer(selectedDir, isTimeout = false) {
     if (!trialActive || isCancelled) return;
     trialActive = false;
-    clearInterval(timerInterval);
+    stopTimer();
     if (flashTimeout) {
       clearTimeout(flashTimeout);
       flashTimeout = null;
@@ -310,17 +300,17 @@ export function mount(root, params, onFinish) {
       correctCount++;
       reactionTimes.push(rt);
       const res = tracker.registerHit(rt, cfg.limitMs || 1500);
-      playCorrect();
+      playCorrect(res.combo);
       triggerHaptic('success');
       showFloatingScore(displayBox, `+${res.earned}`);
-      if (res.multiplier > 1 && res.combo % 3 === 0) {
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
       updateHUD(res.multiplier);
       displayBox.classList.add('correct-flash');
       safeTimeout(() => displayBox.classList.remove('correct-flash'), 250);
     } else {
-      const res = tracker.registerMiss();
+      tracker.registerMiss();
       playWrong();
       triggerHaptic('error');
       triggerScreenShake(displayBox);
@@ -338,13 +328,16 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
-    clearInterval(timerInterval);
+    if (isCancelled) return;
+    trialActive = false;
+    stopTimer();
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 1000;
-    const speedBonus = Math.max(0, Math.min(20, Math.round((1200 - medianRtMs) / 35)));
+    const medianRtMs = calculateMedian(reactionTimes);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((1200 - medianRtMs) / 35))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -361,13 +354,13 @@ export function mount(root, params, onFinish) {
 
   function onButtonClick(e) {
     const btn = e.target.closest('.vs-btn');
-    if (!btn || !trialActive) return;
-    const dir = btn.dataset.dir;
-    handleAnswer(dir);
+    if (!btn || !trialActive || isCancelled) return;
+    handleAnswer(btn.dataset.dir);
   }
 
   function onKeyDown(e) {
-    if (!trialActive) return;
+    if (!trialActive || isCancelled || e.repeat) return;
+    const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     const keyMap = {
       ArrowUp: 'up',
       ArrowRight: 'right',
@@ -378,9 +371,9 @@ export function mount(root, params, onFinish) {
       s: 'down',
       a: 'left'
     };
-    if (keyMap[e.key]) {
+    if (keyMap[k]) {
       e.preventDefault();
-      handleAnswer(keyMap[e.key]);
+      handleAnswer(keyMap[k]);
     }
   }
 
@@ -393,8 +386,13 @@ export function mount(root, params, onFinish) {
 
   return function unmount() {
     isCancelled = true;
+    trialActive = false;
     cancelCountdown();
-    clearInterval(timerInterval);
+    stopTimer();
+    if (flashTimeout) {
+      clearTimeout(flashTimeout);
+      flashTimeout = null;
+    }
     clearAllTimeouts();
     controlsBox.removeEventListener('click', onButtonClick);
     window.removeEventListener('keydown', onKeyDown);
