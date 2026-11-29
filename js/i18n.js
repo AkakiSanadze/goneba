@@ -606,7 +606,13 @@ export const catalogs = {
     'tower.undo': 'გაუქმება',
     'tower.reset': 'თავიდან',
 
-    'words.negationPrefix': 'არ ეკუთვნის:'
+    'words.negationPrefix': 'არ ეკუთვნის:',
+
+    'ui.new': 'ახალი',
+    'ui.gotIt': 'გავიგე',
+    'gameplay.visualSearchPrompt': 'მიუთითე მონიშნული ისრის მიმართულება',
+    'games.memory.title': 'მეხსიერების ბადე',
+    'games.speed.title': 'სვლა სიჩქარეზე'
   },
 
   en: {
@@ -1212,7 +1218,13 @@ export const catalogs = {
     'tower.undo': 'Undo',
     'tower.reset': 'Reset',
 
-    'words.negationPrefix': 'Does NOT belong to:'
+    'words.negationPrefix': 'Does NOT belong to:',
+
+    'ui.new': 'NEW',
+    'ui.gotIt': 'Got it',
+    'gameplay.visualSearchPrompt': 'Indicate the direction of the highlighted arrow',
+    'games.memory.title': 'Memory Grid',
+    'games.speed.title': 'Quick Tap'
   }
 };
 

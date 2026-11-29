@@ -6,6 +6,8 @@ let wakeLockSentinel = null;
 let gameIsActiveGetter = null;
 let closeActiveModalCallback = null;
 let installUnsupportedCallback = null;
+let hapticsInitialized = false;
+let gesturesInitialized = false;
 
 // 1. STANDALONE DETECTION
 export function isStandalone() {

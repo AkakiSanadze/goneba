@@ -1298,6 +1298,7 @@ const COGNITIVE_CLUSTERS = [
 ];
 
 function generateRadarSVG(skills) {
+  const isKa = getLang() === 'ka';
   const skillMap = new Map(skills.map(s => [s.domain, s]));
 
   const domainScores = COGNITIVE_CLUSTERS.map(d => {
