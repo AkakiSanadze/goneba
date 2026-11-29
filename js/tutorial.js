@@ -830,7 +830,7 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
       body.innerHTML = `
         <div class="tut-header">
           <span class="domain-tag">${t('domains.' + gameId) || gameId}</span>
-          <h2 class="tut-title">${title}</h2>
+          <h2 id="modal-tutorial-title" class="tut-title">${title}</h2>
           <div class="tut-dots">
             ${Array.from({ length: totalSteps }).map((_, i) => `
               <span class="tut-dot ${i === currentStep ? 'active' : (i < currentStep ? 'done' : '')}"></span>
@@ -884,7 +884,7 @@ export function openTutorial(gameId, onFinish, allowSkip = true) {
       body.innerHTML = `
         <div class="tut-header">
           <span class="domain-tag">${tagLabel}</span>
-          <h2 class="tut-title">${mainTitle}</h2>
+          <h2 id="modal-tutorial-title" class="tut-title">${mainTitle}</h2>
           <div class="tut-dots">
             ${Array.from({ length: totalSteps }).map((_, i) => `
               <span class="tut-dot ${i === currentStep ? 'active' : 'done'}"></span>

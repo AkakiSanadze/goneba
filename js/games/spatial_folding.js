@@ -2,7 +2,6 @@
 import { t } from '../i18n.js';
 import {
   runCountdown,
-  playTone,
   playCorrect,
   playWrong,
   playComboMilestone,

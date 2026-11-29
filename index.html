@@ -2,7 +2,7 @@
 <html lang="ka">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>გონების სავარჯიშო</title>
   
   <meta name="description" content="შენი გონება — შენს მოწყობილობაზე. უფასო, პირადი გონების სავარჯიშო ვებ-აპლიკაცია.">
@@ -79,7 +79,7 @@
     <section id="view-home" class="view active" aria-label="Home">
       <header class="home-topbar">
         <div class="topbar-left">
-          <span class="topbar-brand">გონება</span>
+          <span class="topbar-brand" data-i18n="app.shortName">გონება</span>
           <span class="topbar-date" id="home-date"></span>
         </div>
         <div class="topbar-status">
@@ -91,13 +91,13 @@
             <span class="freeze-icon" aria-hidden="true">❄️</span>
             <span id="home-freeze-count" class="freeze-number">1</span>
           </div>
-          <button id="btn-quick-sound" class="icon-btn-quick" type="button" aria-label="ხმა" title="ხმა">
+          <button id="btn-quick-sound" class="icon-btn-quick" type="button" data-i18n-aria="ui.quickSound" aria-label="ხმა" title="ხმა">
             <span id="quick-sound-icon">🔊</span>
           </button>
-          <button id="btn-quick-theme" class="icon-btn-quick theme-btn" type="button" aria-label="თემა" title="თემა">
+          <button id="btn-quick-theme" class="icon-btn-quick theme-btn" type="button" data-i18n-aria="ui.quickTheme" aria-label="თემა" title="თემა">
             <span id="quick-theme-icon">🎨</span>
           </button>
-          <button id="btn-quick-lang" class="icon-btn-quick lang-btn" type="button" aria-label="ენა" title="ენა">
+          <button id="btn-quick-lang" class="icon-btn-quick lang-btn" type="button" data-i18n-aria="ui.quickLang" aria-label="ენა" title="ენა">
             <span id="quick-lang-label">GE</span>
           </button>
         </div>
@@ -124,7 +124,7 @@
           <h1 id="game-header-title" class="game-nav-title"></h1>
         </div>
         <div class="game-topbar-right">
-          <button id="btn-game-tutorial" class="icon-btn-help" type="button" aria-label="ინსტრუქცია" title="ინსტრუქცია">
+          <button id="btn-game-tutorial" class="icon-btn-help" type="button" data-i18n-aria="ui.tutorial" aria-label="ინსტრუქცია" title="ინსტრუქცია">
             <span aria-hidden="true">?</span>
           </button>
           <div id="game-header-progress" class="game-meta-progress" aria-live="polite"></div>
@@ -203,7 +203,7 @@
     <!-- GAME PREVIEW MODAL -->
     <div id="modal-game-preview" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-preview-title">
       <div class="modal-dialog card game-preview-dialog">
-        <button id="btn-close-game-preview" class="modal-close-btn" type="button" aria-label="Close">✕</button>
+        <button id="btn-close-game-preview" class="modal-close-btn" type="button" data-i18n-aria="ui.close" aria-label="Close">✕</button>
         <div class="preview-header">
           <div id="modal-preview-visual" class="modal-preview-visual"></div>
           <span id="modal-preview-domain" class="domain-tag"></span>
@@ -238,7 +238,7 @@
     <!-- GAME TUTORIAL MODAL -->
     <div id="modal-game-tutorial" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-tutorial-title">
       <div class="modal-dialog card game-tutorial-dialog">
-        <button id="btn-close-game-tutorial" class="modal-close-btn" type="button" aria-label="Close">✕</button>
+        <button id="btn-close-game-tutorial" class="modal-close-btn" type="button" data-i18n-aria="ui.close" aria-label="Close">✕</button>
         <div id="modal-tutorial-body" class="tutorial-body"></div>
       </div>
     </div>
@@ -277,7 +277,7 @@
       </div>
       <div class="pwa-banner-actions">
         <button id="btn-pwa-banner-install" class="pwa-btn-install" type="button" data-i18n="pwa.installBtn">დაყენება</button>
-        <button id="btn-pwa-banner-dismiss" class="pwa-btn-dismiss" type="button" aria-label="დახურვა">✕</button>
+        <button id="btn-pwa-banner-dismiss" class="pwa-btn-dismiss" type="button" data-i18n-aria="ui.close" aria-label="დახურვა">✕</button>
       </div>
     </aside>
 

@@ -3,8 +3,6 @@ import { t } from '../i18n.js';
 import {
   runCountdown,
   playTone,
-  playCorrect,
-  playWrong,
   playComboMilestone,
   playComplete,
   calculateMedian,
@@ -45,7 +43,7 @@ export function mount(root, params, onFinish) {
   }
 
   const tracker = new ScoreTracker(100);
-  let bpm = cfg.bpm || 90;
+  let bpm = cfg.bpm || cfg.bpmStart || 90;
   let intervalMs = (60 / bpm) * 1000;
   const windowMs = cfg.windowMs || 80;
 

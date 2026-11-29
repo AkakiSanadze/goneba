@@ -5,6 +5,7 @@ const STORAGE_KEY = 'gonis_lang';
 export const catalogs = {
   ka: {
     'app.name': 'გონების სავარჯიშო',
+    'app.shortName': 'გონება',
     'tagline': 'შენი გონება — შენს მოწყობილობაზე',
     'intro.p1': 'ყოველდღიური 5-წუთიანი ვარჯიში მეხსიერების, ყურადღების, სიჩქარის, ლოგიკისა და სივრცითი აღქმისთვის. უფასოდ, რეგისტრაციის გარეშე.',
     'intro.p2': 'შენი შედეგები მხოლოდ შენს მოწყობილობაზე ინახება — არავითარი ანგარიში, არავითარი თვალყური.',
@@ -161,7 +162,6 @@ export const catalogs = {
     'games.desc.pasat': 'შეაჯამე ყოველი ახალი ციფრი უშუალოდ წინა ციფრთან რიტმში',
     'games.desc.simon': 'დაიმახსოვრე ფერადი ბგერების თანმიმდევრობა და გაიმეორე უშეცდომოდ',
 
-    'gameplay.visualSearchPrompt': 'მიუთითე ცენტრალური ისრის მიმართულება',
     'gameplay.memorizeFaces': 'დაიმახსოვრე სახეები და მათი მონაცემები',
     'gameplay.whoIsThis': 'ვინ არის ეს პერსონაჟი?',
     'gameplay.inhibitionGo': 'შეეხე (Space)',
@@ -219,6 +219,10 @@ export const catalogs = {
     'ui.close': 'დახურვა',
     'ui.levels': 'დონეები',
     'ui.back': 'უკან',
+    'ui.tutorial': 'ინსტრუქცია',
+    'ui.quickSound': 'ხმა',
+    'ui.quickTheme': 'თემა',
+    'ui.quickLang': 'ენა',
 
     'tiers.beginner': 'დამწყები',
     'tiers.advanced': 'მოწინავე',
@@ -227,6 +231,7 @@ export const catalogs = {
     'levelMap.title': 'დონეების რუკა',
     'levelMap.recommended': '▶ რეკომენდებული დონე',
     'levelMap.lockedToast': 'გახსნისთვის წინა დონეზე მიიღე ⭐⭐',
+    'levelMap.lockedLabel': 'ჩაკეტილია',
 
     'result.score': 'ქულა',
     'result.correct': 'სიზუსტე',
@@ -239,6 +244,7 @@ export const catalogs = {
     'result.nextDailyGame': 'შემდეგი თამაში',
     'result.dailyProgress': 'დღევანდელი ვარჯიში: {completed} / {total}',
     'result.dailyComplete': '🎉 დღევანდელი ვარჯიში დასრულებულია!',
+    'result.curatedComplete': '🎉 თემატური ვარჯიში დასრულებულია!',
     'result.levelMap': 'დონეების რუკა',
     'result.stars': 'ვარსკვლავები',
 
@@ -251,7 +257,7 @@ export const catalogs = {
     'stats.currentStreak': 'მიმდინარე სერია',
     'stats.history': 'ბოლო 20 სესიის დინამიკა',
     'stats.radarTitle': 'კოგნიტური პროფილი',
-    'stats.radarSubtitle': 'შენი უნარების ბალანსი 6 სფეროში',
+    'stats.radarSubtitle': 'შენი უნარების ბალანსი 5 სფეროში',
     'stats.heatmapTitle': 'აქტივობის კალენდარი (28 დღე)',
     'stats.heatmapSubtitle': 'ყოველდღიური ვარჯიშის ინტენსივობა',
     'stats.badgesTitle': 'მიღწევები და მედლები',
@@ -310,6 +316,7 @@ export const catalogs = {
     'pwa.installDesc': 'ნამდვილი აპლიკაციის გამოცდილება — ოფლაინ მუშაობა, სრული ეკრანი და სწრაფი წვდომა.',
     'pwa.installBtn': 'აპლიკაციის დაყენება',
     'pwa.installLater': 'მოგვიანებით',
+    'pwa.installUnsupported': 'დაყენება შესაძლებელია ბრაუზერის მენიუდან (Add to Home Screen)',
     'pwa.iosGuideTitle': 'როგორ დავაყენოთ iPhone-ზე',
     'pwa.iosStep1': 'დააჭირეთ „გაზიარების“ (Share) ღილაკს Safari-ს ქვედა ზოლში',
     'pwa.iosStep2': 'მენიუში ჩამოსქროლეთ და აირჩიეთ „Add to Home Screen“ (ეკრანზე დამატება)',
@@ -421,8 +428,6 @@ export const catalogs = {
     'twists.words.blitz.title': 'სემანტიკური ბლიცი',
     'twists.words.blitz.desc': 'მაღალი სისწრაფე და რთული, მრავალმნიშვნელოვანი ქართული სიტყვები.',
 
-    'twists.flow.dual.title': 'ორმაგი ბურთულები',
-    'twists.flow.dual.desc': 'ორფეროვანი ნაკადები და გაორმაგებული გადართვის სიზუსტე.',
     'twists.flow.surge.title': 'სიჩქარის ტალღა',
     'twists.flow.surge.desc': 'დინების სიჩქარე მოულოდნელად ორმაგდება. იმოქმედე წინასწარ!',
     'twists.flow.master.title': 'გადაბმული გადასართველი',
@@ -437,10 +442,6 @@ export const catalogs = {
 
     'twists.folding.diagonal.title': 'დიაგონალური კეცვა',
     'twists.folding.diagonal.desc': 'ფურცელი იკეცება დიაგონალზე, რაც ქმნის სამკუთხა სიმეტრიას.',
-    'twists.folding.corner.title': 'კუთხის ამოჭრა',
-    'twists.folding.corner.desc': 'ხვრელის გარდა ამოჭრილია კიდე. წარმოიდგინე გაშლილი ჭრილი.',
-    'twists.folding.master.title': 'ფიგურული ნახვრეტები',
-    'twists.folding.master.desc': '3 რთული კეცვა და ფორმიანი ნახვრეტები (რომბი/ვარსკვლავი).',
 
     'twists.priority.linked.title': 'დაკავშირებული მილები',
     'twists.priority.linked.desc': 'ერთი მაჩვენებლის განმუხტვა ოდნავ ზრდის მეორის წნევას!',
@@ -449,15 +450,9 @@ export const catalogs = {
     'twists.priority.chaos.title': 'ქაოსის რეჟიმი',
     'twists.priority.chaos.desc': 'მაქსიმალური წნევის რყევები. ოდნავი გადაცდომაც იწვევს მარცხს!',
 
-    'twists.tower.preplan.title': 'წინასწარი დაგეგმვა',
-    'twists.tower.preplan.desc': 'დაფიქრდი სვლებზე 5 წამით სანამ გადაადგილებას დაიწყებ.',
     'twists.tower.blind.title': 'ბრმა სვლები',
     'twists.tower.blind.desc': 'სამიზნე კოშკი 3 წამში ქრება — ააწყვე მეხსიერებით!',
-    'twists.tower.master.title': 'ოსტატის კოშკი',
-    'twists.tower.master.desc': 'მინიმალური სვლები და შეზღუდული დრო!',
 
-    'twists.raven.dual.title': 'ორმაგი წესი',
-    'twists.raven.dual.desc': 'ორი დამოუკიდებელი ტრანსფორმაცია ერთდროულად!',
     'twists.raven.distractor.title': 'მაცდური ვარიანტები',
     'twists.raven.distractor.desc': 'ვარიანტები ძალიან ჰგავს ერთმანეთს, დააკვირდი დეტალებს!',
     'twists.raven.master.title': 'ოსტატის მატრიცა',
@@ -470,12 +465,10 @@ export const catalogs = {
     'twists.mot.master.title': 'ოსტატის თვალთვალი',
     'twists.mot.master.desc': 'მაღალი სიჩქარე, 7 სამიზნე და ზოლები ერთად!',
 
-    'twists.code.blank.title': 'ცარიელი უჯრა',
-    'twists.code.blank.desc': 'კოდში შეიძლება ცარიელი პოზიციაც იყოს!',
     'twists.code.lie.title': 'ტყუილი მინიშნება',
     'twists.code.lie.desc': 'ერთი მინიშნება ტყუის! გამოიყენე გამორიცხვის მეთოდი.',
     'twists.code.master.title': 'ოსტატის კოდი',
-    'twists.code.master.desc': 'გრძელი კოდი, 8 ფერი და მკაცრი ლიმიტი!',
+    'twists.code.master.desc': '6 უჯრა, 8 ფერი და განმეორებითი ფერები!',
 
     'twists.ospan.neg.title': 'უარყოფითი რიცხვები',
     'twists.ospan.neg.desc': 'განტოლებები შეიცავს უარყოფით რიცხვებსა და ფრჩხილებს!',
@@ -490,11 +483,6 @@ export const catalogs = {
     'twists.syllogism.branch.desc': 'რამდენიმე პარალელური პირობა და შედარება!',
     'twists.syllogism.master.title': 'ოსტატის სილოგიზმი',
     'twists.syllogism.master.desc': '5 ელემენტიანი ჯაჭვი და დროის მკაცრი ლიმიტი!',
-
-    'twists.set.hyper.title': 'ჰიპერ სამეული',
-    'twists.set.hyper.desc': 'დაემატა მე-5 ნიშანი: ბარათის ჩარჩო!',
-    'twists.set.master.title': 'ორმაგი სამეული',
-    'twists.set.master.desc': 'იპოვე 2 გადაუფარავი სამეული ერთ ბადეზე!',
 
     'twists.cube.rolling.title': 'კუბის გორება',
     'twists.cube.rolling.desc': 'წარმოიდგინე კუბის გადაგორება და ამოიცანი ზედა წახნაგი!',
@@ -519,8 +507,6 @@ export const catalogs = {
 
     'twists.raven.xor.title': 'XOR ზედდება',
     'twists.raven.xor.desc': 'ფიგურები ერთიანდება XOR წესით: მხოლოდ ის ხაზები რჩება, რომლებიც ზუსტად ერთ უჯრაშია!',
-    'twists.ospan.symmetry.title': 'სიმეტრიის შემოწმება',
-    'twists.ospan.symmetry.desc': 'მათემატიკის ნაცვლად შეამოწმე გამოსახულების ვერტიკალური სიმეტრია!',
     'twists.ospan.backward.title': 'უკუმიმდევრობა',
     'twists.ospan.backward.desc': 'დამახსოვრებული ასოები გაიხსენე ბოლოდან პირველისკენ!',
     'twists.syllo.categorical.title': 'კატეგორიული სილოგიზმი',
@@ -529,8 +515,6 @@ export const catalogs = {
     'twists.syllo.belief.desc': 'დაეყრდენი მკაცრ ფორმალურ ლოგიკას და არა ყოველდღიურ ინტუიციას!',
     'twists.syllo.master.title': 'ოსტატის სილოგიზმი',
     'twists.syllo.master.desc': 'მრავალგანზომილებიანი ლოგიკური ჯაჭვი და დროის მკაცრი ლიმიტი!',
-    'twists.set.count.title': 'ყველა სეტის დათვლა',
-    'twists.set.count.desc': 'იპოვე და დაითვალე რამდენი ვალიდური სეტია დაფაზე!',
 
     'ui.loading': 'იტვირთება...',
     'common.round': 'რაუნდი {current} / {total}',
@@ -599,6 +583,7 @@ export const catalogs = {
   },
   en: {
     'app.name': 'Mind Gym',
+    'app.shortName': 'Mind Gym',
     'tagline': 'Your mind, your device',
     'intro.p1': 'A daily 5-minute workout for memory, attention, speed, logic and spatial skills. Free, no sign-up.',
     'intro.p2': 'Your results stay on your device only — no account, no tracking.',
@@ -755,7 +740,6 @@ export const catalogs = {
     'games.desc.pasat': 'Continuously add each newly presented digit to the immediately preceding one',
     'games.desc.simon': 'Memorize melodic audio-visual sequences and reproduce them',
 
-    'gameplay.visualSearchPrompt': 'Report direction of target arrow',
     'gameplay.memorizeFaces': 'Memorize the faces and attributes',
     'gameplay.whoIsThis': 'Who is this person?',
     'gameplay.inhibitionGo': 'Tap (Space)',
@@ -813,6 +797,10 @@ export const catalogs = {
     'ui.close': 'Close',
     'ui.levels': 'Levels',
     'ui.back': 'Back',
+    'ui.tutorial': 'Instructions',
+    'ui.quickSound': 'Sound',
+    'ui.quickTheme': 'Theme',
+    'ui.quickLang': 'Language',
 
     'tiers.beginner': 'Beginner',
     'tiers.advanced': 'Advanced',
@@ -821,6 +809,7 @@ export const catalogs = {
     'levelMap.title': 'Level Map',
     'levelMap.recommended': '▶ Recommended Level',
     'levelMap.lockedToast': 'Get ⭐⭐ on the previous level',
+    'levelMap.lockedLabel': 'Locked',
 
     'result.score': 'Score',
     'result.correct': 'Accuracy',
@@ -833,6 +822,7 @@ export const catalogs = {
     'result.nextDailyGame': 'Next Game',
     'result.dailyProgress': "Today's workout: {completed} / {total}",
     'result.dailyComplete': "🎉 Today's workout completed!",
+    'result.curatedComplete': '🎉 Curated workout completed!',
     'result.levelMap': 'Level Map',
     'result.stars': 'Stars',
 
@@ -845,7 +835,7 @@ export const catalogs = {
     'stats.currentStreak': 'Current streak',
     'stats.history': 'Last 20 sessions trend',
     'stats.radarTitle': 'Cognitive Profile',
-    'stats.radarSubtitle': 'Balance of your cognitive domains',
+    'stats.radarSubtitle': 'Balance of your cognitive domains across 5 clusters',
     'stats.heatmapTitle': 'Activity Calendar (28 Days)',
     'stats.heatmapSubtitle': 'Daily training consistency',
     'stats.badgesTitle': 'Achievements & Badges',
@@ -904,6 +894,7 @@ export const catalogs = {
     'pwa.installDesc': 'Real native app experience — offline mode, full screen, and fast access.',
     'pwa.installBtn': 'Install App',
     'pwa.installLater': 'Later',
+    'pwa.installUnsupported': 'Install from your browser menu (Add to Home Screen)',
     'pwa.iosGuideTitle': 'How to install on iPhone',
     'pwa.iosStep1': 'Tap the "Share" button in Safari’s bottom bar',
     'pwa.iosStep2': 'Scroll down and select "Add to Home Screen"',
@@ -1015,8 +1006,6 @@ export const catalogs = {
     'twists.words.blitz.title': 'Semantic Blitz',
     'twists.words.blitz.desc': 'High-speed stream with nuanced, advanced Georgian terms.',
 
-    'twists.flow.dual.title': 'Dual Droplets',
-    'twists.flow.dual.desc': 'Two-toned marbles requiring synchronized route decisions.',
     'twists.flow.surge.title': 'Gravity Surge',
     'twists.flow.surge.desc': 'Flow velocity suddenly spikes. Think ahead and react early!',
     'twists.flow.master.title': 'Coupled Gates',
@@ -1031,10 +1020,6 @@ export const catalogs = {
 
     'twists.folding.diagonal.title': 'Diagonal Fold',
     'twists.folding.diagonal.desc': 'Paper is folded diagonally, creating triangular symmetry.',
-    'twists.folding.corner.title': 'Corner Cutout',
-    'twists.folding.corner.desc': 'In addition to holes, an edge corner is notched.',
-    'twists.folding.master.title': 'Shaped Punches',
-    'twists.folding.master.desc': '3 complex folds with shaped punches (diamonds & stars).',
 
     'twists.priority.linked.title': 'Linked Gauges',
     'twists.priority.linked.desc': 'Venting one gauge slightly increases pressure in another!',
@@ -1043,15 +1028,9 @@ export const catalogs = {
     'twists.priority.chaos.title': 'Chaos Surges',
     'twists.priority.chaos.desc': 'Maximum volatility and sudden surges. Zero tolerance for leakage!',
 
-    'twists.tower.preplan.title': 'Pre-planning',
-    'twists.tower.preplan.desc': 'Plan your sequence of moves for 5 seconds before touching any ball.',
     'twists.tower.blind.title': 'Blind Target',
     'twists.tower.blind.desc': 'The target tower vanishes after 3 seconds — rebuild it from memory!',
-    'twists.tower.master.title': 'Master Tower',
-    'twists.tower.master.desc': 'Strict move limit with tight time pressure!',
 
-    'twists.raven.dual.title': 'Dual Rule',
-    'twists.raven.dual.desc': 'Two independent transformations occurring simultaneously!',
     'twists.raven.distractor.title': 'Smart Distractors',
     'twists.raven.distractor.desc': 'Distractor shapes are subtle variations — examine each detail!',
     'twists.raven.master.title': 'Master Matrix',
@@ -1064,12 +1043,10 @@ export const catalogs = {
     'twists.mot.master.title': 'Master Tracking',
     'twists.mot.master.desc': '7 targets, high velocity, and occluders combined!',
 
-    'twists.code.blank.title': 'Blank Peg',
-    'twists.code.blank.desc': 'Codes may include blank empty slots!',
     'twists.code.lie.title': 'Deceptive Clue',
     'twists.code.lie.desc': 'One clue is intentionally false! Deduce the truth via elimination.',
     'twists.code.master.title': 'Master Code',
-    'twists.code.master.desc': '6 pegs, 8 colors, and a countdown timer!',
+    'twists.code.master.desc': '6 pegs, 8 colors, and duplicate colors allowed!',
 
     'twists.ospan.neg.title': 'Negative Numbers',
     'twists.ospan.neg.desc': 'Math problems now feature negative numbers and compound operations!',
@@ -1084,11 +1061,6 @@ export const catalogs = {
     'twists.syllogism.branch.desc': 'Multiple comparison conditions and parallel branches!',
     'twists.syllogism.master.title': 'Master Logic Chain',
     'twists.syllogism.master.desc': '5-item chains under rapid response limits!',
-
-    'twists.set.hyper.title': 'Hyper Set',
-    'twists.set.hyper.desc': 'Added 5th feature: card border frames!',
-    'twists.set.master.title': 'Double Set',
-    'twists.set.master.desc': 'Find 2 non-overlapping valid sets on the same board!',
 
     'twists.cube.rolling.title': 'Cube Rolling',
     'twists.cube.rolling.desc': 'Mentally roll the cube across steps and identify the top face!',
@@ -1113,8 +1085,6 @@ export const catalogs = {
 
     'twists.raven.xor.title': 'XOR Overlay',
     'twists.raven.xor.desc': 'Figures combine via XOR logic: only lines present in exactly one cell remain!',
-    'twists.ospan.symmetry.title': 'Symmetry Span',
-    'twists.ospan.symmetry.desc': 'Verify vertical symmetry of the pattern instead of math equations!',
     'twists.ospan.backward.title': 'Backward Recall',
     'twists.ospan.backward.desc': 'Recall the memorized letters in reverse order!',
     'twists.syllo.categorical.title': 'Categorical Syllogism',
@@ -1123,8 +1093,6 @@ export const catalogs = {
     'twists.syllo.belief.desc': 'Follow strict logical validity, ignoring everyday common-sense preconceptions!',
     'twists.syllo.master.title': 'Master Syllogism',
     'twists.syllo.master.desc': 'Multi-dimensional logical chain under strict time limits!',
-    'twists.set.count.title': 'Count All Sets',
-    'twists.set.count.desc': 'Find and count the total number of valid sets on the board!',
 
     'ui.loading': 'Loading...',
     'common.round': 'Round {current} / {total}',
@@ -1204,6 +1172,17 @@ try {
   // localStorage might be unavailable in rare sandbox modes
 }
 
+function syncDocumentMeta(lang) {
+  if (typeof document === 'undefined') return;
+  document.documentElement.lang = lang;
+  const dict = catalogs[lang] || catalogs.ka;
+  if (dict && dict['app.name']) {
+    document.title = dict['app.name'];
+  }
+}
+
+syncDocumentMeta(currentLang);
+
 export function getLang() {
   return currentLang;
 }
@@ -1214,7 +1193,7 @@ export function setLang(lang) {
   try {
     localStorage.setItem(STORAGE_KEY, lang);
   } catch (e) {}
-  document.documentElement.lang = lang;
+  syncDocumentMeta(lang);
   window.dispatchEvent(new CustomEvent('gonis:langchange', { detail: { lang } }));
 }
 

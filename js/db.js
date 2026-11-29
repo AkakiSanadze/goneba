@@ -4,15 +4,6 @@
 const DB_NAME = 'gonis';
 const DB_VERSION = 1;
 
-export const PLAYABLE_DOMAINS = [
-  'memory', 'attention', 'speed', 'logic', 'spatial',
-  'flexibility', 'math', 'nback', 'divided', 'language',
-  'visual_search', 'memory_faces', 'inhibition', 'spatial_path', 'estimation',
-  'word_chains', 'color_flow', 'rhythm_tempo', 'spatial_folding', 'prioritizer',
-  'tower', 'raven', 'mot', 'codebreaker', 'ospan',
-  'syllogism', 'set_game', 'cube_net', 'pasat', 'simon'
-];
-
 export const DOMAINS = [
   'memory', 'attention', 'speed', 'logic', 'spatial',
   'flexibility', 'math', 'nback', 'divided', 'language',
@@ -21,6 +12,8 @@ export const DOMAINS = [
   'tower', 'raven', 'mot', 'codebreaker', 'ospan',
   'syllogism', 'set_game', 'cube_net', 'pasat', 'simon'
 ];
+
+export const PLAYABLE_DOMAINS = DOMAINS;
 
 let dbInstance = null;
 
@@ -86,21 +79,30 @@ async function seedDefaults(db) {
     });
   }
 
-  // Ensure default skills
-  for (const domain of DOMAINS) {
-    const skill = await getRecord(db, 'skills', domain);
-    if (!skill) {
-      await putRecord(db, 'skills', {
-        domain,
-        rating: 1000,
-        rd: 200,
-        played: 0,
-        lastPlayedAt: null,
-        bestScore: 0,
-        maxUnlockedLevel: 1,
-        levelStars: {}
-      });
-    }
+  // Ensure default skills in a single batch read + write transaction
+  const existingSkills = await getAllRecords(db, 'skills');
+  const existingDomains = new Set(existingSkills.map(s => s.domain));
+  const missingDomains = DOMAINS.filter(d => !existingDomains.has(d));
+  if (missingDomains.length > 0) {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction('skills', 'readwrite');
+      const store = tx.objectStore('skills');
+      for (const domain of missingDomains) {
+        store.put({
+          domain,
+          rating: 1000,
+          rd: 200,
+          played: 0,
+          lastPlayedAt: null,
+          bestScore: 0,
+          maxUnlockedLevel: 1,
+          levelStars: {}
+        });
+      }
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error('seedDefaults transaction aborted'));
+    });
   }
 
   // Ensure default streak
@@ -309,15 +311,36 @@ export async function exportAllData() {
   };
 }
 
+function isPlainObject(val) {
+  return val !== null && typeof val === 'object' && !Array.isArray(val);
+}
+
 export async function importAllData(payload) {
-  if (!payload || !payload.data) {
+  if (!isPlainObject(payload) || !isPlainObject(payload.data)) {
     throw new Error('Invalid backup file');
   }
 
-  const db = await openDB();
   const { profile, skills, sessions, streak, dailyPlans } = payload.data;
 
-  // Clear current stores
+  if (profile !== undefined && profile !== null && !isPlainObject(profile)) {
+    throw new Error('Invalid backup file: profile');
+  }
+  if (skills !== undefined && (!Array.isArray(skills) || skills.some(sk => !isPlainObject(sk) || typeof sk.domain !== 'string' || !sk.domain))) {
+    throw new Error('Invalid backup file: skills');
+  }
+  if (sessions !== undefined && (!Array.isArray(sessions) || sessions.some(s => !isPlainObject(s)))) {
+    throw new Error('Invalid backup file: sessions');
+  }
+  if (streak !== undefined && streak !== null && !isPlainObject(streak)) {
+    throw new Error('Invalid backup file: streak');
+  }
+  if (dailyPlans !== undefined && (!Array.isArray(dailyPlans) || dailyPlans.some(dp => !isPlainObject(dp) || typeof dp.dayUTC !== 'string' || !dp.dayUTC))) {
+    throw new Error('Invalid backup file: dailyPlans');
+  }
+
+  const db = await openDB();
+
+  // Clear current stores only after full validation passes
   await clearStore(db, 'profile');
   await clearStore(db, 'skills');
   await clearStore(db, 'sessions');

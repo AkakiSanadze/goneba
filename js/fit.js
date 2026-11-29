@@ -32,7 +32,9 @@ export async function skipFitTest() {
         rd: 200,
         played: 0,
         lastPlayedAt: null,
-        bestScore: 0
+        bestScore: 0,
+        maxUnlockedLevel: 1,
+        levelStars: {}
       });
     }
   }
@@ -121,9 +123,10 @@ export function startFitTest(container, onFinished, onCancel) {
     for (const domain of FIT_DOMAINS) {
       const existing = await getSkill(domain);
       const res = results[domain] || { correctRatio: 0.5, medianRtMs: 1500, score: 50 };
-      const rawRating = 760 + 240 * (res.correctRatio || 0);
-      const rating = Math.min(1300, Math.max(800, Math.round(rawRating)));
+      const rawRating = 800 + 400 * (res.correctRatio || 0);
+      const rating = Math.min(1200, Math.max(800, Math.round(rawRating)));
       const rd = 180;
+      const ratingBefore = existing && existing.rating ? existing.rating : 1000;
 
       let calibLevel = 1;
       if (rating >= 1050) calibLevel = 3;
@@ -133,7 +136,7 @@ export function startFitTest(container, onFinished, onCancel) {
         domain,
         rating,
         rd,
-        played: existing ? (existing.played || 1) : 1,
+        played: (existing && existing.played ? existing.played : 0) + 1,
         lastPlayedAt: new Date().toISOString(),
         bestScore: existing ? Math.max(existing.bestScore || 0, res.score || 50) : (res.score || 50),
         maxUnlockedLevel: existing ? Math.max(existing.maxUnlockedLevel || 1, calibLevel) : calibLevel,
@@ -152,7 +155,7 @@ export function startFitTest(container, onFinished, onCancel) {
         correctRatio: res.correctRatio || 0,
         medianRtMs: res.medianRtMs || null,
         score: res.score || 50,
-        ratingBefore: 1000,
+        ratingBefore,
         ratingAfter: rating
       });
     }
@@ -168,7 +171,9 @@ export function startFitTest(container, onFinished, onCancel) {
             rd: 200,
             played: 0,
             lastPlayedAt: null,
-            bestScore: 0
+            bestScore: 0,
+            maxUnlockedLevel: 1,
+            levelStars: {}
           });
         }
       }

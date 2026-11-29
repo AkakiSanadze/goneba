@@ -68,20 +68,30 @@ export function updateRating(R, rd, level, correctRatio) {
 }
 
 // Inactivity deviation growth: rd + 6 per full UTC day of inactivity
+// Returns true if skill was modified and needs persistence.
 export function applyInactivityDecay(skill, nowUTC = getTodayUTC()) {
-  if (!skill) return skill;
+  if (!skill) return false;
   const lastCheck = skill.lastInactivityCheckUTC || (skill.lastPlayedAt ? skill.lastPlayedAt.slice(0, 10) : null);
+  let changed = false;
 
   if (lastCheck) {
     const elapsedDays = daysBetweenUTC(lastCheck, nowUTC);
     if (elapsedDays > 0) {
       const addedRd = elapsedDays * 6;
-      skill.rd = Math.min(350, (skill.rd || 200) + addedRd);
+      const nextRd = Math.min(350, (skill.rd || 200) + addedRd);
+      if (nextRd !== skill.rd) {
+        skill.rd = nextRd;
+        changed = true;
+      }
     }
   }
 
-  skill.lastInactivityCheckUTC = nowUTC;
-  return skill;
+  if (skill.lastInactivityCheckUTC !== nowUTC) {
+    skill.lastInactivityCheckUTC = nowUTC;
+    changed = true;
+  }
+
+  return changed;
 }
 
 // Simple deterministic hash for seed = dayUTC

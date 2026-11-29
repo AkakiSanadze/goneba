@@ -57,7 +57,7 @@ Every game features:
 ## Privacy & Offline First
 - **Zero tracking & zero external dependencies**: No CDNs, no remote tracking, no server communication.
 - **100% on-device storage**: All ratings, sessions, streaks, and settings are stored locally in IndexedDB (`gonis` database).
-- **Offline-capable**: Includes a Service Worker (`sw.js`, `gonis-v14`) that precaches all app shell assets and 30 games for instant offline loading.
+- **Offline-capable**: Includes a Service Worker (`sw.js`, `gonis-v22`, network-first with offline cache fallback) that precaches the app shell and all 30 games for instant offline loading.
 - **Data portability**: Full export and import of all profile and session data as JSON, plus complete local data reset.
 
 ## Scientific Honesty Disclaimer
@@ -86,36 +86,30 @@ Then open `http://localhost:8000` in your web browser.
 
 ```
 ├── index.html          # Single-page application shell
-├── style.css           # Apple-minimal design tokens, dark mode & layout
-├── manifest.json       # PWA manifest
-├── sw.js               # Offline Service Worker (cache-first, v2)
+├── style.css           # Design tokens, 7 visual themes & responsive layout
+├── manifest.json       # PWA manifest & app shortcuts
+├── sw.js               # Offline Service Worker (network-first, gonis-v22)
 ├── README.md           # Documentation & instructions
-├── icons/
-│   └── icon.svg        # Scalable vector app icon
+├── icons/              # SVG/PNG app icons & iOS splash screens
 └── js/
-    ├── i18n.js         # Georgian (default) & English catalogs and helper
-    ├── db.js           # IndexedDB wrapper (gonis DB v1, 10 domains)
-    ├── engine.js       # Rating calculations, streak logic, and 5-game daily planner
+    ├── i18n.js         # Georgian (default) & English catalogs and helpers
+    ├── db.js           # IndexedDB wrapper (gonis DB v1, 30 domains)
+    ├── engine.js       # Elo + Glicko-lite ratings, streak logic & daily planner
     ├── fit.js          # 5-step initial calibration flow
-    ├── ui.js           # Screen router, stats view, settings, and DOM bindings
+    ├── levels.js       # 15-level progression config across all 30 games
+    ├── pwa.js          # Standalone detection, install flow, wake lock & history
+    ├── tutorial.js     # Interactive tutorials & practice trials (30 games)
+    ├── game-visuals.js # Inline SVG illustrations for game cards
+    ├── ui.js           # Screen router, stats/radar/heatmap, settings & DOM bindings
     └── games/
         ├── base.js     # Shared contract, Pentatonic WebAudio, Haptics & FX
-        ├── memory.js   # Memory grid game
-        ├── attention.js# Stroop interference game
-        ├── speed.js    # Speed reaction game
-        ├── logic.js    # Number series game
-        ├── spatial.js  # Mental rotation game
-        ├── flexibility.js # Mind Shift task switching game
-        ├── math.js     # Chalkboard math comparison game
-        ├── nback.js    # Echo Stream working memory game
-        ├── divided.js  # Rail Switcher Canvas2D multi-tasking game
-        └── language.js # Georgian Word Unscramble game
+        └── ...         # 30 modular cognitive game engines
 ```
 
 ## Accessibility (WCAG 2.2 AA)
 - Touch targets $\ge 44 \times 44$px.
 - High-contrast colors ($\ge 4.5:1$).
-- Full keyboard playability across all 5 games (shortcuts [1]–[4], Space, Enter, Arrow keys).
+- Full keyboard playability across the app (shortcuts [1]–[4], Space, Enter, Arrow keys).
 - Respects `prefers-reduced-motion` to disable animations.
 - Screen-reader accessible with ARIA live regions and attributes.
 

@@ -1,12 +1,11 @@
 // PWA integration controller: Standalone detection, Smart Install Flow, 
 // Screen Wake Lock, Native Badging, History Back-Navigation, and Micro-Haptics.
-import { t, getLang } from './i18n.js';
 
 let deferredInstallPrompt = null;
 let wakeLockSentinel = null;
 let gameIsActiveGetter = null;
 let closeActiveModalCallback = null;
-let navigateHomeCallback = null;
+let installUnsupportedCallback = null;
 
 // 1. STANDALONE DETECTION
 export function isStandalone() {
@@ -161,9 +160,8 @@ export async function triggerInstall() {
     }
   } else if (isIOS()) {
     showIOSGuideModal();
-  } else {
-    // Fallback for browsers without beforeinstallprompt
-    showIOSGuideModal();
+  } else if (installUnsupportedCallback) {
+    installUnsupportedCallback();
   }
 }
 
@@ -192,10 +190,9 @@ export function pushViewHistory(viewId) {
 }
 
 export function initNativeHistory(handlers = {}) {
-  const { onNavigateHome, onShowAbortConfirm, isGameActive, closeAllModals } = handlers;
+  const { onNavigateHome, onNavigateView, onShowAbortConfirm, isGameActive, closeAllModals } = handlers;
   gameIsActiveGetter = isGameActive;
   closeActiveModalCallback = closeAllModals;
-  navigateHomeCallback = onNavigateHome;
 
   // Set initial state
   if (!history.state) {
@@ -203,17 +200,14 @@ export function initNativeHistory(handlers = {}) {
   }
 
   window.addEventListener('popstate', (e) => {
-    // 1. If any modal is open, close it first and prevent further back jump
+    // 1. If any modal is open, close it first and keep history state aligned
     if (closeActiveModalCallback && closeActiveModalCallback()) {
-      e.preventDefault();
-      // Keep state aligned
       history.pushState({ view: 'modal-closed' }, '', window.location.hash);
       return;
     }
 
     // 2. If inside a game, popstate should trigger abort confirmation instead of abruptly leaving
     if (gameIsActiveGetter && gameIsActiveGetter()) {
-      e.preventDefault();
       if (onShowAbortConfirm) {
         onShowAbortConfirm();
       }
@@ -221,9 +215,11 @@ export function initNativeHistory(handlers = {}) {
       return;
     }
 
-    // 3. Otherwise navigate back to appropriate view or home
+    // 3. Otherwise navigate back to target view (or home fallback)
     const targetView = (e.state && e.state.view) || 'view-home';
-    if (targetView === 'view-home' && onNavigateHome) {
+    if (onNavigateView) {
+      onNavigateView(targetView);
+    } else if (targetView === 'view-home' && onNavigateHome) {
       onNavigateHome();
     }
   });
@@ -231,6 +227,7 @@ export function initNativeHistory(handlers = {}) {
 
 // 7. INITIALIZE ALL PWA SUBSYSTEMS
 export function initPWA(handlers = {}) {
+  installUnsupportedCallback = handlers.onInstallUnsupported || null;
   initInstallPrompt();
   setupGlobalHaptics();
   initNativeHistory(handlers);

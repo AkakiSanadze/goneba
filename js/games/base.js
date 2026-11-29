@@ -1,5 +1,4 @@
 // Base contract, WebAudio feedback, Haptics, FX and shared countdown helper
-import { t } from '../i18n.js';
 import { getProfile } from '../db.js';
 
 let audioCtx = null;
