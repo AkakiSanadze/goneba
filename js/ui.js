@@ -1368,7 +1368,7 @@ function generateRadarSVG(skills) {
   const dataDots = dataPoints.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1.5"/>`).join('');
 
   return `
-    <svg class="radar-svg" viewBox="-35 0 410 340" width="100%" height="100%">
+    <svg class="radar-svg" viewBox="-85 0 510 340" width="100%" height="100%">
       ${gridPolygons}
       ${axisLines}
       <polygon points="${dataPolyPoints}" fill="var(--accent-soft, rgba(10, 132, 255, 0.28))" stroke="var(--accent)" stroke-width="2.5" />
@@ -1533,14 +1533,6 @@ export async function renderStats() {
   container.appendChild(renderRadarCard(skills));
   container.appendChild(renderHeatmapCard(sessions));
   container.appendChild(renderBadgesCard(sessions, skills, streak));
-
-  // 2. 28-Day Activity Heatmap
-  const heatmapCard = renderHeatmapCard(sessions);
-  container.appendChild(heatmapCard);
-
-  // 3. Achievement Badges
-  const badgesCard = renderBadgesCard(sessions, skills, streak);
-  container.appendChild(badgesCard);
 
   // Group all sessions by domain in memory (eliminates 30 N+1 IDB queries)
   const sessionsByDomain = new Map();
