@@ -16,7 +16,8 @@ import {
   importAllData,
   resetAllData,
   DOMAINS,
-  PLAYABLE_DOMAINS
+  PLAYABLE_DOMAINS,
+  COGNITIVE_DOMAINS
 } from './db.js';
 import {
   getTodayUTC,
@@ -38,7 +39,8 @@ import {
   requestScreenWakeLock,
   releaseScreenWakeLock,
   syncAppBadge,
-  pushViewHistory
+  pushViewHistory,
+  setupBottomSheetDrag
 } from './pwa.js';
 
 import * as memoryGame from './games/memory.js';
@@ -72,7 +74,7 @@ import * as cubeNetGame from './games/cube_net.js';
 import * as pasatGame from './games/pasat.js';
 import * as simonGame from './games/simon.js';
 
-import { hasSeenTutorial, openTutorial } from './tutorial.js';
+import { hasSeenTutorial, openTutorial, closeTutorialIfOpen } from './tutorial.js';
 
 const GAME_MODULES = {
   memory: memoryGame,
@@ -107,6 +109,23 @@ const GAME_MODULES = {
   simon: simonGame
 };
 
+const CURATED_WORKOUTS = {
+  morning: ['attention', 'speed', 'math'],
+  memory: ['nback', 'memory_faces', 'memory'],
+  logic: ['logic', 'syllogism', 'tower']
+};
+
+const VIEW_DEPTH = {
+  'view-home': 0,
+  'view-all-games': 0,
+  'view-stats': 0,
+  'view-settings': 0,
+  'view-level-map': 1,
+  'view-fit': 1,
+  'view-game': 2,
+  'view-result': 2
+};
+
 let activeGameUnmount = null;
 let currentGameContext = null;
 let resultStarTimers = [];
@@ -118,52 +137,112 @@ function clearResultStarTimers() {
   }
 }
 
-// Routing helpers
+function clearResultStarTimers() {
+  for (const tid of resultStarTimers) clearTimeout(tid);
+  resultStarTimers = [];
+}
+
+function getTransitionDirection(fromId, toId) {
+  const fromDepth = VIEW_DEPTH[fromId] ?? 0;
+  const toDepth = VIEW_DEPTH[toId] ?? 0;
+  if (toDepth > fromDepth) return 'forward';
+  if (toDepth < fromDepth) return 'backward';
+  return 'tab';
+}
+
+function prefersReducedMotion() {
+  return typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+}
+
+// Routing helpers with directional View Transitions & per-tab scroll memory
 export function showView(viewId, pushHistory = true) {
   clearResultStarTimers();
   document.querySelectorAll('.floating-score-popup, .confetti-container').forEach(el => el.remove());
-  document.querySelectorAll('.view').forEach(view => {
-    if (view.id === viewId) {
-      view.classList.add('active');
-    } else {
-      view.classList.remove('active');
-    }
-  });
+  if (viewId !== 'view-result') {
+    clearResultStarTimers();
+  }
 
-  // Sync bottom tab bar visibility & active state
-  const bottomBar = document.getElementById('bottom-tab-bar');
-  if (bottomBar) {
-    if (viewId === 'view-game') {
-      bottomBar.classList.add('hidden');
-    } else {
-      bottomBar.classList.remove('hidden');
-    }
+  const prevViewId = currentViewId;
+  const prevViewEl = document.querySelector('.view.active');
+  if (prevViewEl && (VIEW_DEPTH[prevViewId] ?? 0) === 0) {
+    tabScrollPositions.set(prevViewId, prevViewEl.scrollTop);
+  }
 
-    bottomBar.querySelectorAll('.tab-item').forEach(tab => {
-      if (tab.dataset.view === viewId) {
-        tab.classList.add('active');
+  const applyDOM = () => {
+    document.querySelectorAll('.view').forEach(view => {
+      if (view.id === viewId) {
+        view.classList.add('active');
       } else {
-        tab.classList.remove('active');
+        view.classList.remove('active');
       }
     });
-  }
+
+    const bottomBar = document.getElementById('bottom-tab-bar');
+    if (bottomBar) {
+      if (viewId === 'view-game' || viewId === 'view-fit') {
+        bottomBar.classList.add('hidden');
+      } else {
+        bottomBar.classList.remove('hidden');
+      }
+
+      bottomBar.querySelectorAll('.tab-item').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.view === viewId);
+      });
+    }
+
+    const nextViewEl = document.getElementById(viewId);
+    if (nextViewEl) {
+      if ((VIEW_DEPTH[viewId] ?? 0) === 0 && tabScrollPositions.has(viewId)) {
+        nextViewEl.scrollTop = tabScrollPositions.get(viewId);
+      } else {
+        nextViewEl.scrollTop = 0;
+      }
+    }
+    window.scrollTo(0, 0);
+  };
+
+  currentViewId = viewId;
 
   if (pushHistory) {
     pushViewHistory(viewId);
   }
 
-  window.scrollTo(0, 0);
+  const canViewTransition =
+    typeof document.startViewTransition === 'function' &&
+    prevViewId !== viewId &&
+    !prefersReducedMotion();
+
+  if (canViewTransition) {
+    const dir = getTransitionDirection(prevViewId, viewId);
+    try {
+      document.startViewTransition({
+        update: applyDOM,
+        types: [dir]
+      });
+      return;
+    } catch (e) {
+      // Fallback for older startViewTransition(callback) implementations without types
+      try {
+        document.startViewTransition(applyDOM);
+        return;
+      } catch (err) {}
+    }
+  }
+
+  applyDOM();
 }
 
 // THEMES CONFIGURATION & MANAGEMENT
 export const THEMES = [
-  { id: 'system', icon: '💻', nameKa: 'სისტემური', nameEn: 'System', metaColor: '#0a84ff', previewColors: ['#0a84ff', '#ffffff', '#121214'] },
-  { id: 'light', icon: '☀️', nameKa: 'ღია', nameEn: 'Light', metaColor: '#ffffff', previewColors: ['#fafafa', '#ffffff', '#0a84ff'] },
-  { id: 'dark', icon: '🌙', nameKa: 'მუქი', nameEn: 'Dark', metaColor: '#121214', previewColors: ['#121214', '#1c1c1e', '#0a84ff'] },
-  { id: 'cyberpunk', icon: '⚡', nameKa: 'Cyberpunk Neon', nameEn: 'Cyberpunk Neon', metaColor: '#0d0221', previewColors: ['#0d0221', '#1e0d42', '#00f0ff'] },
-  { id: 'gameboy', icon: '👾', nameKa: 'Retro GameBoy', nameEn: 'Retro GameBoy', metaColor: '#8bac0f', previewColors: ['#8bac0f', '#9bbc0f', '#0f380f'] },
-  { id: 'midnight', icon: '🌌', nameKa: 'Midnight AMOLED', nameEn: 'Midnight AMOLED', metaColor: '#000000', previewColors: ['#000000', '#101014', '#38bdf8'] },
-  { id: 'zen', icon: '🌿', nameKa: 'Zen Forest', nameEn: 'Zen Forest', metaColor: '#0f1f17', previewColors: ['#0f1f17', '#1c3529', '#34d399'] }
+  { id: 'system', icon: '💻', metaColor: '#0a84ff', previewColors: ['#0a84ff', '#ffffff', '#121214'] },
+  { id: 'light', icon: '☀️', metaColor: '#ffffff', previewColors: ['#fafafa', '#ffffff', '#0a84ff'] },
+  { id: 'dark', icon: '🌙', metaColor: '#121214', previewColors: ['#121214', '#1c1c1e', '#0a84ff'] },
+  { id: 'cyberpunk', icon: '⚡', metaColor: '#0d0221', previewColors: ['#0d0221', '#1e0d42', '#00f0ff'] },
+  { id: 'gameboy', icon: '👾', metaColor: '#8bac0f', previewColors: ['#8bac0f', '#9bbc0f', '#0f380f'] },
+  { id: 'midnight', icon: '🌌', metaColor: '#000000', previewColors: ['#000000', '#101014', '#38bdf8'] },
+  { id: 'zen', icon: '🌿', metaColor: '#0f1f17', previewColors: ['#0f1f17', '#1c3529', '#34d399'] }
 ];
 
 export function getSavedTheme() {
@@ -174,12 +253,12 @@ export async function applyTheme(themeId, smooth = false) {
   const valid = THEMES.some(t => t.id === themeId);
   const targetTheme = valid ? themeId : 'system';
 
-  if (smooth) {
+  if (smooth && !prefersReducedMotion()) {
     document.documentElement.classList.add('theme-transitioning');
     window.clearTimeout(window.__themeTransitionTimer);
     window.__themeTransitionTimer = setTimeout(() => {
       document.documentElement.classList.remove('theme-transitioning');
-    }, 280);
+    }, 220);
   }
 
   if (targetTheme === 'system') {
@@ -190,8 +269,7 @@ export async function applyTheme(themeId, smooth = false) {
 
   localStorage.setItem('gonis_theme', targetTheme);
 
-  // Update <meta name="theme-color">
-  const themeObj = THEMES.find(t => t.id === targetTheme);
+  const themeObj = THEMES.find(th => th.id === targetTheme);
   let metaColor = themeObj ? themeObj.metaColor : '#0a84ff';
   if (targetTheme === 'system') {
     const isDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
@@ -202,13 +280,11 @@ export async function applyTheme(themeId, smooth = false) {
     metaEl.setAttribute('content', metaColor);
   }
 
-  // Update quick theme icon in header
   const quickThemeIcon = document.getElementById('quick-theme-icon');
   if (quickThemeIcon && themeObj) {
     quickThemeIcon.textContent = themeObj.icon;
   }
 
-  // Sync with IndexedDB profile if loaded
   try {
     const profile = await getProfile();
     if (profile) {
@@ -218,21 +294,17 @@ export async function applyTheme(themeId, smooth = false) {
         await saveProfile(profile);
       }
     }
-  } catch (e) {
-    // DB may not be initialized yet
-  }
+  } catch (e) {}
 }
 
 export async function cycleTheme() {
   const current = getSavedTheme();
-  const currentIndex = THEMES.findIndex(t => t.id === current);
+  const currentIndex = THEMES.findIndex(th => th.id === current);
   const nextIndex = (currentIndex + 1) % THEMES.length;
   const nextTheme = THEMES[nextIndex];
   await applyTheme(nextTheme.id, true);
 
-  const lang = getLang();
-  const themeName = lang === 'en' ? nextTheme.nameEn : nextTheme.nameKa;
-  showToast(t('theme.switched', { name: themeName }));
+  showToast(t('theme.switched', { name: t('theme.' + nextTheme.id) }));
 
   const activeView = document.querySelector('.view.active');
   if (activeView && activeView.id === 'view-settings') {
@@ -240,7 +312,6 @@ export async function cycleTheme() {
   }
 }
 
-// Quick Header Controls Sync
 export function syncQuickControls(profile = null) {
   const soundIcon = document.getElementById('quick-sound-icon');
   const langLabel = document.getElementById('quick-lang-label');
@@ -258,7 +329,7 @@ export function syncQuickControls(profile = null) {
 
   if (themeIcon) {
     const curThemeId = getSavedTheme();
-    const th = THEMES.find(t => t.id === curThemeId);
+    const th = THEMES.find(item => item.id === curThemeId);
     if (th) themeIcon.textContent = th.icon;
   }
 }
@@ -267,7 +338,7 @@ export function syncQuickControls(profile = null) {
 function generateSparklineSVG(dataPoints, width = 130, height = 36) {
   if (!dataPoints || dataPoints.length < 2) {
     return `
-      <svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
+      <svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
         <line x1="4" y1="${height / 2}" x2="${width - 4}" y2="${height / 2}" stroke="var(--tx2)" stroke-width="1.5" stroke-dasharray="3,3" opacity="0.4" />
         <circle cx="${width / 2}" cy="${height / 2}" r="3" fill="var(--accent)" opacity="0.8" />
       </svg>
@@ -290,19 +361,21 @@ function generateSparklineSVG(dataPoints, width = 130, height = 36) {
   const lastPt = points[points.length - 1].split(',');
 
   return `
-    <svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}">
+    <svg class="sparkline-svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true">
       <polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" points="${points.join(' ')}" />
       <circle cx="${lastPt[0]}" cy="${lastPt[1]}" r="3.5" fill="var(--accent)" />
     </svg>
   `;
 }
 
-// Format localized date
 function formatTodayDate() {
-  const lang = getLang();
-  const locale = lang === 'ka' ? 'ka-GE' : 'en-US';
   const now = new Date();
-  return new Intl.DateTimeFormat(locale, {
+  if (getLang() === 'ka') {
+    const weekdaysKa = ['კვირა', 'ორშაბათი', 'სამშაბათი', 'ოთხშაბათი', 'ხუთშაბათი', 'პარასკევი', 'შაბათი'];
+    const monthsKa = ['იანვარი', 'თებერვალი', 'მარტი', 'აპრილი', 'მაისი', 'ივნისი', 'ივლისი', 'აგვისტო', 'სექტემბერი', 'ოქტომბერი', 'ნოემბერი', 'დეკემბერი'];
+    return `${weekdaysKa[now.getDay()]}, ${now.getDate()} ${monthsKa[now.getMonth()]}`;
+  }
+  return new Intl.DateTimeFormat('en-US', {
     weekday: 'long',
     month: 'long',
     day: 'numeric'
@@ -332,8 +405,8 @@ export async function openGamePreview(gameId) {
   if (domainEl) domainEl.textContent = t('domains.' + gameId);
   if (titleEl) titleEl.textContent = t('games.names.' + gameId);
   if (descEl) descEl.textContent = t('games.desc.' + gameId);
-  if (ratingEl) ratingEl.textContent = `${skill.rating || 1000}`;
-  if (bestEl) bestEl.textContent = `${skill.bestScore || 0}`;
+  if (ratingEl) ratingEl.textContent = `${skill ? skill.rating : 1000}`;
+  if (bestEl) bestEl.textContent = `${skill ? skill.bestScore : 0}`;
   if (levelEl) levelEl.textContent = `L${recLevel}`;
 
   const quickPlayBtn = document.getElementById('btn-preview-quick-play');
@@ -348,6 +421,7 @@ export async function openGamePreview(gameId) {
   modal.onclick = (e) => {
     if (e.target === modal) closeModal();
   };
+  setupBottomSheetDrag('.game-preview-dialog', modal, closeModal);
 
   if (quickPlayBtn) {
     quickPlayBtn.onclick = () => {
@@ -392,7 +466,7 @@ export function launchFitTestOverlay() {
   activeFitAbort = startFitTest(
     content,
     async () => {
-      showToast('✓ ' + (t('fit.calibrated') || 'Calibrated'));
+      showToast('✓ ' + t('fit.calibrated'));
       await closeOverlay();
     },
     async () => {
@@ -401,19 +475,30 @@ export function launchFitTestOverlay() {
   );
 }
 
+// Helper to bind keyboard activation on interactive card divs
+function bindCardAction(el, handler) {
+  el.setAttribute('role', 'button');
+  el.setAttribute('tabindex', '0');
+  el.addEventListener('click', handler);
+  el.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      handler();
+    }
+  });
+}
+
 // HOME VIEW (Hybrid Dashboard)
 export async function renderHome() {
   const profile = await getProfile();
-  let streak = await getStreak();
+  const streak = await getStreak();
   const todayUTC = getTodayUTC();
 
-  // Check and apply streak freeze if missed days
   const freezeRes = checkAndApplyStreakFreeze(streak, todayUTC);
   if (freezeRes.updated) {
     await saveStreak(streak);
   }
 
-  // Update date & streak in header
   const dateEl = document.getElementById('home-date');
   if (dateEl) dateEl.textContent = formatTodayDate();
 
@@ -434,7 +519,7 @@ export async function renderHome() {
   if (!container) return;
   container.innerHTML = '';
 
-  // 1. GREETING & MOTIVATION BANNER
+  // 1. GREETING BANNER
   const greetingCard = document.createElement('div');
   greetingCard.className = 'card home-greeting-card';
   greetingCard.innerHTML = `
@@ -472,7 +557,7 @@ export async function renderHome() {
 
     calCard.querySelector('#btn-home-fit-skip').addEventListener('click', async () => {
       await skipFitTest();
-      showToast('✓ ' + (t('fit.calibrated') || 'Calibrated'));
+      showToast('✓ ' + t('fit.calibrated'));
       await renderHome();
     });
   } else {
@@ -480,7 +565,7 @@ export async function renderHome() {
     calCard.innerHTML = `
       <div class="cal-compact-row">
         <div class="cal-status-info">
-          <span class="cal-check-icon">✓</span>
+          <span class="cal-check-icon" aria-hidden="true">✓</span>
           <span class="cal-status-text">${t('fit.calibrated')}</span>
         </div>
         <button id="btn-home-recalibrate" class="btn btn-secondary btn-sm" type="button">
@@ -503,7 +588,7 @@ export async function renderHome() {
     }
   }
 
-  const activeDomains = (PLAYABLE_DOMAINS && PLAYABLE_DOMAINS.length > 0) ? PLAYABLE_DOMAINS : DOMAINS.slice(0, 10);
+  const activeDomains = PLAYABLE_DOMAINS;
   const playableSkills = skills.filter(s => activeDomains.includes(s.domain));
   const skillMap = new Map(skills.map(s => [s.domain, s]));
 
@@ -527,7 +612,6 @@ export async function renderHome() {
   `;
   workoutCard.appendChild(cardHeader);
 
-  // List of today's games
   const gamesListEl = document.createElement('div');
   gamesListEl.className = 'workout-games-list';
 
@@ -572,7 +656,6 @@ export async function renderHome() {
   });
   workoutCard.appendChild(gamesListEl);
 
-  // Bottom action button inside workout card
   const actionWrap = document.createElement('div');
   actionWrap.className = 'workout-action-wrap';
 
@@ -607,7 +690,7 @@ export async function renderHome() {
   workoutCard.appendChild(actionWrap);
   container.appendChild(workoutCard);
 
-  // 3.5 CURATED WORKOUTS
+  // 3.5 CURATED WORKOUTS (3-game playlists)
   const curatedCard = document.createElement('div');
   curatedCard.className = 'card home-curated-card';
   curatedCard.innerHTML = `
@@ -617,28 +700,28 @@ export async function renderHome() {
     </div>
     <div class="curated-workouts-grid">
       <div class="curated-workout-item" data-workout="morning">
-        <span class="curated-icon">🌅</span>
+        <span class="curated-icon" aria-hidden="true">🌅</span>
         <div class="curated-info">
           <span class="curated-title">${t('curated.morning.title')}</span>
           <span class="curated-desc">${t('curated.morning.desc')}</span>
         </div>
-        <span class="curated-arrow">▶</span>
+        <span class="curated-arrow" aria-hidden="true">▶</span>
       </div>
       <div class="curated-workout-item" data-workout="memory">
-        <span class="curated-icon">🧠</span>
+        <span class="curated-icon" aria-hidden="true">🧠</span>
         <div class="curated-info">
           <span class="curated-title">${t('curated.memory.title')}</span>
           <span class="curated-desc">${t('curated.memory.desc')}</span>
         </div>
-        <span class="curated-arrow">▶</span>
+        <span class="curated-arrow" aria-hidden="true">▶</span>
       </div>
       <div class="curated-workout-item" data-workout="logic">
-        <span class="curated-icon">🎯</span>
+        <span class="curated-icon" aria-hidden="true">🎯</span>
         <div class="curated-info">
           <span class="curated-title">${t('curated.logic.title')}</span>
           <span class="curated-desc">${t('curated.logic.desc')}</span>
         </div>
-        <span class="curated-arrow">▶</span>
+        <span class="curated-arrow" aria-hidden="true">▶</span>
       </div>
     </div>
   `;
@@ -706,7 +789,7 @@ export async function renderHome() {
   `;
   container.appendChild(brainIndexCard);
 
-  // 5. GAMES CATALOG GRID (10 GAMES)
+  // 5. GAMES CATALOG GRID (30 GAMES)
   const catalogSection = document.createElement('div');
   catalogSection.className = 'home-catalog-section';
   catalogSection.innerHTML = `
@@ -725,8 +808,6 @@ export async function renderHome() {
     const sk = skillMap.get(domain) || { rating: 1000, bestScore: 0 };
     const card = document.createElement('div');
     card.className = 'card home-game-card';
-    card.setAttribute('role', 'button');
-    card.setAttribute('tabindex', '0');
 
     card.innerHTML = `
       <div class="home-game-visual-wrap">
@@ -745,15 +826,7 @@ export async function renderHome() {
       </div>
     `;
 
-    const handleCardOpen = () => openGamePreview(domain);
-    card.addEventListener('click', handleCardOpen);
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        handleCardOpen();
-      }
-    });
-
+    bindCardAction(card, () => openGamePreview(domain));
     grid.appendChild(card);
   });
 
@@ -790,7 +863,7 @@ export function showToast(message) {
   if (toastTimer) clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     el.classList.remove('show');
-  }, 2200);
+  }, 2400);
 }
 
 // GAME LAUNCH
@@ -830,7 +903,6 @@ export async function launchGame(gameId, optionsOrLegacy = {}, legacyForcedLevel
 
   showView('view-game');
 
-  // Setup game header
   const titleEl = document.getElementById('game-header-title');
   if (titleEl) titleEl.textContent = t('games.names.' + gameId);
 
@@ -847,16 +919,15 @@ export async function launchGame(gameId, optionsOrLegacy = {}, legacyForcedLevel
   if (!gameArea) return;
   gameArea.innerHTML = '';
 
-  if (activeGameUnmount) {
-    activeGameUnmount();
-    activeGameUnmount = null;
-  }
-
   const cfg = getLevelConfig(gameId, level);
   const profile = await getProfile();
   const seenTwists = (profile && profile.seenTwists) || [];
 
   const mountGame = () => {
+    if (activeGameUnmount) {
+      try { activeGameUnmount(); } catch (e) {}
+      activeGameUnmount = null;
+    }
     gameArea.innerHTML = '';
     requestScreenWakeLock();
     const params = {
@@ -875,7 +946,7 @@ export async function launchGame(gameId, optionsOrLegacy = {}, legacyForcedLevel
     });
   };
 
-  const proceedToGame = () => {
+  const proceedToGame = async () => {
     if (cfg.twist && !seenTwists.includes(cfg.twist)) {
       const twistKey = cfg.twist;
       const twistCard = document.createElement('div');
@@ -892,9 +963,12 @@ export async function launchGame(gameId, optionsOrLegacy = {}, legacyForcedLevel
       gameArea.appendChild(twistCard);
 
       twistCard.querySelector('#btn-got-it').addEventListener('click', async () => {
-        if (!profile.seenTwists) profile.seenTwists = [];
-        profile.seenTwists.push(twistKey);
-        await saveProfile(profile);
+        const freshProfile = await getProfile();
+        if (!Array.isArray(freshProfile.seenTwists)) freshProfile.seenTwists = [];
+        if (!freshProfile.seenTwists.includes(twistKey)) {
+          freshProfile.seenTwists.push(twistKey);
+          await saveProfile(freshProfile);
+        }
         mountGame();
       });
     } else {
@@ -918,22 +992,18 @@ async function handleGameFinished(result) {
   const { gameId, domain, level, ratingBefore, rdBefore, startedAt, fromLevelMap, fromDailyPlan, curatedSession } = currentGameContext;
 
   const endedAt = new Date().toISOString();
-  const correctRatio = result.correctRatio || 0;
+  const correctRatio = Math.min(1, Math.max(0, result.correctRatio || 0));
   const score = result.score || 0;
-  const medianRtMs = result.medianRtMs || null;
+  const medianRtMs = result.medianRtMs ?? null;
 
   const arcadeScore = result.arcadeScore !== undefined ? result.arcadeScore : score;
   const maxCombo = result.maxCombo !== undefined ? result.maxCombo : 0;
 
-  // Calculate earned stars
   const earnedStars = starsFor(correctRatio);
-
-  // Calculate new rating
   const update = updateRating(ratingBefore, rdBefore, level, correctRatio);
   const ratingAfter = update.newRating;
   const rdAfter = update.newRd;
 
-  // Save session
   await addSession({
     game: gameId,
     domain,
@@ -949,14 +1019,13 @@ async function handleGameFinished(result) {
     ratingAfter
   });
 
-  // Update skill with levelStars and maxUnlockedLevel
   const skill = await getSkill(domain);
   if (!skill.levelStars) skill.levelStars = {};
   skill.levelStars[level] = Math.max(skill.levelStars[level] || 0, earnedStars);
 
   const currentMax = skill.maxUnlockedLevel || 1;
   let newlyUnlockedLevel = null;
-  if (earnedStars >= 2 && level >= currentMax && level < 15) {
+  if (earnedStars >= 2 && level >= currentMax && level < MAX_LEVEL) {
     skill.maxUnlockedLevel = level + 1;
     newlyUnlockedLevel = level + 1;
   } else if (!skill.maxUnlockedLevel) {
@@ -970,7 +1039,7 @@ async function handleGameFinished(result) {
   skill.bestScore = Math.max(skill.bestScore || 0, arcadeScore);
   await saveSkill(skill);
 
-  // If in daily plan, mark completed
+  // Daily plan tracking
   const todayUTC = getTodayUTC();
   const dailyPlan = await getDailyPlan(todayUTC);
   let dailyCompletedNow = false;
@@ -978,9 +1047,8 @@ async function handleGameFinished(result) {
     dailyPlan.completed.push(gameId);
     await saveDailyPlan(dailyPlan);
 
-    // If all games in daily plan now complete, advance streak!
     if (dailyPlan.completed.length === dailyPlan.games.length) {
-      let streak = await getStreak();
+      const streak = await getStreak();
       const planRes = recordPlanCompletion(streak, todayUTC);
       await saveStreak(planRes.streak);
       dailyCompletedNow = true;
@@ -1021,10 +1089,8 @@ async function handleGameFinished(result) {
     }
   }
 
-  // Update App Badging
   updateDailyBadge();
 
-  // Render Result Screen
   renderResultScreen({
     gameId,
     domain,
@@ -1116,6 +1182,7 @@ function renderResultScreen(data) {
 
       ${unlockedBadgeHtml}
       ${dailyCompleteBadgeHtml}
+      ${curatedCompleteBadgeHtml}
 
       <div class="result-score-circle">
         <span class="score-num">${data.arcadeScore || data.score}</span>
@@ -1133,7 +1200,7 @@ function renderResultScreen(data) {
         </div>
         <div class="result-stat-box">
           <span class="stat-label">${t('result.rt')}</span>
-          <span class="stat-val">${data.medianRtMs ? `${Math.round(data.medianRtMs)} ${t('misc.ms')}` : '—'}</span>
+          <span class="stat-val">${data.medianRtMs !== null ? `${Math.round(data.medianRtMs)} ${t('misc.ms')}` : '—'}</span>
         </div>
         <div class="result-stat-box">
           <span class="stat-label">${t('result.ratingChange')}</span>
@@ -1146,6 +1213,7 @@ function renderResultScreen(data) {
       </div>
 
       <div class="result-actions-col">
+        ${nextCuratedBtnHtml}
         ${nextDailyBtnHtml}
         ${nextBtnHtml}
         <div class="result-actions-row">
@@ -1162,7 +1230,7 @@ function renderResultScreen(data) {
   // Ascending star animation with audio notes (tracked for cleanup on navigation)
   const starSlots = container.querySelectorAll('.star-slot');
   const earned = data.earnedStars || 0;
-  const PENTATONIC_NOTES = [523.25, 659.25, 783.99]; // C5, E5, G5
+  const PENTATONIC_NOTES = [523.25, 659.25, 783.99];
   for (let i = 0; i < earned; i++) {
     const tid = setTimeout(() => {
       if (starSlots[i]) {
@@ -1225,7 +1293,7 @@ function renderResultScreen(data) {
 }
 
 // ==========================================================================
-// Phase 6: Radar Chart, Activity Heatmap & Badges Helpers
+// Cognitive Radar Chart, 28-Day Activity Heatmap & Achievement Badges
 // ==========================================================================
 
 const COGNITIVE_CLUSTERS = [
@@ -1237,7 +1305,6 @@ const COGNITIVE_CLUSTERS = [
 ];
 
 function generateRadarSVG(skills) {
-  const isKa = getLang() === 'ka';
   const skillMap = new Map(skills.map(s => [s.domain, s]));
 
   const domainScores = COGNITIVE_CLUSTERS.map(d => {
@@ -1260,7 +1327,6 @@ function generateRadarSVG(skills) {
   const maxR = 92;
   const N = domainScores.length;
 
-  // Grid levels (fractions of maxR)
   const gridFractions = [0.35, 0.7, 1.0];
   let gridPolygons = '';
   gridFractions.forEach(frac => {
@@ -1271,10 +1337,9 @@ function generateRadarSVG(skills) {
       const y = cy + maxR * frac * Math.sin(angle);
       pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
     }
-    gridPolygons += `<polygon points="${pts.join(' ')}" fill="none" stroke="var(--border)" stroke-width="1" stroke-dasharray="3,3" opacity="0.6"/>`;
+    gridPolygons += `<polygon points="${pts.join(' ')}" fill="none" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="3,3" opacity="0.8"/>`;
   });
 
-  // Radial axes and labels
   let axisLines = '';
   let axisLabels = '';
   const dataPoints = [];
@@ -1286,9 +1351,8 @@ function generateRadarSVG(skills) {
 
     const endX = cx + maxR * cos;
     const endY = cy + maxR * sin;
-    axisLines += `<line x1="${cx}" y1="${cy}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" stroke="var(--border)" stroke-width="1" opacity="0.5"/>`;
+    axisLines += `<line x1="${cx}" y1="${cy}" x2="${endX.toFixed(1)}" y2="${endY.toFixed(1)}" stroke="var(--border-color)" stroke-width="1" opacity="0.7"/>`;
 
-    // Data point
     const norm = Math.max(0.2, Math.min(1.0, (d.rating - 600) / 1000));
     const px = cx + maxR * norm * cos;
     const py = cy + maxR * norm * sin;
@@ -1307,13 +1371,13 @@ function generateRadarSVG(skills) {
   });
 
   const dataPolyPoints = dataPoints.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
-  const dataDots = dataPoints.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="var(--accent)" stroke="#ffffff" stroke-width="1.5"/>`).join('');
+  const dataDots = dataPoints.map(p => `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4.5" fill="var(--accent)" stroke="var(--panel)" stroke-width="1.5"/>`).join('');
 
   return `
     <svg class="radar-svg" viewBox="-35 0 410 340" width="100%" height="100%">
       ${gridPolygons}
       ${axisLines}
-      <polygon points="${dataPolyPoints}" fill="rgba(10, 132, 255, 0.28)" stroke="var(--accent)" stroke-width="2.5" />
+      <polygon points="${dataPolyPoints}" fill="var(--accent-soft, rgba(10, 132, 255, 0.28))" stroke="var(--accent)" stroke-width="2.5" />
       ${dataDots}
       ${axisLabels}
     </svg>
@@ -1355,14 +1419,22 @@ function renderHeatmapCard(sessions) {
     }
   });
 
+  // Align grid to Monday..Sunday across 4 calendar weeks ending this Sunday
+  const today = new Date();
+  const todayStr = today.toISOString().slice(0, 10);
+  const monIndex = (today.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
+  const startOffset = 21 + monIndex; // Monday 3 weeks ago
+  const startMs = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) - startOffset * 86400000;
+
   const days = [];
   const todayStr = getTodayUTC();
   const todayDate = new Date(todayStr + 'T00:00:00Z');
   for (let i = 27; i >= 0; i--) {
     const d = new Date(todayDate.getTime() - i * 86400000);
     const dateStr = d.toISOString().slice(0, 10);
-    const count = dayCountMap.get(dateStr) || 0;
-    days.push({ dateStr, count });
+    const isFuture = dateStr > todayStr;
+    const count = isFuture ? 0 : (dayCountMap.get(dateStr) || 0);
+    days.push({ dateStr, count, isFuture });
   }
 
   // Align grid columns with Monday (0) .. Sunday (6)
@@ -1405,14 +1477,14 @@ function renderHeatmapCard(sessions) {
 }
 
 const BADGES_CONFIG = [
-  { id: 'first_session', icon: '🎯', check: (s, sk, str) => s.length >= 1 },
+  { id: 'first_session', icon: '🎯', check: (s) => s.length >= 1 },
   { id: 'streak_3', icon: '🔥', check: (s, sk, str) => (str.longest || 0) >= 3 || (str.current || 0) >= 3 },
   { id: 'streak_7', icon: '⚡', check: (s, sk, str) => (str.longest || 0) >= 7 || (str.current || 0) >= 7 },
-  { id: 'perfect', icon: '💎', check: (s, sk, str) => s.some(sess => sess.correctRatio >= 1 && (sess.score >= 50 || sess.playedRounds >= 5 || sess.totalTrials >= 5)) },
-  { id: 'versatile', icon: '🌟', check: (s, sk, str) => sk.filter(k => (k.played || 0) > 0).length >= 5 },
-  { id: 'master', icon: '👑', check: (s, sk, str) => sk.some(k => (k.maxUnlockedLevel || 1) >= 5) },
-  { id: 'grandmaster', icon: '🏆', check: (s, sk, str) => sk.some(k => (k.maxUnlockedLevel || 1) >= 10) },
-  { id: 'athlete', icon: '🚀', check: (s, sk, str) => s.length >= 20 }
+  { id: 'perfect', icon: '💎', check: (s) => s.some(sess => sess.correctRatio >= 1) },
+  { id: 'versatile', icon: '🌟', check: (s, sk) => sk.filter(k => (k.played || 0) > 0).length >= 5 },
+  { id: 'master', icon: '👑', check: (s, sk) => sk.some(k => (k.maxUnlockedLevel || 1) >= 5) },
+  { id: 'grandmaster', icon: '🏆', check: (s, sk) => sk.some(k => (k.maxUnlockedLevel || 1) >= 10) },
+  { id: 'athlete', icon: '🚀', check: (s) => s.length >= 20 }
 ];
 
 function renderBadgesCard(sessions, skills, streak) {
@@ -1428,7 +1500,7 @@ function renderBadgesCard(sessions, skills, streak) {
         const unlocked = b.check(sessions, skills, streak);
         return `
           <div class="badge-item ${unlocked ? 'unlocked' : 'locked'}">
-            <span class="badge-icon">${b.icon}</span>
+            <span class="badge-icon" aria-hidden="true">${b.icon}</span>
             <span class="badge-name">${t('badge.' + b.id + '.title')}</span>
             <span class="badge-desc">${t('badge.' + b.id + '.desc')}</span>
           </div>
@@ -1445,13 +1517,23 @@ export async function renderStats() {
   if (!container) return;
   container.innerHTML = `<div class="loading-box">${t('ui.loading')}</div>`;
 
-  const skills = await getSkills();
-  const sessions = await getAllSessions();
-  const streak = await getStreak();
+  const [skills, sessions, streak] = await Promise.all([
+    getSkills(),
+    getAllSessions(),
+    getStreak()
+  ]);
+
+  // Group sessions per domain in memory (avoids 30 separate IDB transactions)
+  const sessionsByDomain = new Map();
+  for (const sess of sessions) {
+    if (!sessionsByDomain.has(sess.domain)) {
+      sessionsByDomain.set(sess.domain, []);
+    }
+    sessionsByDomain.get(sess.domain).push(sess);
+  }
 
   container.innerHTML = '';
 
-  // Overview streak & sessions card
   const overviewCard = document.createElement('div');
   overviewCard.className = 'card stats-overview-card';
   overviewCard.innerHTML = `
@@ -1470,9 +1552,9 @@ export async function renderStats() {
   `;
   container.appendChild(overviewCard);
 
-  // 1. Radar Chart (Cognitive Domains)
-  const radarCard = renderRadarCard(skills);
-  container.appendChild(radarCard);
+  container.appendChild(renderRadarCard(skills));
+  container.appendChild(renderHeatmapCard(sessions));
+  container.appendChild(renderBadgesCard(sessions, skills, streak));
 
   // 2. 28-Day Activity Heatmap
   const heatmapCard = renderHeatmapCard(sessions);
@@ -1535,7 +1617,6 @@ export async function renderStats() {
   }
   container.appendChild(domainsGrid);
 
-  // Disclaimer block
   const disclaimerBox = document.createElement('div');
   disclaimerBox.className = 'disclaimer-box';
   disclaimerBox.innerHTML = `<p>${t('disclaimer')}</p>`;
@@ -1565,7 +1646,6 @@ export async function renderLevelMap(gameId) {
   const wrap = document.createElement('div');
   wrap.className = 'level-map-container';
 
-  // Header info card
   const headerCard = document.createElement('div');
   headerCard.className = 'card level-map-header-card';
   headerCard.innerHTML = `
@@ -1601,7 +1681,6 @@ export async function renderLevelMap(gameId) {
 
   wrap.appendChild(headerCard);
 
-  // 15 Level Cells in 5x3 Grid
   const grid = document.createElement('div');
   grid.className = 'level-map-grid';
 
@@ -1669,7 +1748,6 @@ export async function renderAllGames() {
     ...COGNITIVE_CLUSTERS
   ];
 
-  // Filter bar
   const filterBar = document.createElement('div');
   filterBar.className = 'catalog-filter-bar';
   filterBar.setAttribute('role', 'tablist');
@@ -1679,13 +1757,18 @@ export async function renderAllGames() {
     pill.type = 'button';
     pill.className = `catalog-filter-pill ${cat.id === currentCatalogCategory ? 'active' : ''}`;
     pill.dataset.cat = cat.id;
+    pill.setAttribute('role', 'tab');
+    pill.setAttribute('aria-selected', cat.id === currentCatalogCategory ? 'true' : 'false');
     pill.textContent = `${t(cat.key)} (${cat.games.length})`;
 
     pill.addEventListener('click', () => {
       currentCatalogCategory = cat.id;
       filterBar.querySelectorAll('.catalog-filter-pill').forEach(p => {
-        p.classList.toggle('active', p.dataset.cat === cat.id);
+        const isAct = p.dataset.cat === cat.id;
+        p.classList.toggle('active', isAct);
+        p.setAttribute('aria-selected', isAct ? 'true' : 'false');
       });
+      pill.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
       applyFilter();
     });
 
@@ -1742,11 +1825,7 @@ export async function renderAllGames() {
     const cards = list.querySelectorAll('.all-game-card');
     cards.forEach(card => {
       const gId = card.dataset.game;
-      if (cluster.id === 'all' || cluster.games.includes(gId)) {
-        card.style.display = 'flex';
-      } else {
-        card.style.display = 'none';
-      }
+      card.style.display = (cluster.id === 'all' || cluster.games.includes(gId)) ? 'flex' : 'none';
     });
   }
 
@@ -1782,15 +1861,15 @@ export async function renderSettings() {
       <div class="theme-grid">
         ${THEMES.map(th => {
           const isActive = th.id === currentTheme;
-          const name = currentLang === 'en' ? th.nameEn : th.nameKa;
+          const name = t('theme.' + th.id);
           return `
-            <div class="theme-card ${isActive ? 'active' : ''}" data-theme-id="${th.id}" role="button" tabindex="0" aria-label="${name}">
-              <div class="theme-card-icon">${th.icon}</div>
+            <div class="theme-card ${isActive ? 'active' : ''}" data-theme-id="${th.id}" role="button" tabindex="0" aria-label="${name}" aria-pressed="${isActive}">
+              <div class="theme-card-icon" aria-hidden="true">${th.icon}</div>
               <div class="theme-card-title">${name}</div>
-              <div class="theme-swatches">
+              <div class="theme-swatches" aria-hidden="true">
                 ${th.previewColors.map(c => `<span class="theme-swatch" style="background:${c}"></span>`).join('')}
               </div>
-              ${isActive ? '<span class="theme-badge-active">✓</span>' : ''}
+              ${isActive ? '<span class="theme-badge-active" aria-hidden="true">✓</span>' : ''}
             </div>
           `;
         }).join('')}
@@ -1817,10 +1896,10 @@ export async function renderSettings() {
           <p class="settings-subtext">${isInstalled ? t('settings.installed') : t('settings.installDesc')}</p>
         </div>
         ${!isInstalled ? `
-          <button type="button" class="btn btn-primary" id="btn-settings-install" style="font-size:0.85rem;padding:8px 14px;">
+          <button type="button" class="btn btn-primary btn-sm" id="btn-settings-install">
             📲 ${t('pwa.installBtn')}
           </button>
-        ` : `<span class="badge-installed text-ok" style="font-weight:600;font-size:0.88rem;">✓ ${t('settings.installed')}</span>`}
+        ` : `<span class="badge-installed text-ok">✓ ${t('settings.installed')}</span>`}
       </div>
     </div>
 
@@ -1830,12 +1909,12 @@ export async function renderSettings() {
         <button type="button" class="btn btn-secondary" id="btn-export-data">
           📥 ${t('settings.export')}
         </button>
-        <label class="btn btn-secondary file-input-label">
+        <label class="btn btn-secondary file-input-label" tabindex="0">
           📤 ${t('settings.import')}
           <input type="file" id="input-import-file" accept=".json" style="display:none">
         </label>
       </div>
-      <div id="settings-msg" class="settings-feedback-msg"></div>
+      <div id="settings-msg" class="settings-feedback-msg" aria-live="polite"></div>
     </div>
 
     <div class="settings-group card card-danger">
@@ -1867,7 +1946,6 @@ export async function renderSettings() {
     });
   });
 
-  // Language switch handlers
   document.getElementById('btn-lang-ka').addEventListener('click', () => {
     setLang('ka');
   });
@@ -1875,7 +1953,6 @@ export async function renderSettings() {
     setLang('en');
   });
 
-  // Sound toggle handler
   document.getElementById('chk-sound').addEventListener('change', async (e) => {
     const val = e.target.checked;
     setSoundEnabled(val);
@@ -1886,15 +1963,13 @@ export async function renderSettings() {
     renderSettings();
   });
 
-  // Install button handler
   const btnSettingsInstall = document.getElementById('btn-settings-install');
   if (btnSettingsInstall) {
     btnSettingsInstall.addEventListener('click', () => {
-      triggerInstall();
+      triggerInstall((msg) => showToast(msg));
     });
   }
 
-  // Export handler
   document.getElementById('btn-export-data').addEventListener('click', async () => {
     const data = await exportAllData();
     const jsonStr = JSON.stringify(data, null, 2);
@@ -1904,10 +1979,9 @@ export async function renderSettings() {
     a.href = url;
     a.download = `gonis-backup-${getTodayUTC()}.json`;
     a.click();
-    URL.revokeObjectURL(url);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
 
-  // Import handler
   const fileInput = document.getElementById('input-import-file');
   fileInput.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
@@ -1935,7 +2009,7 @@ export async function renderSettings() {
       }
       setTimeout(() => {
         renderSettings();
-      }, 1200);
+      }, 900);
     } catch (err) {
       if (msgEl) {
         msgEl.textContent = `✕ ${t('settings.importError')}`;
@@ -1946,7 +2020,6 @@ export async function renderSettings() {
     }
   });
 
-  // Reset handler
   document.getElementById('btn-reset-data').addEventListener('click', async () => {
     if (confirm(t('settings.resetConfirm'))) {
       await resetAllData();
@@ -1961,6 +2034,7 @@ export async function renderSettings() {
 
 // SETUP GLOBAL EVENT LISTENERS & MODALS
 export function initUI() {
+  document.documentElement.lang = getLang();
   syncSoundSetting();
   applyTheme(getSavedTheme(), false);
 
@@ -1972,7 +2046,6 @@ export function initUI() {
     });
   }
 
-  // Navigation clicks (Header back buttons & bottom tabs)
   document.querySelectorAll('[data-nav-back]').forEach(btn => {
     btn.addEventListener('click', () => {
       showView('view-home');
@@ -1980,13 +2053,16 @@ export function initUI() {
     });
   });
 
-  // Game abort button & confirm modal
   const abortBtn = document.getElementById('btn-game-abort');
   const abortModal = document.getElementById('modal-abort-confirm');
   const confirmAbortBtn = document.getElementById('btn-confirm-abort');
   const cancelAbortBtn = document.getElementById('btn-cancel-abort');
 
   if (abortBtn && abortModal) {
+    setupBottomSheetDrag('.modal-dialog', abortModal, () => {
+      abortModal.classList.remove('active');
+    });
+
     abortBtn.addEventListener('click', () => {
       abortModal.classList.add('active');
     });
@@ -1997,22 +2073,30 @@ export function initUI() {
       });
     }
 
+    abortModal.addEventListener('click', (e) => {
+      if (e.target === abortModal) abortModal.classList.remove('active');
+    });
+
     if (confirmAbortBtn) {
       confirmAbortBtn.addEventListener('click', () => {
         abortModal.classList.remove('active');
         releaseScreenWakeLock();
         if (activeGameUnmount) {
-          activeGameUnmount();
+          try { activeGameUnmount(); } catch (e) {}
           activeGameUnmount = null;
         }
+        const ctx = currentGameContext;
         currentGameContext = null;
-        showView('view-home');
-        renderHome();
+        if (ctx && ctx.fromLevelMap) {
+          renderLevelMap(ctx.gameId);
+        } else {
+          showView('view-home');
+          renderHome();
+        }
       });
     }
   }
 
-  // Game tutorial help button (?)
   const tutorialBtn = document.getElementById('btn-game-tutorial');
   if (tutorialBtn) {
     tutorialBtn.addEventListener('click', () => {
@@ -2030,7 +2114,6 @@ export function initUI() {
     });
   }
 
-  // Level map back button
   const levelMapBack = document.getElementById('btn-level-map-back');
   if (levelMapBack) {
     levelMapBack.addEventListener('click', () => {
@@ -2039,10 +2122,15 @@ export function initUI() {
     });
   }
 
-  // Persistent bottom tab bar listeners
   document.querySelectorAll('#bottom-tab-bar .tab-item').forEach(btn => {
     btn.addEventListener('click', () => {
       const target = btn.dataset.view;
+      if (currentViewId === target) {
+        const activeViewEl = document.getElementById(target);
+        if (activeViewEl) activeViewEl.scrollTo({ top: 0, behavior: 'smooth' });
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        return;
+      }
       showView(target);
       if (target === 'view-home') renderHome();
       else if (target === 'view-all-games') renderAllGames();
@@ -2051,7 +2139,6 @@ export function initUI() {
     });
   });
 
-  // Quick Sound toggle in header
   const quickSoundBtn = document.getElementById('btn-quick-sound');
   if (quickSoundBtn) {
     quickSoundBtn.addEventListener('click', async () => {
@@ -2063,11 +2150,10 @@ export function initUI() {
       setSoundEnabled(next);
       await saveProfile(profile);
       syncQuickControls(profile);
-      showToast(next ? (t('settings.soundOn') || 'ხმა ჩართულია') : (t('settings.soundOff') || 'ხმა გამორთულია'));
+      showToast(next ? t('settings.soundOn') : t('settings.soundOff'));
     });
   }
 
-  // Quick Theme toggle in header
   const quickThemeBtn = document.getElementById('btn-quick-theme');
   if (quickThemeBtn) {
     quickThemeBtn.addEventListener('click', () => {
@@ -2075,13 +2161,11 @@ export function initUI() {
     });
   }
 
-  // Quick Language toggle in header
   const quickLangBtn = document.getElementById('btn-quick-lang');
   if (quickLangBtn) {
     quickLangBtn.addEventListener('click', () => {
       const cur = getLang();
-      const next = cur === 'ka' ? 'en' : 'ka';
-      setLang(next);
+      setLang(cur === 'ka' ? 'en' : 'ka');
     });
   }
 
@@ -2105,11 +2189,54 @@ export function initUI() {
     }
   });
 
-  // Initialize PWA native polish (Install prompt, History back, Haptics, Badging)
+  const closeAllModals = () => {
+    let closed = false;
+    if (closeTutorialIfOpen()) {
+      closed = true;
+    }
+    if (activeFitAbort) {
+      try { activeFitAbort(); } catch (e) {}
+      activeFitAbort = null;
+      const fitOverlay = document.getElementById('modal-fit-overlay');
+      const fitContent = document.getElementById('fit-modal-content');
+      if (fitOverlay && fitOverlay.classList.contains('active')) {
+        fitOverlay.classList.remove('active');
+        if (fitContent) fitContent.innerHTML = '';
+        closed = true;
+      }
+    }
+    const modalList = [
+      document.getElementById('modal-abort-confirm'),
+      document.getElementById('modal-game-preview'),
+      document.getElementById('modal-ios-install')
+    ];
+    modalList.forEach(m => {
+      if (m && m.classList.contains('active')) {
+        m.classList.remove('active');
+        closed = true;
+      }
+    });
+    return closed;
+  };
+
   initPWA({
-    onNavigateHome: () => {
-      showView('view-home', false);
-      renderHome();
+    onNavigateToView: (targetView) => {
+      showView(targetView, false);
+      if (targetView === 'view-home') renderHome();
+      else if (targetView === 'view-all-games') renderAllGames();
+      else if (targetView === 'view-stats') renderStats();
+      else if (targetView === 'view-settings') renderSettings();
+      else if (targetView === 'view-level-map' && currentLevelMapGame) renderLevelMap(currentLevelMapGame);
+    },
+    onEdgeBack: () => {
+      if (closeAllModals()) return;
+      if (currentViewId === 'view-level-map') {
+        showView('view-all-games');
+        renderAllGames();
+      } else if (currentViewId === 'view-result' || currentViewId === 'view-stats' || currentViewId === 'view-all-games' || currentViewId === 'view-settings') {
+        showView('view-home');
+        renderHome();
+      }
     },
     onNavigateView: (viewId) => {
       if (viewId === 'view-all-games') {
@@ -2169,11 +2296,11 @@ export function initUI() {
   });
 
   updateDailyBadge();
-
   updateStaticLabels();
 }
 
 function updateStaticLabels() {
+  document.title = t('app.name');
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.dataset.i18n;
     if (key) {
@@ -2188,6 +2315,12 @@ function updateStaticLabels() {
       if (el.hasAttribute('title')) {
         el.setAttribute('title', label);
       }
+    }
+  });
+  document.querySelectorAll('[data-i18n-title]').forEach(el => {
+    const key = el.dataset.i18nTitle;
+    if (key) {
+      el.setAttribute('title', t(key));
     }
   });
 }

@@ -57,24 +57,23 @@ export function mount(root, params, onFinish) {
   let currentTrial = 0;
   let correctCount = 0;
   const reactionTimes = [];
-  let trialStartTime = 0;
   let animFrameId = null;
+  let lastFrameTime = 0;
 
   const numColors = cfg.colorsCount || 2;
   const activeColorKeys = COLOR_KEYS.slice(0, numColors);
-
-  // Gates configuration
   const numGates = cfg.gatesCount || 1;
+  const isSimultaneous = (cfg.simultaneous || 1) >= 2;
+
   const gates = [];
   for (let i = 0; i < numGates; i++) {
-    gates.push({ id: i, dir: 0 }); // 0: left, 1: right
+    gates.push({ id: i, dir: 0 });
   }
 
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace color-flow-game';
 
-  // HUD bar
   const hudBar = document.createElement('div');
   hudBar.className = 'game-hud-bar';
   hudBar.innerHTML = `
@@ -83,7 +82,7 @@ export function mount(root, params, onFinish) {
       <span id="cf-hud-score" class="game-hud-score-val">0</span>
     </div>
     <div id="cf-hud-combo" class="game-hud-combo">
-      <span>🔥</span>
+      <span aria-hidden="true">🔥</span>
       <span id="cf-hud-combo-val">1x</span>
     </div>
   `;
@@ -97,253 +96,124 @@ export function mount(root, params, onFinish) {
     if (scoreValEl) scoreValEl.textContent = tracker.score;
     if (comboValEl) comboValEl.textContent = `${multiplier}x`;
     if (comboEl) {
-      if (multiplier >= 4) {
-        comboEl.className = 'game-hud-combo active max-combo';
-      } else if (multiplier > 1) {
-        comboEl.className = 'game-hud-combo active';
-      } else {
-        comboEl.className = 'game-hud-combo';
-      }
+      if (multiplier >= 4) comboEl.className = 'game-hud-combo active max-combo';
+      else if (multiplier > 1) comboEl.className = 'game-hud-combo active';
+      else comboEl.className = 'game-hud-combo';
     }
   }
 
-  // Instruction banner
   const banner = document.createElement('div');
   banner.className = 'game-instruction-banner';
   banner.id = 'cf-banner';
   banner.textContent = t('gameplay.flowPrompt');
   container.appendChild(banner);
 
-  // Canvas Stage
   const canvasCard = document.createElement('div');
   canvasCard.className = 'cf-canvas-card card';
   const canvas = document.createElement('canvas');
-  canvas.width = 340;
-  canvas.height = 320;
+  const LOGICAL_W = 340;
+  const LOGICAL_H = 320;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = LOGICAL_W * dpr;
+  canvas.height = LOGICAL_H * dpr;
   canvasCard.appendChild(canvas);
   container.appendChild(canvasCard);
   const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Interactive Gate Switch Buttons
   const controlsBox = document.createElement('div');
   controlsBox.className = 'cf-controls-box';
   container.appendChild(controlsBox);
 
   root.appendChild(container);
 
-  // Active rolling droplet
-  let droplet = null;
+  let activeDroplets = [];
   let trialActive = false;
+  let dropletsResolvedInTrial = 0;
+  let dropletsNeededInTrial = 1;
 
   function renderGateButtons() {
     controlsBox.innerHTML = gates.map((g, idx) => `
       <button class="btn btn-secondary cf-gate-btn" data-gate="${g.id}" type="button">
-        <span>🔄 ისარი ${idx + 1}</span>
+        <span>${t('color_flow.gateBtn', { n: idx + 1 })}</span>
       </button>
     `).join('');
 
-    const btns = controlsBox.querySelectorAll('.cf-gate-btn');
-    btns.forEach(b => {
+    controlsBox.querySelectorAll('.cf-gate-btn').forEach(b => {
       b.addEventListener('click', () => toggleGate(parseInt(b.dataset.gate, 10)));
     });
   }
+  renderGateButtons();
 
   function toggleGate(gateId) {
+    if (!trialActive || isCancelled) return;
     if (gateId < 0 || gateId >= gates.length) return;
     gates[gateId].dir = gates[gateId].dir === 0 ? 1 : 0;
     playTone(540, 0.05);
-    triggerHaptic('success');
+    triggerHaptic('light');
 
-    // Twist: Coupled reverse gate in L15
     if (cfg.reverseGate && gates.length > 1) {
       const adjacent = (gateId + 1) % gates.length;
       gates[adjacent].dir = gates[adjacent].dir === 0 ? 1 : 0;
     }
   }
 
+  function onKeyDown(e) {
+    if (!trialActive || isCancelled || e.repeat) return;
+    const idx = parseInt(e.key, 10) - 1;
+    if (idx >= 0 && idx < gates.length) {
+      e.preventDefault();
+      toggleGate(idx);
+    }
+  }
+  window.addEventListener('keydown', onKeyDown);
+
   function getFlaskX(flaskIdx, totalFlasks) {
-    const usableW = canvas.width - 60;
+    const usableW = LOGICAL_W - 72;
     const step = usableW / (totalFlasks - 1 || 1);
-    return 30 + flaskIdx * step;
+    return 36 + flaskIdx * step;
+  }
+
+  function createDroplet() {
+    const targetColor = activeColorKeys[Math.floor(Math.random() * activeColorKeys.length)];
+    let innerColor = null;
+    if (cfg.dualTone) {
+      const others = activeColorKeys.filter(c => c !== targetColor);
+      innerColor = others[Math.floor(Math.random() * others.length)];
+    }
+    const baseSpeed = 0.28 + Math.min(0.32, (cfg.speedMult - 1) * 0.14);
+    return {
+      color: targetColor,
+      innerColor,
+      x: LOGICAL_W / 2,
+      y: 10,
+      progress: 0,
+      baseSpeed,
+      spawnTime: performance.now(),
+      resolved: false
+    };
   }
 
   function startTrial() {
+    if (isCancelled) return;
     trialActive = true;
+    dropletsResolvedInTrial = 0;
+    dropletsNeededInTrial = (isSimultaneous && currentTrial < totalTrials - 1) ? 2 : 1;
+
     if (params.onProgress) {
       params.onProgress(currentTrial + 1, totalTrials);
     }
-    const targetColor = activeColorKeys[Math.floor(Math.random() * activeColorKeys.length)];
 
-    droplet = {
-      color: targetColor,
-      y: 20,
-      x: canvas.width / 2,
-      progress: 0,
-      speed: (cfg.speedMult || 1.0) * (cfg.surge ? 1.8 : 1.0)
-    };
-
-    renderGateButtons();
-    trialStartTime = performance.now();
-    runGameLoop();
-  }
-
-  function runGameLoop() {
-    if (!trialActive || isCancelled) return;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    const totalFlasks = numColors;
-    const flaskY = 280;
-
-    // Draw Flasks at bottom
-    for (let f = 0; f < totalFlasks; f++) {
-      const fx = getFlaskX(f, totalFlasks);
-      const cKey = activeColorKeys[f];
-      const col = FLOW_COLORS[cKey];
-
-      ctx.strokeStyle = col;
-      ctx.lineWidth = 3;
-      ctx.fillStyle = `${col}33`;
-
-      // Flask beaker shape
-      ctx.beginPath();
-      ctx.moveTo(fx - 18, flaskY);
-      ctx.lineTo(fx - 14, flaskY - 20);
-      ctx.lineTo(fx + 14, flaskY - 20);
-      ctx.lineTo(fx + 18, flaskY);
-      ctx.closePath();
-      ctx.stroke();
-      ctx.fill();
-
-      // Color label
-      ctx.fillStyle = col;
-      ctx.font = 'bold 10px sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(cKey.toUpperCase(), fx, flaskY + 18);
+    activeDroplets = [createDroplet()];
+    if (dropletsNeededInTrial === 2) {
+      safeTimeout(() => {
+        if (trialActive && !isCancelled) {
+          activeDroplets.push(createDroplet());
+        }
+      }, 650);
     }
 
-    // Draw Pipes and Gate Flippers
-    const midX = canvas.width / 2;
-    ctx.strokeStyle = '#334155';
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-
-    // Main top pipe
-    ctx.beginPath();
-    ctx.moveTo(midX, 10);
-    ctx.lineTo(midX, 60);
-    ctx.stroke();
-
-    if (numGates === 1) {
-      // 1 Gate at (midX, 70) splitting to 2 flasks
-      const g0 = gates[0];
-      const f0X = getFlaskX(0, 2);
-      const f1X = getFlaskX(1, 2);
-
-      // Pipe branches
-      ctx.beginPath();
-      ctx.moveTo(midX, 70);
-      ctx.lineTo(f0X, flaskY - 20);
-      ctx.stroke();
-
-      ctx.beginPath();
-      ctx.moveTo(midX, 70);
-      ctx.lineTo(f1X, flaskY - 20);
-      ctx.stroke();
-
-      // Gate switch indicator
-      drawGateIndicator(midX, 70, g0.dir);
-
-      // Update droplet path
-      droplet.progress += 0.007 * droplet.speed;
-      const t = droplet.progress;
-
-      if (t < 0.25) {
-        droplet.x = midX;
-        droplet.y = 10 + (t / 0.25) * 60;
-      } else {
-        if (droplet.lockedG0 === undefined) droplet.lockedG0 = g0.dir;
-        const branchT = (t - 0.25) / 0.75;
-        const targetX = droplet.lockedG0 === 0 ? f0X : f1X;
-        droplet.x = midX + (targetX - midX) * branchT;
-        droplet.y = 70 + (flaskY - 20 - 70) * branchT;
-      }
-    } else {
-      // Multi-gate branching
-      const g0 = gates[0];
-      const g1 = gates[1] || { dir: 0 };
-      const g2 = gates[2] || { dir: 1 };
-
-      const branchLeftX = midX - 60;
-      const branchRightX = midX + 60;
-
-      ctx.beginPath();
-      ctx.moveTo(midX, 70);
-      ctx.lineTo(branchLeftX, 150);
-      ctx.moveTo(midX, 70);
-      ctx.lineTo(branchRightX, 150);
-      ctx.stroke();
-
-      for (let f = 0; f < totalFlasks; f++) {
-        const fx = getFlaskX(f, totalFlasks);
-        const sourceX = f < totalFlasks / 2 ? branchLeftX : branchRightX;
-        ctx.beginPath();
-        ctx.moveTo(sourceX, 150);
-        ctx.lineTo(fx, flaskY - 20);
-        ctx.stroke();
-      }
-
-      drawGateIndicator(midX, 70, g0.dir);
-      drawGateIndicator(branchLeftX, 150, g1.dir);
-      drawGateIndicator(branchRightX, 150, g2.dir);
-
-      // Droplet route logic
-      droplet.progress += 0.007 * droplet.speed;
-      const t = droplet.progress;
-
-      if (t < 0.3) {
-        droplet.x = midX;
-        droplet.y = 10 + (t / 0.3) * 60;
-      } else if (t < 0.6) {
-        if (droplet.lockedG0 === undefined) droplet.lockedG0 = g0.dir;
-        const midT = (t - 0.3) / 0.3;
-        const midTargetX = droplet.lockedG0 === 0 ? branchLeftX : branchRightX;
-        droplet.x = midX + (midTargetX - midX) * midT;
-        droplet.y = 70 + (150 - 70) * midT;
-      } else {
-        if (droplet.lockedG0 === undefined) droplet.lockedG0 = g0.dir;
-        const chosenSub = droplet.lockedG0 === 0 ? g1 : g2;
-        if (droplet.lockedSub === undefined) droplet.lockedSub = chosenSub.dir;
-        const bottomT = (t - 0.6) / 0.4;
-        const chosenMid = droplet.lockedG0 === 0 ? branchLeftX : branchRightX;
-        const endFlaskIdx = droplet.lockedG0 === 0
-          ? (droplet.lockedSub === 0 ? 0 : 1)
-          : (droplet.lockedSub === 0 ? Math.min(2, totalFlasks - 2) : totalFlasks - 1);
-        const destX = getFlaskX(endFlaskIdx, totalFlasks);
-
-        droplet.x = chosenMid + (destX - chosenMid) * bottomT;
-        droplet.y = 150 + (flaskY - 20 - 150) * bottomT;
-      }
-    }
-
-    // Draw Rolling Droplet
-    ctx.shadowColor = FLOW_COLORS[droplet.color];
-    ctx.shadowBlur = 10;
-    ctx.fillStyle = FLOW_COLORS[droplet.color];
-    ctx.beginPath();
-    ctx.arc(droplet.x, droplet.y, 11, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.shadowBlur = 0;
-
-    // Check arrival at bottom
-    if (droplet.progress >= 1.0) {
-      checkDropletArrival();
-      return;
-    }
-
+    lastFrameTime = performance.now();
     animFrameId = requestAnimationFrame(runGameLoop);
   }
 
@@ -357,12 +227,10 @@ export function mount(root, params, onFinish) {
     ctx.lineWidth = 3;
     ctx.beginPath();
     if (dir === 0) {
-      // Pointing Left
       ctx.moveTo(gx + 6, gy);
       ctx.lineTo(gx - 6, gy);
       ctx.lineTo(gx - 2, gy - 5);
     } else {
-      // Pointing Right
       ctx.moveTo(gx - 6, gy);
       ctx.lineTo(gx + 6, gy);
       ctx.lineTo(gx + 2, gy - 5);
@@ -370,41 +238,282 @@ export function mount(root, params, onFinish) {
     ctx.stroke();
   }
 
-  function checkDropletArrival() {
-    trialActive = false;
-    cancelAnimationFrame(animFrameId);
+  function updateDropletPosition(d, dtSec, flaskY) {
+    const midX = LOGICAL_W / 2;
+    const speedMultiplier = cfg.surge && d.progress > 0.35 ? 1.55 : 1.0;
+    d.progress += d.baseSpeed * speedMultiplier * dtSec;
+    const p = Math.min(1, d.progress);
 
-    // Determine which flask droplet landed in
+    if (numGates === 1) {
+      const f0X = getFlaskX(0, 2);
+      const f1X = getFlaskX(1, 2);
+      if (p < 0.25) {
+        d.x = midX;
+        d.y = 10 + (p / 0.25) * 60;
+      } else {
+        if (d.lockedG0 === undefined) d.lockedG0 = gates[0].dir;
+        const bt = (p - 0.25) / 0.75;
+        const targetX = d.lockedG0 === 0 ? f0X : f1X;
+        d.x = midX + (targetX - midX) * bt;
+        d.y = 70 + (flaskY - 20 - 70) * bt;
+      }
+      return;
+    }
+
+    if (numGates === 2 && numColors === 2) {
+      // 2 sequential gates for 2 flasks: Gate 0 picks Left/Right lane, Gate 1 swaps or keeps straight
+      const leftX = midX - 55;
+      const rightX = midX + 55;
+      const f0X = getFlaskX(0, 2);
+      const f1X = getFlaskX(1, 2);
+      if (p < 0.28) {
+        d.x = midX;
+        d.y = 10 + (p / 0.28) * 55;
+      } else if (p < 0.62) {
+        if (d.lockedG0 === undefined) d.lockedG0 = gates[0].dir;
+        const mt = (p - 0.28) / 0.34;
+        const midDest = d.lockedG0 === 0 ? leftX : rightX;
+        d.x = midX + (midDest - midX) * mt;
+        d.y = 65 + (155 - 65) * mt;
+      } else {
+        if (d.lockedG0 === undefined) d.lockedG0 = gates[0].dir;
+        if (d.lockedG1 === undefined) d.lockedG1 = gates[1].dir;
+        const bt = (p - 0.62) / 0.38;
+        const startX = d.lockedG0 === 0 ? leftX : rightX;
+        // Gate 1 dir=0 keeps lane, dir=1 crosses to opposite flask
+        const finalIdx = d.lockedG1 === 0 ? d.lockedG0 : (1 - d.lockedG0);
+        const destX = finalIdx === 0 ? f0X : f1X;
+        d.x = startX + (destX - startX) * bt;
+        d.y = 155 + (flaskY - 20 - 155) * bt;
+      }
+      return;
+    }
+
+    // 3 Gates supporting 3 or 4 flasks consistently
+    const branchLeftX = midX - 65;
+    const branchRightX = midX + 65;
+    const g0 = gates[0];
+    const g1 = gates[1] || { dir: 0 };
+    const g2 = gates[2] || { dir: 1 };
+
+    if (p < 0.28) {
+      d.x = midX;
+      d.y = 10 + (p / 0.28) * 60;
+    } else if (p < 0.60) {
+      if (d.lockedG0 === undefined) d.lockedG0 = g0.dir;
+      const mt = (p - 0.28) / 0.32;
+      const midTargetX = d.lockedG0 === 0 ? branchLeftX : branchRightX;
+      d.x = midX + (midTargetX - midX) * mt;
+      d.y = 70 + (150 - 70) * mt;
+    } else {
+      if (d.lockedG0 === undefined) d.lockedG0 = g0.dir;
+      const chosenSub = d.lockedG0 === 0 ? g1 : g2;
+      if (d.lockedSub === undefined) d.lockedSub = chosenSub.dir;
+      const bt = (p - 0.60) / 0.40;
+      const chosenMid = d.lockedG0 === 0 ? branchLeftX : branchRightX;
+
+      let endFlaskIdx;
+      if (numColors === 3) {
+        endFlaskIdx = d.lockedG0 === 0
+          ? (d.lockedSub === 0 ? 0 : 1)
+          : (d.lockedSub === 0 ? 1 : 2);
+      } else {
+        endFlaskIdx = d.lockedG0 === 0
+          ? (d.lockedSub === 0 ? 0 : 1)
+          : (d.lockedSub === 0 ? 2 : 3);
+      }
+      const destX = getFlaskX(endFlaskIdx, numColors);
+      d.x = chosenMid + (destX - chosenMid) * bt;
+      d.y = 150 + (flaskY - 20 - 150) * bt;
+    }
+  }
+
+  function runGameLoop(now) {
+    if (!trialActive || isCancelled) return;
+    const dtSec = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) / 1000));
+    lastFrameTime = now;
+
+    ctx.clearRect(0, 0, LOGICAL_W, LOGICAL_H);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
+
+    const totalFlasks = numColors;
+    const flaskY = 280;
+
+    for (let f = 0; f < totalFlasks; f++) {
+      const fx = getFlaskX(f, totalFlasks);
+      const cKey = activeColorKeys[f];
+      const col = FLOW_COLORS[cKey];
+
+      ctx.strokeStyle = col;
+      ctx.lineWidth = 3;
+      ctx.fillStyle = `${col}33`;
+
+      ctx.beginPath();
+      ctx.moveTo(fx - 18, flaskY);
+      ctx.lineTo(fx - 14, flaskY - 20);
+      ctx.lineTo(fx + 14, flaskY - 20);
+      ctx.lineTo(fx + 18, flaskY);
+      ctx.closePath();
+      ctx.stroke();
+      ctx.fill();
+
+      ctx.fillStyle = col;
+      ctx.font = 'bold 10px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(t('colors.' + cKey), fx, flaskY + 18);
+    }
+
+    const midX = LOGICAL_W / 2;
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 14;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+
+    ctx.beginPath();
+    ctx.moveTo(midX, 10);
+    ctx.lineTo(midX, 70);
+    ctx.stroke();
+
+    if (numGates === 1) {
+      const f0X = getFlaskX(0, 2);
+      const f1X = getFlaskX(1, 2);
+      ctx.beginPath();
+      ctx.moveTo(midX, 70);
+      ctx.lineTo(f0X, flaskY - 20);
+      ctx.moveTo(midX, 70);
+      ctx.lineTo(f1X, flaskY - 20);
+      ctx.stroke();
+      drawGateIndicator(midX, 70, gates[0].dir);
+    } else if (numGates === 2 && numColors === 2) {
+      const leftX = midX - 55;
+      const rightX = midX + 55;
+      const f0X = getFlaskX(0, 2);
+      const f1X = getFlaskX(1, 2);
+
+      ctx.beginPath();
+      ctx.moveTo(midX, 65);
+      ctx.lineTo(leftX, 155);
+      ctx.moveTo(midX, 65);
+      ctx.lineTo(rightX, 155);
+      ctx.moveTo(leftX, 155);
+      ctx.lineTo(f0X, flaskY - 20);
+      ctx.moveTo(leftX, 155);
+      ctx.lineTo(f1X, flaskY - 20);
+      ctx.moveTo(rightX, 155);
+      ctx.lineTo(f0X, flaskY - 20);
+      ctx.moveTo(rightX, 155);
+      ctx.lineTo(f1X, flaskY - 20);
+      ctx.stroke();
+
+      drawGateIndicator(midX, 65, gates[0].dir);
+      drawGateIndicator(midX, 155, gates[1].dir);
+    } else {
+      const branchLeftX = midX - 65;
+      const branchRightX = midX + 65;
+      ctx.beginPath();
+      ctx.moveTo(midX, 70);
+      ctx.lineTo(branchLeftX, 150);
+      ctx.moveTo(midX, 70);
+      ctx.lineTo(branchRightX, 150);
+      ctx.stroke();
+
+      if (numColors === 3) {
+        const fx0 = getFlaskX(0, 3);
+        const fx1 = getFlaskX(1, 3);
+        const fx2 = getFlaskX(2, 3);
+        ctx.beginPath();
+        ctx.moveTo(branchLeftX, 150);
+        ctx.lineTo(fx0, flaskY - 20);
+        ctx.moveTo(branchLeftX, 150);
+        ctx.lineTo(fx1, flaskY - 20);
+        ctx.moveTo(branchRightX, 150);
+        ctx.lineTo(fx1, flaskY - 20);
+        ctx.moveTo(branchRightX, 150);
+        ctx.lineTo(fx2, flaskY - 20);
+        ctx.stroke();
+      } else {
+        for (let f = 0; f < totalFlasks; f++) {
+          const fx = getFlaskX(f, totalFlasks);
+          const sourceX = f < 2 ? branchLeftX : branchRightX;
+          ctx.beginPath();
+          ctx.moveTo(sourceX, 150);
+          ctx.lineTo(fx, flaskY - 20);
+          ctx.stroke();
+        }
+      }
+
+      drawGateIndicator(midX, 70, gates[0].dir);
+      drawGateIndicator(branchLeftX, 150, gates[1].dir);
+      drawGateIndicator(branchRightX, 150, gates[2].dir);
+    }
+
+    let pendingArrival = null;
+    for (const d of activeDroplets) {
+      if (d.resolved) continue;
+      updateDropletPosition(d, dtSec, flaskY);
+
+      ctx.shadowColor = FLOW_COLORS[d.color];
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = FLOW_COLORS[d.color];
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, 11, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      if (d.innerColor) {
+        ctx.fillStyle = FLOW_COLORS[d.innerColor];
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      if (d.progress >= 1.0) {
+        d.resolved = true;
+        pendingArrival = d;
+      }
+    }
+
+    if (pendingArrival) {
+      resolveDroplet(pendingArrival);
+    }
+
+    if (trialActive && !isCancelled) {
+      animFrameId = requestAnimationFrame(runGameLoop);
+    }
+  }
+
+  function resolveDroplet(d) {
     let closestFlask = 0;
     let minD = Infinity;
     for (let f = 0; f < activeColorKeys.length; f++) {
       const fx = getFlaskX(f, activeColorKeys.length);
-      const d = Math.abs(droplet.x - fx);
-      if (d < minD) {
-        minD = d;
+      const dist = Math.abs(d.x - fx);
+      if (dist < minD) {
+        minD = dist;
         closestFlask = f;
       }
     }
 
     const landedColor = activeColorKeys[closestFlask];
-    const isCorrect = landedColor === droplet.color;
-    const rt = performance.now() - trialStartTime;
+    const isCorrect = landedColor === d.color;
+    const rt = performance.now() - d.spawnTime;
 
     if (isCorrect) {
       correctCount++;
       reactionTimes.push(rt);
       const res = tracker.registerHit(rt, 6000);
-      playCorrect();
+      playCorrect(res.combo);
       triggerHaptic('success');
-      showFloatingScore(canvasCard, `+${res.earned}`);
-      if (res.multiplier > 1 && res.combo % 3 === 0) {
+      showFloatingScore(canvasCard, `+${res.earned}`, res.multiplier > 1);
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
       updateHUD(res.multiplier);
       canvasCard.classList.add('correct-flash');
       safeTimeout(() => canvasCard.classList.remove('correct-flash'), 250);
     } else {
-      const res = tracker.registerMiss();
+      tracker.registerMiss();
       playWrong();
       triggerHaptic('error');
       triggerScreenShake(canvasCard);
@@ -413,22 +522,31 @@ export function mount(root, params, onFinish) {
       safeTimeout(() => canvasCard.classList.remove('wrong-flash'), 250);
     }
 
-    currentTrial++;
-    if (currentTrial < totalTrials) {
-      safeTimeout(startTrial, 400);
-    } else {
-      safeTimeout(finishGame, 450);
+    dropletsResolvedInTrial++;
+    if (dropletsResolvedInTrial >= dropletsNeededInTrial) {
+      trialActive = false;
+      cancelAnimationFrame(animFrameId);
+      currentTrial += dropletsNeededInTrial;
+      if (currentTrial < totalTrials) {
+        safeTimeout(startTrial, 400);
+      } else {
+        safeTimeout(finishGame, 450);
+      }
     }
   }
 
   function finishGame() {
+    trialActive = false;
     cancelAnimationFrame(animFrameId);
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
-    const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 3000;
-    const speedBonus = Math.max(0, Math.min(20, Math.round((4500 - medianRtMs) / 100)));
+    const correctRatio = totalTrials > 0 ? Math.min(1, correctCount / totalTrials) : 0;
+    const medianRtMs = calculateMedian(reactionTimes);
+    const speedBonus = medianRtMs !== null
+      ? Math.max(0, Math.min(20, Math.round((4500 - medianRtMs) / 100)))
+      : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -444,17 +562,17 @@ export function mount(root, params, onFinish) {
   }
 
   canvas.addEventListener('click', (e) => {
+    if (!trialActive || isCancelled) return;
     const rect = canvas.getBoundingClientRect();
-    const clickY = ((e.clientY - rect.top) / rect.height) * canvas.height;
-    if (clickY < 120) {
+    const clickY = ((e.clientY - rect.top) / rect.height) * LOGICAL_H;
+    const clickX = ((e.clientX - rect.left) / rect.width) * LOGICAL_W;
+
+    if (clickY < 115) {
       toggleGate(0);
-    } else {
-      const clickX = ((e.clientX - rect.left) / rect.width) * canvas.width;
-      if (clickX < canvas.width / 2) {
-        toggleGate(1);
-      } else {
-        toggleGate(2);
-      }
+    } else if (numGates === 2) {
+      toggleGate(1);
+    } else if (numGates >= 3) {
+      toggleGate(clickX < LOGICAL_W / 2 ? 1 : 2);
     }
   });
 
@@ -464,9 +582,11 @@ export function mount(root, params, onFinish) {
 
   return function unmount() {
     isCancelled = true;
+    trialActive = false;
     cancelCountdown();
     cancelAnimationFrame(animFrameId);
     clearAllTimeouts();
+    window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';
   };
 }

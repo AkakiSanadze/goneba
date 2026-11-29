@@ -24,10 +24,10 @@ export function defaultParams() {
 }
 
 const ALL_COLORS = [
-  { name: 'red', hex: '#ff3b30' },
-  { name: 'blue', hex: '#0a84ff' },
-  { name: 'green', hex: '#34c759' },
-  { name: 'yellow', hex: '#ffd60a' }
+  { name: 'red', hex: '#ff3b30', sym: 'A' },
+  { name: 'blue', hex: '#0a84ff', sym: 'B' },
+  { name: 'green', hex: '#34c759', sym: 'C' },
+  { name: 'yellow', hex: '#eab308', sym: 'D' }
 ];
 
 export function mount(root, params, onFinish) {
@@ -35,21 +35,22 @@ export function mount(root, params, onFinish) {
   const cfg = getLevelConfig(id, level);
   const totalTrains = params.trials || 12;
   let isCancelled = false;
+  let gameActive = false;
   let animId = null;
-  let spawnTimeoutId = null;
 
   const nStations = cfg.stations || 2;
-  const nSwitches = cfg.switches || 1;
   const activeColors = ALL_COLORS.slice(0, nStations);
   const trainSpeed = cfg.speed || 1.3;
+  const spawnIntervalMs = cfg.intervalMs || 3000;
   const isSimultaneous = !!cfg.simultaneous;
 
   const tracker = new ScoreTracker(140);
   let trainsSpawned = 0;
   let trainsFinished = 0;
   let correctDeliveries = 0;
-  const deliveryTimes = [];
+  const correctDeliveryTimes = [];
   let activeTimeouts = [];
+  let spawnAccMs = spawnIntervalMs; // Spawn first train immediately
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
@@ -65,12 +66,10 @@ export function mount(root, params, onFinish) {
     activeTimeouts = [];
   }
 
-  // Setup DOM container
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace rail-game';
 
-  // HUD bar
   const hudBar = document.createElement('div');
   hudBar.className = 'game-hud-bar';
   hudBar.innerHTML = `
@@ -79,7 +78,7 @@ export function mount(root, params, onFinish) {
       <span id="rail-hud-score" class="game-hud-score-val">0</span>
     </div>
     <div id="rail-hud-combo" class="game-hud-combo">
-      <span>🔥</span>
+      <span aria-hidden="true">🔥</span>
       <span id="rail-hud-combo-val">1x</span>
     </div>
   `;
@@ -93,23 +92,17 @@ export function mount(root, params, onFinish) {
     if (scoreValEl) scoreValEl.textContent = tracker.score;
     if (comboValEl) comboValEl.textContent = `${multiplier}x`;
     if (comboEl) {
-      if (multiplier >= 4) {
-        comboEl.className = 'game-hud-combo active max-combo';
-      } else if (multiplier > 1) {
-        comboEl.className = 'game-hud-combo active';
-      } else {
-        comboEl.className = 'game-hud-combo';
-      }
+      if (multiplier >= 4) comboEl.className = 'game-hud-combo active max-combo';
+      else if (multiplier > 1) comboEl.className = 'game-hud-combo active';
+      else comboEl.className = 'game-hud-combo';
     }
   }
 
-  // Instruction banner
   const promptEl = document.createElement('div');
   promptEl.className = 'game-instruction-banner';
   promptEl.textContent = t('gameplay.railPrompt');
   container.appendChild(promptEl);
 
-  // Canvas Wrapper
   const canvasWrap = document.createElement('div');
   canvasWrap.className = 'rail-canvas-wrapper';
   const canvas = document.createElement('canvas');
@@ -119,16 +112,11 @@ export function mount(root, params, onFinish) {
 
   const hintEl = document.createElement('div');
   hintEl.className = 'rail-instruction-hint';
-  hintEl.textContent = nSwitches === 1
-    ? 'კლავიატურა: [1] გადართავს ისარს'
-    : (nSwitches === 2
-      ? 'კლავიატურა: [1] და [2] გადართავს ისრებს'
-      : 'კლავიატურა: [1], [2] და [3] გადართავს ისრებს');
+  hintEl.textContent = t('divided.kbdHint');
   container.appendChild(hintEl);
 
   root.appendChild(container);
 
-  // Setup Canvas
   const ctx = canvas.getContext('2d');
   let width = 480;
   let height = 360;
@@ -140,27 +128,25 @@ export function mount(root, params, onFinish) {
     height = rect.height || 360;
     canvas.width = width * dpr;
     canvas.height = height * dpr;
-    ctx.scale(dpr, dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
   resizeCanvas();
+  window.addEventListener('resize', resizeCanvas);
 
-  // Dynamic Switches Setup
   const switches = [];
   if (nStations === 2) {
-    // 1 switch at center
     switches.push({ id: 0, xRatio: 0.42, yRatio: 0.50, state: 0, radius: 24, label: '1' });
   } else if (nStations === 3) {
-    // 2 switches: Switch 0 branches to Switch 1 or Bottom Station
     switches.push({ id: 0, xRatio: 0.33, yRatio: 0.50, state: 0, radius: 24, label: '1' });
     switches.push({ id: 1, xRatio: 0.65, yRatio: 0.28, state: 0, radius: 22, label: '2' });
   } else {
-    // 4 stations: 3 switches in full binary tree
     switches.push({ id: 0, xRatio: 0.30, yRatio: 0.50, state: 0, radius: 24, label: '1' });
     switches.push({ id: 1, xRatio: 0.62, yRatio: 0.26, state: 0, radius: 22, label: '2' });
     switches.push({ id: 2, xRatio: 0.62, yRatio: 0.74, state: 0, radius: 22, label: '3' });
   }
 
   function toggleSwitch(idx) {
+    if (!gameActive || isCancelled) return;
     if (switches[idx]) {
       switches[idx].state = 1 - switches[idx].state;
       triggerHaptic('light');
@@ -168,23 +154,32 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Pointerdown hit test with generous tap target >= 48px
   canvas.addEventListener('pointerdown', (e) => {
+    if (!gameActive || isCancelled) return;
     const rect = canvas.getBoundingClientRect();
     const clickX = e.clientX - rect.left;
     const clickY = e.clientY - rect.top;
 
+    // Pick single closest switch within tap radius
+    let bestIdx = -1;
+    let bestDist = Infinity;
     switches.forEach((sw, idx) => {
       const swX = sw.xRatio * width;
       const swY = sw.yRatio * height;
       const dist = Math.hypot(clickX - swX, clickY - swY);
-      if (dist <= Math.max(30, sw.radius * 1.4)) {
-        toggleSwitch(idx);
+      const hitRadius = Math.max(30, sw.radius * 1.4);
+      if (dist <= hitRadius && dist < bestDist) {
+        bestDist = dist;
+        bestIdx = idx;
       }
     });
+    if (bestIdx !== -1) {
+      toggleSwitch(bestIdx);
+    }
   });
 
   function onKeyDown(e) {
+    if (!gameActive || isCancelled || e.repeat) return;
     if (e.key === '1') {
       e.preventDefault();
       toggleSwitch(0);
@@ -215,46 +210,46 @@ export function mount(root, params, onFinish) {
       y: height * 0.5,
       branch0: null,
       subBranch: null,
-      spawnTime: performance.now(),
-      finished: false
+      spawnTime: performance.now()
     });
   }
 
-  function spawnTrain() {
+  function spawnTrainWave() {
     if (isCancelled || trainsSpawned >= totalTrains) return;
-
     if (isSimultaneous && trainsSpawned + 1 < totalTrains) {
-      // Spawn two trains on different branches (twist: rail.double)
-      const color1 = activeColors[Math.floor(Math.random() * (nStations / 2))]; // Upper half
-      const color2 = activeColors[Math.floor(nStations / 2 + Math.random() * (nStations / 2))]; // Lower half
+      const color1 = activeColors[Math.floor(Math.random() * (nStations / 2))];
+      const color2 = activeColors[Math.floor(nStations / 2 + Math.random() * (nStations / 2))];
       doSpawnOneTrain(color1);
       safeTimeout(() => {
-        if (!isCancelled && trainsSpawned < totalTrains) {
+        if (!isCancelled && gameActive && trainsSpawned < totalTrains) {
           doSpawnOneTrain(color2);
         }
       }, 700);
     } else {
       doSpawnOneTrain();
     }
-
-    if (trainsSpawned < totalTrains) {
-      spawnTimeoutId = safeTimeout(spawnTrain, cfg.intervalMs || 3000);
-    }
   }
 
-  // Animation Loop
   let lastTime = performance.now();
 
   function animate(now) {
-    if (isCancelled) return;
-    const dt = Math.min(32, now - lastTime);
+    if (isCancelled || !gameActive) return;
+    const dt = Math.min(32, Math.max(1, now - lastTime));
     lastTime = now;
+
+    // Advance spawn clock inside RAF so backgrounded tabs never clump trains
+    if (trainsSpawned < totalTrains) {
+      spawnAccMs += dt;
+      if (spawnAccMs >= spawnIntervalMs) {
+        spawnAccMs = 0;
+        spawnTrainWave();
+      }
+    }
 
     ctx.clearRect(0, 0, width, height);
 
-    // Calculate station positions on the right
-    const stationH = Math.max(24, Math.floor(height / (nStations * 1.6)));
-    const stationW = 34;
+    const stationH = Math.max(26, Math.floor(height / (nStations * 1.6)));
+    const stationW = 36;
     const stRight = width - stationW - 6;
 
     const stationYs = [];
@@ -262,14 +257,18 @@ export function mount(root, params, onFinish) {
       const y = height * (0.16 + (s * 0.68) / (nStations - 1));
       stationYs.push(y);
 
-      // Draw Station Box
       ctx.fillStyle = activeColors[s].hex;
       ctx.beginPath();
       ctx.roundRect(stRight, y - stationH / 2, stationW, stationH, 8);
       ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 13px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(activeColors[s].sym, stRight + stationW / 2, y);
     }
 
-    // Draw Tracks
     ctx.lineWidth = 4;
     ctx.strokeStyle = '#9aa7b4';
     ctx.lineCap = 'round';
@@ -277,98 +276,52 @@ export function mount(root, params, onFinish) {
     const sw0X = switches[0].xRatio * width;
     const sw0Y = switches[0].yRatio * height;
 
-    // Entrance track to Switch 0
     ctx.beginPath();
     ctx.moveTo(0, sw0Y);
     ctx.lineTo(sw0X, sw0Y);
     ctx.stroke();
 
     if (nStations === 2) {
-      // Switch 0 branch to Station 0
       ctx.beginPath();
       ctx.moveTo(sw0X, sw0Y);
       ctx.bezierCurveTo(sw0X + 50, sw0Y, sw0X + 60, stationYs[0], stRight, stationYs[0]);
-      ctx.stroke();
-
-      // Switch 0 branch to Station 1
-      ctx.beginPath();
       ctx.moveTo(sw0X, sw0Y);
       ctx.bezierCurveTo(sw0X + 50, sw0Y, sw0X + 60, stationYs[1], stRight, stationYs[1]);
       ctx.stroke();
-
     } else if (nStations === 3) {
       const sw1X = switches[1].xRatio * width;
       const sw1Y = switches[1].yRatio * height;
-
-      // Switch 0 branch down to Station 2
       ctx.beginPath();
       ctx.moveTo(sw0X, sw0Y);
       ctx.bezierCurveTo(sw0X + 50, sw0Y, sw0X + 60, stationYs[2], stRight, stationYs[2]);
-      ctx.stroke();
-
-      // Switch 0 branch up to Switch 1
-      ctx.beginPath();
       ctx.moveTo(sw0X, sw0Y);
       ctx.bezierCurveTo(sw0X + 45, sw0Y, sw1X - 45, sw1Y, sw1X, sw1Y);
-      ctx.stroke();
-
-      // Switch 1 branch to Station 0
-      ctx.beginPath();
       ctx.moveTo(sw1X, sw1Y);
       ctx.bezierCurveTo(sw1X + 40, sw1Y, sw1X + 50, stationYs[0], stRight, stationYs[0]);
-      ctx.stroke();
-
-      // Switch 1 branch to Station 1
-      ctx.beginPath();
       ctx.moveTo(sw1X, sw1Y);
       ctx.bezierCurveTo(sw1X + 40, sw1Y, sw1X + 50, stationYs[1], stRight, stationYs[1]);
       ctx.stroke();
-
     } else {
-      // 4 Stations (3 Switches)
       const sw1X = switches[1].xRatio * width;
       const sw1Y = switches[1].yRatio * height;
       const sw2X = switches[2].xRatio * width;
       const sw2Y = switches[2].yRatio * height;
-
-      // Switch 0 up to Switch 1
       ctx.beginPath();
       ctx.moveTo(sw0X, sw0Y);
       ctx.bezierCurveTo(sw0X + 40, sw0Y, sw1X - 40, sw1Y, sw1X, sw1Y);
-      ctx.stroke();
-
-      // Switch 0 down to Switch 2
-      ctx.beginPath();
       ctx.moveTo(sw0X, sw0Y);
       ctx.bezierCurveTo(sw0X + 40, sw0Y, sw2X - 40, sw2Y, sw2X, sw2Y);
-      ctx.stroke();
-
-      // Switch 1 to Station 0
-      ctx.beginPath();
       ctx.moveTo(sw1X, sw1Y);
       ctx.bezierCurveTo(sw1X + 35, sw1Y, sw1X + 45, stationYs[0], stRight, stationYs[0]);
-      ctx.stroke();
-
-      // Switch 1 to Station 1
-      ctx.beginPath();
       ctx.moveTo(sw1X, sw1Y);
       ctx.bezierCurveTo(sw1X + 35, sw1Y, sw1X + 45, stationYs[1], stRight, stationYs[1]);
-      ctx.stroke();
-
-      // Switch 2 to Station 2
-      ctx.beginPath();
       ctx.moveTo(sw2X, sw2Y);
       ctx.bezierCurveTo(sw2X + 35, sw2Y, sw2X + 45, stationYs[2], stRight, stationYs[2]);
-      ctx.stroke();
-
-      // Switch 2 to Station 3
-      ctx.beginPath();
       ctx.moveTo(sw2X, sw2Y);
       ctx.bezierCurveTo(sw2X + 35, sw2Y, sw2X + 45, stationYs[3], stRight, stationYs[3]);
       ctx.stroke();
     }
 
-    // Draw Switches
     switches.forEach((sw) => {
       const swX = sw.xRatio * width;
       const swY = sw.yRatio * height;
@@ -382,7 +335,6 @@ export function mount(root, params, onFinish) {
       ctx.strokeStyle = '#0a84ff';
       ctx.stroke();
 
-      // Lever/Indicator
       ctx.translate(swX, swY);
       const angle = sw.state === 0 ? -0.45 : 0.45;
       ctx.rotate(angle);
@@ -395,8 +347,7 @@ export function mount(root, params, onFinish) {
       ctx.stroke();
       ctx.restore();
 
-      // Label above switch with high-contrast badge
-      ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
       ctx.beginPath();
       ctx.arc(swX, swY - sw.radius - 8, 10, 0, Math.PI * 2);
       ctx.fill();
@@ -408,14 +359,13 @@ export function mount(root, params, onFinish) {
       ctx.fillText(sw.label, swX, swY - sw.radius - 8);
     });
 
-    // Update & Draw Trains
+    // Scale speed with width so 320px phones and 580px desktops have fair reaction time
+    const widthScale = width / 480;
+
     for (let i = trains.length - 1; i >= 0; i--) {
       const train = trains[i];
-      if (train.finished) continue;
+      train.x += trainSpeed * widthScale * (dt / 16);
 
-      train.x += trainSpeed * (dt / 16);
-
-      // Calculate path depending on network topology
       if (nStations === 2) {
         if (train.x < sw0X) {
           train.y = sw0Y;
@@ -425,7 +375,6 @@ export function mount(root, params, onFinish) {
           const prog = Math.min(1, (train.x - sw0X) / (stRight - sw0X));
           train.y = sw0Y + (targetY - sw0Y) * (prog * prog * (3 - 2 * prog));
         }
-
       } else if (nStations === 3) {
         const sw1X = switches[1].xRatio * width;
         const sw1Y = switches[1].yRatio * height;
@@ -434,25 +383,19 @@ export function mount(root, params, onFinish) {
         } else {
           if (train.branch0 === null) train.branch0 = switches[0].state;
           if (train.branch0 === 1) {
-            // Station 2
             const prog = Math.min(1, (train.x - sw0X) / (stRight - sw0X));
             train.y = sw0Y + (stationYs[2] - sw0Y) * (prog * prog * (3 - 2 * prog));
+          } else if (train.x < sw1X) {
+            const prog = (train.x - sw0X) / (sw1X - sw0X);
+            train.y = sw0Y + (sw1Y - sw0Y) * (prog * prog * (3 - 2 * prog));
           } else {
-            // Toward Switch 1
-            if (train.x < sw1X) {
-              const prog = (train.x - sw0X) / (sw1X - sw0X);
-              train.y = sw0Y + (sw1Y - sw0Y) * (prog * prog * (3 - 2 * prog));
-            } else {
-              if (train.subBranch === null) train.subBranch = switches[1].state;
-              const targetY = train.subBranch === 0 ? stationYs[0] : stationYs[1];
-              const prog = Math.min(1, (train.x - sw1X) / (stRight - sw1X));
-              train.y = sw1Y + (targetY - sw1Y) * (prog * prog * (3 - 2 * prog));
-            }
+            if (train.subBranch === null) train.subBranch = switches[1].state;
+            const targetY = train.subBranch === 0 ? stationYs[0] : stationYs[1];
+            const prog = Math.min(1, (train.x - sw1X) / (stRight - sw1X));
+            train.y = sw1Y + (targetY - sw1Y) * (prog * prog * (3 - 2 * prog));
           }
         }
-
       } else {
-        // 4 Stations
         const sw1X = switches[1].xRatio * width;
         const sw1Y = switches[1].yRatio * height;
         const sw2X = switches[2].xRatio * width;
@@ -463,7 +406,6 @@ export function mount(root, params, onFinish) {
         } else {
           if (train.branch0 === null) train.branch0 = switches[0].state;
           if (train.branch0 === 0) {
-            // Upper branch to Switch 1
             if (train.x < sw1X) {
               const prog = (train.x - sw0X) / (sw1X - sw0X);
               train.y = sw0Y + (sw1Y - sw0Y) * (prog * prog * (3 - 2 * prog));
@@ -474,7 +416,6 @@ export function mount(root, params, onFinish) {
               train.y = sw1Y + (targetY - sw1Y) * (prog * prog * (3 - 2 * prog));
             }
           } else {
-            // Lower branch to Switch 2
             if (train.x < sw2X) {
               const prog = (train.x - sw0X) / (sw2X - sw0X);
               train.y = sw0Y + (sw2Y - sw0Y) * (prog * prog * (3 - 2 * prog));
@@ -488,12 +429,10 @@ export function mount(root, params, onFinish) {
         }
       }
 
-      // Check arrival
       if (train.x >= stRight - 4) {
-        train.finished = true;
+        trains.splice(i, 1);
         trainsFinished++;
         const rt = performance.now() - train.spawnTime;
-        deliveryTimes.push(rt);
 
         let arrivedIndex = 0;
         if (nStations === 2) {
@@ -510,15 +449,12 @@ export function mount(root, params, onFinish) {
 
         if (isCorrect) {
           correctDeliveries++;
+          correctDeliveryTimes.push(rt);
           const res = tracker.registerHit(rt, 8000);
           updateHUD(res.multiplier);
           playCorrect(res.combo);
           triggerHaptic('light');
-
-          if (res.multiplier > 1 && res.combo % 3 === 0) {
-            playComboMilestone(res.multiplier);
-          }
-
+          if (res.milestoneReached) playComboMilestone(res.multiplier);
           showFloatingScore(canvasWrap, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
         } else {
           const res = tracker.registerMiss();
@@ -529,11 +465,11 @@ export function mount(root, params, onFinish) {
         }
 
         if (trainsFinished >= totalTrains) {
-          safeTimeout(finishGame, 600);
+          safeTimeout(finishGame, 500);
         }
+        continue;
       }
 
-      // Draw Train Carriage
       ctx.save();
       ctx.translate(train.x, train.y);
       ctx.fillStyle = train.color.hex;
@@ -543,9 +479,14 @@ export function mount(root, params, onFinish) {
       ctx.roundRect(-16, -10, 32, 20, 6);
       ctx.fill();
 
-      // Carriage Wheels
-      ctx.fillStyle = '#1c1c1e';
+      ctx.fillStyle = '#ffffff';
       ctx.shadowBlur = 0;
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(train.color.sym, 0, 1);
+
+      ctx.fillStyle = '#1c1c1e';
       ctx.fillRect(-12, 10, 6, 3);
       ctx.fillRect(6, 10, 6, 3);
       ctx.fillRect(-12, -13, 6, 3);
@@ -557,15 +498,18 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
+    gameActive = false;
     if (animId) cancelAnimationFrame(animId);
-    clearTimeout(spawnTimeoutId);
+    window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('resize', resizeCanvas);
     playComplete();
     triggerConfetti(root);
 
-    const correctRatio = totalTrains > 0 ? (correctDeliveries / totalTrains) : 0;
-    const medianRtMs = calculateMedian(deliveryTimes) || 3500;
-
-    const speedBonus = Math.max(0, Math.min(20, Math.round((5000 - medianRtMs) / 60)));
+    const correctRatio = totalTrains > 0 ? Math.min(1, correctDeliveries / totalTrains) : 0;
+    const medianRtMs = calculateMedian(correctDeliveryTimes);
+    const speedBonus = medianRtMs !== null
+      ? Math.max(0, Math.min(20, Math.round((5000 - medianRtMs) / 60)))
+      : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -581,17 +525,19 @@ export function mount(root, params, onFinish) {
   }
 
   const cancelCountdown = runCountdown(root, () => {
+    gameActive = true;
     lastTime = performance.now();
     animId = requestAnimationFrame(animate);
-    spawnTrain();
   }, () => isCancelled);
 
   return function unmount() {
     isCancelled = true;
+    gameActive = false;
     cancelCountdown();
     clearAllTimeouts();
     if (animId) cancelAnimationFrame(animId);
     window.removeEventListener('keydown', onKeyDown);
+    window.removeEventListener('resize', resizeCanvas);
     root.innerHTML = '';
   };
 }

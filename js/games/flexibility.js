@@ -11,7 +11,8 @@ import {
   showFloatingScore,
   triggerScreenShake,
   triggerHaptic,
-  triggerConfetti
+  triggerConfetti,
+  shuffleArray
 } from './base.js';
 import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
@@ -59,20 +60,19 @@ function getStimulusSVG(shape, color, count = 1, size = 80) {
   } else if (count === 2) {
     const s2 = Math.round(size * 0.65);
     return `
-      <div style="display:flex; gap:6px; align-items:center; justify-content:center;">
-        <svg viewBox="0 0 80 80" width="${s2}" height="${s2}">${inner}</svg>
-        <svg viewBox="0 0 80 80" width="${s2}" height="${s2}">${inner}</svg>
+      <div style="display:flex; gap:6px; align-items:center; justify-content:center;" aria-hidden="true">
+        <svg viewBox="0 0 80 80" width="${s2}" height="${s2}" aria-hidden="true">${inner}</svg>
+        <svg viewBox="0 0 80 80" width="${s2}" height="${s2}" aria-hidden="true">${inner}</svg>
       </div>
     `;
   } else {
-    // count === 3
     const s3 = Math.round(size * 0.52);
     return `
-      <div style="display:flex; flex-direction:column; align-items:center; gap:2px;">
-        <svg viewBox="0 0 80 80" width="${s3}" height="${s3}">${inner}</svg>
+      <div style="display:flex; flex-direction:column; align-items:center; gap:2px;" aria-hidden="true">
+        <svg viewBox="0 0 80 80" width="${s3}" height="${s3}" aria-hidden="true">${inner}</svg>
         <div style="display:flex; gap:4px;">
-          <svg viewBox="0 0 80 80" width="${s3}" height="${s3}">${inner}</svg>
-          <svg viewBox="0 0 80 80" width="${s3}" height="${s3}">${inner}</svg>
+          <svg viewBox="0 0 80 80" width="${s3}" height="${s3}" aria-hidden="true">${inner}</svg>
+          <svg viewBox="0 0 80 80" width="${s3}" height="${s3}" aria-hidden="true">${inner}</svg>
         </div>
       </div>
     `;
@@ -110,12 +110,14 @@ export function mount(root, params, onFinish) {
   const tracker = new ScoreTracker(110);
   let currentTrial = 0;
   let correctCount = 0;
+  let forgivenSwitchProbes = 0;
   const reactionTimes = [];
   let trialStartTime = 0;
   let trialActive = false;
 
   let currentRule = allowedRules[0];
   let ruleStreak = 0;
+  let justSwitched = false;
   let errorsOnCurrentRule = 0;
   let currentCorrectIndex = -1;
   let currentButtons = [];
@@ -197,18 +199,18 @@ export function mount(root, params, onFinish) {
 
   function generateTrial() {
     ruleStreak++;
-    // Switch rule based on switchProb or silent change every 4-6 trials when uncued
+    justSwitched = false;
     const minStreak = isCued ? 2 : 4;
     const shouldSwitch = (ruleStreak >= minStreak && Math.random() < switchProb) || ruleStreak >= 6;
 
     if (shouldSwitch) {
       const otherRules = allowedRules.filter(r => r !== currentRule);
       currentRule = otherRules[Math.floor(Math.random() * otherRules.length)];
-      ruleStreak = 0;
+      ruleStreak = 1;
       errorsOnCurrentRule = 0;
+      justSwitched = true;
     }
 
-    // Target stimulus
     const targetShape = SHAPES[Math.floor(Math.random() * SHAPES.length)];
     const targetColor = COLORS[Math.floor(Math.random() * COLORS.length)];
     const targetCount = hasCountRule ? COUNTS[Math.floor(Math.random() * COUNTS.length)] : 1;
@@ -216,13 +218,12 @@ export function mount(root, params, onFinish) {
     const choices = [];
 
     // Correct choice: matches target on currentRule, differs on all other attributes
-    const correctChoice = {
+    choices.push({
       shape: currentRule === 'shape' ? targetShape : pickOther(SHAPES, targetShape),
       color: currentRule === 'color' ? targetColor : pickOther(COLORS, targetColor),
       count: currentRule === 'count' ? targetCount : (hasCountRule ? pickOther(COUNTS, targetCount) : 1),
       isCorrect: true
-    };
-    choices.push(correctChoice);
+    });
 
     // Distractor choices: must NOT match target on currentRule
     while (choices.length < numChoices) {
@@ -236,19 +237,16 @@ export function mount(root, params, onFinish) {
       }
     }
 
-    choices.sort(() => Math.random() - 0.5);
-
     return {
       rule: currentRule,
       stimulus: { shape: targetShape, color: targetColor, count: targetCount },
-      choices
+      choices: shuffleArray(choices)
     };
   }
 
   function renderTrial(trialData) {
     currentButtons = [];
 
-    // Render rule banner
     if (isCued) {
       ruleBanner.className = `rule-banner rule-${trialData.rule}`;
       let icon = '🎨';
@@ -262,16 +260,14 @@ export function mount(root, params, onFinish) {
       }
       ruleBanner.innerHTML = `<span>${icon}</span> <span>${label}</span>`;
     } else {
-      // Uncued mode: rule is hidden
       ruleBanner.className = 'rule-banner rule-uncued';
       if (errorsOnCurrentRule >= 1) {
-        ruleBanner.innerHTML = '<span>❓</span> <span>წესი შეიცვალა! დააკვირდი ფერს, ფორმას ან რაოდენობას</span>';
+        ruleBanner.innerHTML = `<span>❓</span> <span>${t('gameplay.flexRuleChanged')}</span>`;
       } else {
         ruleBanner.innerHTML = `<span>❓</span> <span>${t('gameplay.flexRuleUncued')}</span>`;
       }
     }
 
-    // Render stimulus
     stimulusCard.innerHTML = getStimulusSVG(
       trialData.stimulus.shape,
       trialData.stimulus.color,
@@ -279,7 +275,6 @@ export function mount(root, params, onFinish) {
       110
     );
 
-    // Render choices
     choiceGrid.innerHTML = '';
     trialData.choices.forEach((choice, idx) => {
       if (choice.isCorrect) currentCorrectIndex = idx;
@@ -289,9 +284,11 @@ export function mount(root, params, onFinish) {
       btn.className = 'flex-choice-btn';
       btn.dataset.index = idx;
       btn.dataset.correct = choice.isCorrect ? 'true' : 'false';
+      const colorLabel = t(`colors.${choice.color}`) || choice.color;
+      btn.setAttribute('aria-label', `${colorLabel} ${choice.shape} ${choice.count} (${idx + 1})`);
 
       btn.innerHTML = `
-        <span class="key-hint">${idx + 1}</span>
+        <span class="key-hint" aria-hidden="true">${idx + 1}</span>
         ${getStimulusSVG(choice.shape, choice.color, choice.count, 60)}
       `;
 
@@ -337,7 +334,7 @@ export function mount(root, params, onFinish) {
   }
 
   function handleChoice(isCorrect, btn) {
-    if (!trialActive) return;
+    if (!trialActive || isCancelled) return;
     trialActive = false;
     clearInterval(timerInterval);
 
@@ -352,7 +349,7 @@ export function mount(root, params, onFinish) {
       playCorrect(res.combo);
       triggerHaptic('light');
 
-      if (res.multiplier > 1 && res.combo % 3 === 0) {
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
 
@@ -362,8 +359,15 @@ export function mount(root, params, onFinish) {
       }
     } else {
       errorsOnCurrentRule++;
-      const res = tracker.registerMiss();
-      updateHUD(res.multiplier);
+      // Fair grace for first uncued rule-switch probe (natural discovery cost in WCST)
+      const isUncuedProbe = !isCued && justSwitched && errorsOnCurrentRule === 1;
+      if (isUncuedProbe) {
+        forgivenSwitchProbes++;
+        ruleBanner.innerHTML = `<span>💡</span> <span>${t('gameplay.flexRuleChanged')}</span>`;
+      } else {
+        const res = tracker.registerMiss();
+        updateHUD(res.multiplier);
+      }
       playWrong();
       triggerHaptic('error');
       triggerScreenShake(container);
@@ -377,14 +381,13 @@ export function mount(root, params, onFinish) {
   }
 
   function onKeyDown(e) {
-    if (!trialActive) return;
-    if (['1', '2', '3', '4'].includes(e.key)) {
+    if (!trialActive || isCancelled || e.repeat) return;
+    const keyNum = parseInt(e.key, 10);
+    if (keyNum >= 1 && keyNum <= numChoices) {
       e.preventDefault();
-      const idx = parseInt(e.key, 10) - 1;
-      const btn = currentButtons[idx];
+      const btn = currentButtons[keyNum - 1];
       if (btn) {
-        const isCorrect = btn.dataset.correct === 'true';
-        handleChoice(isCorrect, btn);
+        handleChoice(btn.dataset.correct === 'true', btn);
       }
     }
   }
@@ -407,13 +410,17 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
+    if (isCancelled) return;
+    trialActive = false;
+    clearInterval(timerInterval);
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
-    const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 1200;
-
-    const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 40)));
+    const scoredTrials = correctCount > 0 ? Math.max(1, totalTrials - forgivenSwitchProbes) : totalTrials;
+    const correctRatio = scoredTrials > 0 ? Math.min(1, correctCount / scoredTrials) : 0;
+    const medianRtMs = calculateMedian(reactionTimes);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 40))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {

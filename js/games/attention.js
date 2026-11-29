@@ -7,6 +7,7 @@ import {
   playComboMilestone,
   playComplete,
   calculateMedian,
+  shuffleArray,
   ScoreTracker,
   showFloatingScore,
   triggerScreenShake,
@@ -60,15 +61,13 @@ export function mount(root, params, onFinish) {
   let trialStartTime = 0;
   let currentTargetColor = null;
   let trialActive = false;
-  let timerInterval = null;
+  let timerRafId = null;
   let currentDisplayOrder = [...COLOR_KEYS];
 
-  // Setup DOM container
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace attention-game';
 
-  // In-Game Arcade HUD bar
   const hudBar = document.createElement('div');
   hudBar.className = 'game-hud-bar';
   hudBar.innerHTML = `
@@ -77,7 +76,7 @@ export function mount(root, params, onFinish) {
       <span id="att-hud-score" class="game-hud-score-val">0</span>
     </div>
     <div id="att-hud-combo" class="game-hud-combo">
-      <span>🔥</span>
+      <span aria-hidden="true">🔥</span>
       <span id="att-hud-combo-val">1x</span>
     </div>
   `;
@@ -101,13 +100,11 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Instruction prompt
   const promptEl = document.createElement('div');
   promptEl.className = 'game-instruction-banner';
   promptEl.textContent = t('gameplay.stroopPrompt');
   container.appendChild(promptEl);
 
-  // Timer bar
   const timerTrack = document.createElement('div');
   timerTrack.className = 'game-timer-track';
   const timerFill = document.createElement('div');
@@ -115,13 +112,11 @@ export function mount(root, params, onFinish) {
   timerTrack.appendChild(timerFill);
   container.appendChild(timerTrack);
 
-  // Stroop word card
   const cardEl = document.createElement('div');
   cardEl.className = 'stroop-word-card';
   cardEl.setAttribute('aria-live', 'assertive');
   container.appendChild(cardEl);
 
-  // Response buttons (4 colors)
   const buttonsGrid = document.createElement('div');
   buttonsGrid.className = 'stroop-buttons-grid';
 
@@ -134,6 +129,7 @@ export function mount(root, params, onFinish) {
 
     const swatch = document.createElement('span');
     swatch.className = `color-swatch swatch-${colorKey}`;
+    swatch.setAttribute('aria-hidden', 'true');
 
     const label = document.createElement('span');
     label.className = 'btn-label';
@@ -141,6 +137,7 @@ export function mount(root, params, onFinish) {
 
     const keyHint = document.createElement('span');
     keyHint.className = 'key-hint';
+    keyHint.setAttribute('aria-hidden', 'true');
 
     btn.appendChild(swatch);
     btn.appendChild(label);
@@ -148,29 +145,28 @@ export function mount(root, params, onFinish) {
 
     btn.addEventListener('click', () => handleChoice(colorKey, btn));
     btnMap.set(colorKey, btn);
+    buttonsGrid.appendChild(btn);
   });
 
-  function renderButtonsLayout(order) {
-    buttonsGrid.innerHTML = '';
+  function applyButtonsOrder(order) {
     order.forEach((colorKey, idx) => {
       const btn = btnMap.get(colorKey);
       if (btn) {
+        btn.style.order = String(idx);
         const hint = btn.querySelector('.key-hint');
         if (hint) hint.textContent = `${idx + 1}`;
         btn.setAttribute('aria-label', `${t('colors.' + colorKey)} (${idx + 1})`);
-        buttonsGrid.appendChild(btn);
       }
     });
   }
 
-  renderButtonsLayout(currentDisplayOrder);
+  applyButtonsOrder(currentDisplayOrder);
   container.appendChild(buttonsGrid);
   root.appendChild(container);
 
-  // Global keyboard listener for 1, 2, 3, 4 mapped to current visual order
   function onKeyDown(e) {
-    if (!trialActive) return;
-    if (['1', '2', '3', '4'].includes(e.key)) {
+    if (!trialActive || isCancelled || e.repeat) return;
+    if (e.key >= '1' && e.key <= '4') {
       e.preventDefault();
       const idx = parseInt(e.key, 10) - 1;
       const chosenColor = currentDisplayOrder[idx];
@@ -182,16 +178,17 @@ export function mount(root, params, onFinish) {
   }
   window.addEventListener('keydown', onKeyDown);
 
-  function notifyProgress() {
-    if (params.onProgress) {
-      params.onProgress(currentTrial + 1, totalTrials);
+  function stopTimer() {
+    if (timerRafId) {
+      cancelAnimationFrame(timerRafId);
+      timerRafId = null;
     }
   }
 
   function handleChoice(chosenColor, btn) {
     if (!trialActive) return;
     trialActive = false;
-    clearInterval(timerInterval);
+    stopTimer();
 
     const rt = performance.now() - trialStartTime;
     const isCorrect = chosenColor === currentTargetColor;
@@ -205,7 +202,7 @@ export function mount(root, params, onFinish) {
       playCorrect(res.combo);
       triggerHaptic('light');
 
-      if (res.multiplier > 1 && res.combo % 4 === 0) {
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
 
@@ -231,7 +228,7 @@ export function mount(root, params, onFinish) {
   function handleTimeout() {
     if (!trialActive) return;
     trialActive = false;
-    clearInterval(timerInterval);
+    stopTimer();
 
     const res = tracker.registerMiss();
     updateHUD(res.multiplier);
@@ -247,20 +244,20 @@ export function mount(root, params, onFinish) {
 
   function startTrial() {
     if (isCancelled) return;
-    notifyProgress();
-
-    // Shuffle buttons if level specifies
-    if (cfg.shuffleButtons) {
-      currentDisplayOrder = [...COLOR_KEYS].sort(() => Math.random() - 0.5);
-      renderButtonsLayout(currentDisplayOrder);
+    stopTimer();
+    if (params.onProgress) {
+      params.onProgress(currentTrial + 1, totalTrials);
     }
 
-    // Clear previous button highlight classes
+    if (cfg.shuffleButtons) {
+      currentDisplayOrder = shuffleArray(COLOR_KEYS);
+      applyButtonsOrder(currentDisplayOrder);
+    }
+
     btnMap.forEach(btn => {
       btn.classList.remove('choice-correct', 'choice-wrong', 'choice-hint');
     });
 
-    // Pick ink color & word
     const isCongruent = Math.random() < (cfg.congruentRatio || 0);
     const inkColor = COLOR_KEYS[Math.floor(Math.random() * COLOR_KEYS.length)];
 
@@ -270,16 +267,15 @@ export function mount(root, params, onFinish) {
       wordColorKey = otherColors[Math.floor(Math.random() * otherColors.length)];
     }
 
-    // Meaning rule twist: card marked with "↻" means answer with meaning of word
     const isMeaningRule = cfg.meaningRuleRatio > 0 && Math.random() < cfg.meaningRuleRatio;
 
     if (isMeaningRule) {
-      currentTargetColor = wordColorKey; // Answer with word meaning!
-      cardEl.innerHTML = `<span>${t('colors.' + wordColorKey)}</span><span class="stroop-meaning-badge" title="Meaning rule">↻</span>`;
-      promptEl.textContent = '↻ მიუთითე სიტყვის მნიშვნელობა (ტექსტი)!';
+      currentTargetColor = wordColorKey;
+      cardEl.innerHTML = `<span>${t('colors.' + wordColorKey)}</span><span class="stroop-meaning-badge" aria-hidden="true">↻</span>`;
+      promptEl.textContent = t('gameplay.attentionMeaningPrompt');
       promptEl.className = 'game-instruction-banner text-accent';
     } else {
-      currentTargetColor = inkColor; // Standard Stroop: answer with ink color!
+      currentTargetColor = inkColor;
       cardEl.innerHTML = `<span>${t('colors.' + wordColorKey)}</span>`;
       promptEl.textContent = t('gameplay.stroopPrompt');
       promptEl.className = 'game-instruction-banner';
@@ -287,7 +283,6 @@ export function mount(root, params, onFinish) {
 
     cardEl.style.color = COLOR_HEX[inkColor];
 
-    // Distractor ring twist: frame of different color
     if (cfg.ring) {
       const distractorCandidates = COLOR_KEYS.filter(c => c !== inkColor && c !== wordColorKey);
       const ringColor = distractorCandidates.length > 0
@@ -300,25 +295,23 @@ export function mount(root, params, onFinish) {
       cardEl.style.borderColor = '';
     }
 
-    // Reset and start countdown timer
     trialStartTime = performance.now();
     trialActive = true;
     timerFill.style.width = '100%';
 
-    const startMs = performance.now();
-    timerInterval = setInterval(() => {
-      if (!trialActive || isCancelled) {
-        clearInterval(timerInterval);
-        return;
-      }
-      const elapsed = performance.now() - startMs;
+    function tickTimer(now) {
+      if (!trialActive || isCancelled) return;
+      const elapsed = now - trialStartTime;
       const remRatio = Math.max(0, 1 - (elapsed / trialLimitMs));
       timerFill.style.width = `${(remRatio * 100).toFixed(1)}%`;
 
       if (elapsed >= trialLimitMs) {
         handleTimeout();
+        return;
       }
-    }, 25);
+      timerRafId = requestAnimationFrame(tickTimer);
+    }
+    timerRafId = requestAnimationFrame(tickTimer);
   }
 
   function nextTrial() {
@@ -331,14 +324,17 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
-    clearInterval(timerInterval);
+    trialActive = false;
+    stopTimer();
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(correctReactionTimes) || 1200;
-
-    const speedBonus = Math.max(0, Math.min(20, Math.round((1500 - medianRtMs) / 40)));
+    const medianRtMs = calculateMedian(correctReactionTimes);
+    const speedBonus = medianRtMs !== null
+      ? Math.max(0, Math.min(20, Math.round((1500 - medianRtMs) / 40)))
+      : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -359,8 +355,9 @@ export function mount(root, params, onFinish) {
 
   return function unmount() {
     isCancelled = true;
+    trialActive = false;
     cancelCountdown();
-    clearInterval(timerInterval);
+    stopTimer();
     clearAllTimeouts();
     window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';

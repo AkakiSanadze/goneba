@@ -84,14 +84,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Only handle GET requests
   if (event.request.method !== 'GET') return;
 
   const url = new URL(event.request.url);
-  // Only handle same-origin requests
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for code and app shell to ensure users always receive latest version
   event.respondWith(
     fetch(event.request)
       .then((networkResponse) => {

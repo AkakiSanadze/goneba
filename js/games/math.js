@@ -51,7 +51,7 @@ export function mount(root, params, onFinish) {
   let trialStartTime = 0;
   let trialActive = false;
   let currentComparison = null; // 'left', 'equal', 'right'
-  let timerInterval = null;
+  let rafId = null;
 
   // Setup DOM container
   root.innerHTML = '';
@@ -142,19 +142,19 @@ export function mount(root, params, onFinish) {
   btnLeft.type = 'button';
   btnLeft.className = 'chalkboard-btn';
   btnLeft.dataset.choice = 'left';
-  btnLeft.innerHTML = `<span>${t('gameplay.leftGreater')}</span><span class="btn-shortcut">[1 / ‹]</span>`;
+  btnLeft.innerHTML = `<span>${t('gameplay.leftGreater')}</span><span class="btn-shortcut" aria-hidden="true">[1 / ‹]</span>`;
 
   const btnEqual = document.createElement('button');
   btnEqual.type = 'button';
   btnEqual.className = 'chalkboard-btn';
   btnEqual.dataset.choice = 'equal';
-  btnEqual.innerHTML = `<span>${t('gameplay.equal')}</span><span class="btn-shortcut">[2 / Space]</span>`;
+  btnEqual.innerHTML = `<span>${t('gameplay.equal')}</span><span class="btn-shortcut" aria-hidden="true">[2 / Space]</span>`;
 
   const btnRight = document.createElement('button');
   btnRight.type = 'button';
   btnRight.className = 'chalkboard-btn';
   btnRight.dataset.choice = 'right';
-  btnRight.innerHTML = `<span>${t('gameplay.rightGreater')}</span><span class="btn-shortcut">[3 / ›]</span>`;
+  btnRight.innerHTML = `<span>${t('gameplay.rightGreater')}</span><span class="btn-shortcut" aria-hidden="true">[3 / ›]</span>`;
 
   actionsGrid.appendChild(btnLeft);
   actionsGrid.appendChild(btnEqual);
@@ -167,13 +167,19 @@ export function mount(root, params, onFinish) {
   btnEqual.addEventListener('click', () => handleChoice('equal', btnEqual));
   btnRight.addEventListener('click', () => handleChoice('right', btnRight));
 
+  function stopTimer() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
+
   function notifyProgress() {
     if (params.onProgress) {
       params.onProgress(currentTrial + 1, totalTrials);
     }
   }
 
-  // Generate an expression based on cfg.ops
   function generateExpression() {
     const ops = cfg.ops || ['add_sub_2d'];
     const chosenOp = ops[Math.floor(Math.random() * ops.length)];
@@ -224,8 +230,7 @@ export function mount(root, params, onFinish) {
         const a = Math.floor(Math.random() * 6) + 3;
         const b = Math.floor(Math.random() * 7) + 3;
         const c = Math.floor(Math.random() * 4) + 2;
-        const isAdd = Math.random() < 0.5;
-        if (isAdd) {
+        if (Math.random() < 0.5) {
           return { text: `${a} × (${b} + ${c})`, val: a * (b + c) };
         } else {
           return { text: `${a} × (${b + c} − ${c})`, val: a * b };
@@ -235,21 +240,18 @@ export function mount(root, params, onFinish) {
       case 'three_step': {
         const variant = Math.floor(Math.random() * 3);
         if (variant === 0) {
-          // a×b − c×d
           const a = Math.floor(Math.random() * 8) + 3;
           const b = Math.floor(Math.random() * 6) + 3;
           const c = Math.floor(Math.random() * 7) + 2;
           const d = Math.floor(Math.random() * 5) + 2;
           return { text: `${a}×${b} − ${c}×${d}`, val: a * b - c * d };
         } else if (variant === 1) {
-          // (a+b)×c − d
           const a = Math.floor(Math.random() * 5) + 2;
           const b = Math.floor(Math.random() * 5) + 2;
           const c = Math.floor(Math.random() * 6) + 2;
           const d = Math.floor(Math.random() * 12) + 4;
           return { text: `(${a}+${b})×${c} − ${d}`, val: (a + b) * c - d };
         } else {
-          // negative result allowed: a − b×c
           const a = Math.floor(Math.random() * 15) + 5;
           const b = Math.floor(Math.random() * 5) + 3;
           const c = Math.floor(Math.random() * 5) + 3;
@@ -260,7 +262,6 @@ export function mount(root, params, onFinish) {
       case 'fractions_pct_powers': {
         const variant = Math.floor(Math.random() * 3);
         if (variant === 0) {
-          // Fractions: ½·48, ¼·36, ¾·40
           const multChoice = Math.random() < 0.5 ? 2 : 4;
           if (multChoice === 2) {
             const base = (Math.floor(Math.random() * 18) + 6) * 2;
@@ -271,7 +272,6 @@ export function mount(root, params, onFinish) {
             return { text: `${numerator === 1 ? '¼' : '¾'} × ${base}`, val: (base / 4) * numerator };
           }
         } else if (variant === 1) {
-          // Percentages: 25%·80, 50%·64, 10%·90
           const pctChoice = Math.random() < 0.4 ? 50 : (Math.random() < 0.5 ? 25 : 10);
           if (pctChoice === 50) {
             const n = (Math.floor(Math.random() * 15) + 5) * 2;
@@ -284,15 +284,14 @@ export function mount(root, params, onFinish) {
             return { text: `10% × ${n}`, val: n / 10 };
           }
         } else {
-          // Powers: n² + k
           const n = Math.floor(Math.random() * 7) + 3;
           const k = Math.floor(Math.random() * 16) + 2;
           const isAdd = Math.random() < 0.6;
-          const powerSym = n === 3 ? '3²' : (n === 4 ? '4²' : (n === 5 ? '5²' : (n === 6 ? '6²' : `${n}²`)));
           if (isAdd) {
-            return { text: `${powerSym} + ${k}`, val: n * n + k };
+            return { text: `${n}² + ${k}`, val: n * n + k };
           } else {
-            return { text: `${powerSym} − ${Math.min(k, n * n - 1)}`, val: n * n - Math.min(k, n * n - 1) };
+            const sub = Math.min(k, n * n - 1);
+            return { text: `${n}² − ${sub}`, val: n * n - sub };
           }
         }
       }
@@ -305,19 +304,69 @@ export function mount(root, params, onFinish) {
     }
   }
 
+  function buildExpressionForTarget(targetVal) {
+    // Prefer two-term non-trivial expression on higher levels
+    const multDiv = Math.floor(Math.random() * 4) + 2;
+    if (level >= 6 && targetVal > 8 && Math.random() < 0.5) {
+      const remainder = targetVal % multDiv;
+      const base = (targetVal - remainder) / multDiv;
+      if (base >= 2) {
+        return remainder === 0
+          ? { text: `${base} × ${multDiv}`, val: targetVal }
+          : { text: `${base} × ${multDiv} + ${remainder}`, val: targetVal };
+      }
+    }
+    const minPart = Math.max(2, Math.floor(Math.abs(targetVal) * 0.25));
+    const maxPart = Math.max(minPart + 2, Math.abs(targetVal) - 2);
+    const part = Math.floor(Math.random() * (maxPart - minPart + 1)) + minPart;
+    const diff = targetVal - part;
+    if (diff === 0) {
+      const offset = Math.floor(Math.random() * 6) + 3;
+      return { text: `${targetVal + offset} − ${offset}`, val: targetVal };
+    }
+    const text = diff < 0 ? `${part} − ${Math.abs(diff)}` : `${part} + ${diff}`;
+    return { text, val: targetVal };
+  }
+
   function generateTrial() {
     let left = generateExpression();
     let right = generateExpression();
 
+    const diffMin = cfg.diffMin ?? 0;
+    const diffMax = cfg.diffMax ?? 20;
     const forceEqual = Math.random() < 0.22;
+
     if (forceEqual) {
-      if (Math.random() < 0.5) {
-        right = { text: `${left.val}`, val: left.val };
-      } else {
-        const part = Math.floor(Math.random() * Math.max(1, Math.abs(left.val) - 2)) + 1;
-        const diff = left.val - part;
-        const rightText = diff < 0 ? `${part} − ${Math.abs(diff)}` : `${part} + ${diff}`;
-        right = { text: rightText, val: left.val };
+      right = level < 3 && Math.random() < 0.4
+        ? { text: `${left.val}`, val: left.val }
+        : buildExpressionForTarget(left.val);
+    } else {
+      // Respect cfg.diffMin / cfg.diffMax closely
+      let bestRight = right;
+      let bestDist = Infinity;
+      let matched = false;
+      for (let attempt = 0; attempt < 18; attempt++) {
+        const candidate = attempt === 0 ? right : generateExpression();
+        const absDiff = Math.abs(left.val - candidate.val);
+        if (absDiff >= Math.max(1, diffMin) && absDiff <= diffMax) {
+          right = candidate;
+          matched = true;
+          break;
+        }
+        const err = absDiff < Math.max(1, diffMin)
+          ? (Math.max(1, diffMin) - absDiff)
+          : (absDiff - diffMax);
+        if (err < bestDist) {
+          bestDist = err;
+          bestRight = candidate;
+        }
+      }
+      if (!matched) {
+        const lo = Math.max(1, diffMin);
+        const hi = Math.max(lo, diffMax);
+        const delta = lo + Math.floor(Math.random() * (hi - lo + 1));
+        const sign = Math.random() < 0.5 ? 1 : -1;
+        right = bestDist <= 2 ? bestRight : buildExpressionForTarget(left.val + sign * delta);
       }
     }
 
@@ -341,29 +390,27 @@ export function mount(root, params, onFinish) {
     trialActive = true;
     timerFill.style.width = '100%';
 
-    clearInterval(timerInterval);
-    const startMs = performance.now();
-    timerInterval = setInterval(() => {
-      if (!trialActive || isCancelled) {
-        clearInterval(timerInterval);
-        return;
-      }
-      const elapsed = performance.now() - startMs;
+    stopTimer();
+    const tick = () => {
+      if (!trialActive || isCancelled) return;
+      const elapsed = performance.now() - trialStartTime;
       const rem = Math.max(0, 1 - (elapsed / trialLimitMs));
       timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
       if (elapsed >= trialLimitMs) {
-        clearInterval(timerInterval);
         handleTimeout();
+      } else {
+        rafId = requestAnimationFrame(tick);
       }
-    }, 25);
+    };
+    rafId = requestAnimationFrame(tick);
   }
 
   function handleTimeout() {
     if (!trialActive || isCancelled) return;
     trialActive = false;
-    clearInterval(timerInterval);
-    const res = tracker.registerMiss();
-    updateHUD(res.multiplier);
+    stopTimer();
+    tracker.registerMiss();
+    updateHUD(1);
     playWrong();
     triggerHaptic('error');
     triggerScreenShake(container);
@@ -371,9 +418,9 @@ export function mount(root, params, onFinish) {
   }
 
   function handleChoice(chosen, btn) {
-    if (!trialActive) return;
+    if (!trialActive || isCancelled) return;
     trialActive = false;
-    clearInterval(timerInterval);
+    stopTimer();
 
     const rt = performance.now() - trialStartTime;
     const isCorrect = chosen === currentComparison;
@@ -387,7 +434,7 @@ export function mount(root, params, onFinish) {
       playCorrect(res.combo);
       triggerHaptic('light');
 
-      if (res.multiplier > 1 && res.combo % 3 === 0) {
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
 
@@ -396,8 +443,8 @@ export function mount(root, params, onFinish) {
         showFloatingScore(btn, `+${res.earned}${res.multiplier > 1 ? ` (${res.multiplier}x)` : ''}`, res.multiplier > 1);
       }
     } else {
-      const res = tracker.registerMiss();
-      updateHUD(res.multiplier);
+      tracker.registerMiss();
+      updateHUD(1);
       playWrong();
       triggerHaptic('error');
       triggerScreenShake(container);
@@ -412,7 +459,7 @@ export function mount(root, params, onFinish) {
   }
 
   function onKeyDown(e) {
-    if (!trialActive) return;
+    if (!trialActive || isCancelled || e.repeat) return;
     if (e.key === '1' || e.key === 'ArrowLeft') {
       e.preventDefault();
       handleChoice('left', btnLeft);
@@ -443,13 +490,16 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
+    if (isCancelled) return;
+    trialActive = false;
+    stopTimer();
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 1800;
-
-    const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 40)));
+    const medianRtMs = calculateMedian(reactionTimes);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 40))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -471,7 +521,7 @@ export function mount(root, params, onFinish) {
   return function unmount() {
     isCancelled = true;
     cancelCountdown();
-    clearInterval(timerInterval);
+    stopTimer();
     clearAllTimeouts();
     window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';

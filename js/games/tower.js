@@ -20,72 +20,116 @@ export function defaultParams() {
 
 const BALL_COLORS = ['#ef4444', '#3b82f6', '#10b981', '#f59e0b', '#8b5cf6', '#ec4899'];
 
-// BFS solver to find shortest path between two states
-function solveBFS(startState, targetState, pegsCount) {
-  const serialize = (s) => s.map(peg => peg.join(',')).join('|');
-  const targetKey = serialize(targetState);
-  const startKey = serialize(startState);
+const serializeState = (s) => s.map(peg => peg.join(',')).join('|');
+
+// Bidirectional BFS shortest distance (<100ms even at 6 balls / 4 pegs / 9 moves)
+function bidirBFS(startState, targetState, pegsCount, maxDepth = 12) {
+  const startKey = serializeState(startState);
+  const targetKey = serializeState(targetState);
   if (startKey === targetKey) return 0;
 
-  const queue = [{ state: startState, depth: 0 }];
-  const visited = new Set([startKey]);
+  const fMap = new Map([[startKey, 0]]);
+  const bMap = new Map([[targetKey, 0]]);
+  let fq = [startState];
+  let bq = [targetState];
+  let fd = 0;
+  let bd = 0;
 
-  while (queue.length > 0) {
-    const { state, depth } = queue.shift();
-    if (depth >= 12) continue; // cap search
-
-    for (let from = 0; from < pegsCount; from++) {
-      if (state[from].length === 0) continue;
-      for (let to = 0; to < pegsCount; to++) {
-        if (from === to) continue;
-        const nextState = state.map(p => [...p]);
-        const ball = nextState[from].pop();
-        nextState[to].push(ball);
-        const key = serialize(nextState);
-        if (key === targetKey) return depth + 1;
-        if (!visited.has(key)) {
-          visited.add(key);
-          queue.push({ state: nextState, depth: depth + 1 });
+  while (fq.length > 0 && bq.length > 0 && fd + bd < maxDepth) {
+    if (fq.length <= bq.length) {
+      fd++;
+      const next = [];
+      for (const state of fq) {
+        for (let from = 0; from < pegsCount; from++) {
+          if (state[from].length === 0) continue;
+          for (let to = 0; to < pegsCount; to++) {
+            if (from === to) continue;
+            const ns = state.map(p => [...p]);
+            ns[to].push(ns[from].pop());
+            const k = serializeState(ns);
+            if (bMap.has(k)) return fd + bMap.get(k);
+            if (!fMap.has(k)) {
+              fMap.set(k, fd);
+              next.push(ns);
+            }
+          }
         }
       }
+      fq = next;
+    } else {
+      bd++;
+      const next = [];
+      for (const state of bq) {
+        for (let from = 0; from < pegsCount; from++) {
+          if (state[from].length === 0) continue;
+          for (let to = 0; to < pegsCount; to++) {
+            if (from === to) continue;
+            const ns = state.map(p => [...p]);
+            ns[to].push(ns[from].pop());
+            const k = serializeState(ns);
+            if (fMap.has(k)) return fMap.get(k) + bd;
+            if (!bMap.has(k)) {
+              bMap.set(k, bd);
+              next.push(ns);
+            }
+          }
+        }
+      }
+      bq = next;
     }
   }
   return -1;
 }
 
-// Generate puzzle with exactly targetMinMoves
 function generatePuzzle(ballsCount, targetMinMoves, pegsCount = 3) {
-  for (let attempt = 0; attempt < 100; attempt++) {
-    // Distribute balls randomly into pegs
-    const balls = Array.from({ length: ballsCount }, (_, i) => i);
+  let bestFallback = null;
+  let bestDiff = Infinity;
+
+  for (let attempt = 0; attempt < 90; attempt++) {
     const start = Array.from({ length: pegsCount }, () => []);
-    const shuffled = [...balls].sort(() => Math.random() - 0.5);
-    shuffled.forEach(b => {
-      const peg = Math.floor(Math.random() * pegsCount);
-      start[peg].push(b);
+    const balls = shuffleArray(Array.from({ length: ballsCount }, (_, i) => i));
+    balls.forEach(b => {
+      start[Math.floor(Math.random() * pegsCount)].push(b);
     });
 
-    // Make N random moves from start to get target
-    let target = start.map(p => [...p]);
-    for (let step = 0; step < targetMinMoves * 3; step++) {
-      const nonEmpties = target.map((p, i) => p.length > 0 ? i : -1).filter(i => i >= 0);
+    const target = start.map(p => [...p]);
+    let prevFrom = -1;
+    let prevTo = -1;
+    const walkSteps = Math.max(targetMinMoves, Math.round(targetMinMoves * 1.4) + 2);
+    for (let step = 0; step < walkSteps; step++) {
+      const nonEmpties = target.map((p, i) => (p.length > 0 ? i : -1)).filter(i => i >= 0);
+      if (nonEmpties.length === 0) break;
       const from = nonEmpties[Math.floor(Math.random() * nonEmpties.length)];
-      const toOptions = Array.from({ length: pegsCount }, (_, i) => i).filter(i => i !== from);
-      const to = toOptions[Math.floor(Math.random() * toOptions.length)];
+      const toOptions = Array.from({ length: pegsCount }, (_, i) => i)
+        .filter(i => i !== from && !(from === prevTo && i === prevFrom));
+      const to = (toOptions.length > 0 ? toOptions : Array.from({ length: pegsCount }, (_, i) => i).filter(i => i !== from))[
+        Math.floor(Math.random() * (toOptions.length || (pegsCount - 1)))
+      ];
       target[to].push(target[from].pop());
+      prevFrom = from;
+      prevTo = to;
     }
 
-    const dist = solveBFS(start, target, pegsCount);
+    const dist = bidirBFS(start, target, pegsCount, targetMinMoves + 2);
     if (dist === targetMinMoves) {
       return { start, target, minMoves: dist };
     }
+    if (dist > 0) {
+      const diff = Math.abs(dist - targetMinMoves);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        bestFallback = { start, target, minMoves: dist };
+      }
+    }
   }
-  // Fallback: simple shift
+
+  if (bestFallback) return bestFallback;
+
   const start = Array.from({ length: pegsCount }, () => []);
   const target = Array.from({ length: pegsCount }, () => []);
   start[0] = Array.from({ length: ballsCount }, (_, i) => i);
   target[Math.min(pegsCount - 1, 1)] = Array.from({ length: ballsCount }, (_, i) => i);
-  const dist = solveBFS(start, target, pegsCount);
+  const dist = bidirBFS(start, target, pegsCount, 12);
   return { start, target, minMoves: dist > 0 ? dist : targetMinMoves };
 }
 
@@ -93,11 +137,16 @@ export function mount(root, params, onFinish) {
   const level = clampLevel(params.level);
   const cfg = getLevelConfig(id, level);
   const totalTrials = params.trials || 5;
+  const pegsCount = cfg.pegsCount || 3;
   const tracker = new ScoreTracker(150);
 
   let isCancelled = false;
   let isTransitioning = false;
+  let isPreplanning = false;
   let activeTimeouts = [];
+  let blindTimer = null;
+  let preplanInterval = null;
+  let limitRafId = null;
 
   function safeTimeout(fn, ms) {
     const tid = setTimeout(() => {
@@ -108,31 +157,95 @@ export function mount(root, params, onFinish) {
     return tid;
   }
 
-  root.innerHTML = `
-    <div class="tower-game-container">
-      <div class="tower-header">
-        <div class="tower-target-card" id="tower-target-box">
-          <span class="tower-sublabel">${t('tower.targetTitle')}</span>
-          <div class="tower-pegs-row" id="tower-target-pegs"></div>
-        </div>
-        <div class="tower-stats-panel">
-          <div class="tower-stat-item">
-            <span class="stat-lbl">${t('tower.moves')}</span>
-            <span class="stat-num" id="tower-moves-count">0</span>
-          </div>
-          <div class="tower-stat-item">
-            <span class="stat-lbl">${t('tower.minMoves')}</span>
-            <span class="stat-num text-ok" id="tower-min-moves">${cfg.minMoves}</span>
-          </div>
-        </div>
-      </div>
-      <div class="tower-prompt" id="tower-prompt">${t('tower.prompt')}</div>
-      <div class="tower-current-board">
-        <div class="tower-pegs-row" id="tower-current-pegs"></div>
-      </div>
-      <div class="tower-controls" id="tower-controls"></div>
+  function clearAllTimeouts() {
+    activeTimeouts.forEach(clearTimeout);
+    activeTimeouts = [];
+  }
+
+  function clearTrialTimers() {
+    if (blindTimer) {
+      clearTimeout(blindTimer);
+      blindTimer = null;
+    }
+    if (preplanInterval) {
+      clearInterval(preplanInterval);
+      preplanInterval = null;
+    }
+    if (limitRafId !== null) {
+      cancelAnimationFrame(limitRafId);
+      limitRafId = null;
+    }
+  }
+
+  root.innerHTML = '';
+  const container = document.createElement('div');
+  container.className = 'game-workspace tower-game-container';
+
+  // HUD bar
+  const hudBar = document.createElement('div');
+  hudBar.className = 'game-hud-bar';
+  hudBar.innerHTML = `
+    <div class="game-hud-score">
+      <span class="game-hud-score-label">${t('gameplay.score')}</span>
+      <span id="tow-hud-score" class="game-hud-score-val">0</span>
+    </div>
+    <div id="tow-hud-combo" class="game-hud-combo">
+      <span>🔥</span>
+      <span id="tow-hud-combo-val">1x</span>
     </div>
   `;
+  container.appendChild(hudBar);
+
+  const stageWrap = document.createElement('div');
+  stageWrap.className = 'tower-game-container';
+  stageWrap.innerHTML = `
+    <div class="tower-header">
+      <div class="tower-target-card" id="tower-target-box">
+        <span class="tower-sublabel">${t('tower.targetTitle')}</span>
+        <div class="tower-pegs-row mini" id="tower-target-pegs"></div>
+      </div>
+      <div class="tower-stats-panel">
+        <div class="tower-stat-item">
+          <span class="stat-lbl">${t('tower.moves')}</span>
+          <span class="stat-num" id="tower-moves-count">0</span>
+        </div>
+        <div class="tower-stat-item">
+          <span class="stat-lbl">${t('tower.minMoves')}</span>
+          <span class="stat-num text-ok" id="tower-min-moves">${cfg.minMoves}</span>
+        </div>
+      </div>
+    </div>
+    <div class="game-timer-track" id="tower-timer-track" style="${cfg.limitMs ? '' : 'display:none'}">
+      <div class="game-timer-fill" id="tower-timer-fill"></div>
+    </div>
+    <div class="tower-prompt" id="tower-prompt">${t('tower.prompt')}</div>
+    <div class="tower-current-board">
+      <div class="tower-pegs-row" id="tower-current-pegs"></div>
+    </div>
+    <div class="tower-controls" id="tower-controls"></div>
+  `;
+  container.appendChild(stageWrap);
+  root.appendChild(container);
+
+  const scoreValEl = hudBar.querySelector('#tow-hud-score');
+  const comboEl = hudBar.querySelector('#tow-hud-combo');
+  const comboValEl = hudBar.querySelector('#tow-hud-combo-val');
+  const promptEl = stageWrap.querySelector('#tower-prompt');
+  const timerFill = stageWrap.querySelector('#tower-timer-fill');
+
+  function updateHUD(multiplier) {
+    if (scoreValEl) scoreValEl.textContent = tracker.score;
+    if (comboValEl) comboValEl.textContent = `${multiplier}x`;
+    if (comboEl) {
+      if (multiplier >= 4) {
+        comboEl.className = 'game-hud-combo active max-combo';
+      } else if (multiplier > 1) {
+        comboEl.className = 'game-hud-combo active';
+      } else {
+        comboEl.className = 'game-hud-combo';
+      }
+    }
+  }
 
   let currentTrial = 0;
   let currentMoves = 0;
@@ -140,19 +253,24 @@ export function mount(root, params, onFinish) {
   let stateCurrent = [];
   let stateHistory = [];
   let puzzle = null;
-  let trialRts = [];
-  let trialScores = [];
+  const trialRts = [];
+  const trialScores = [];
   let trialStartTime = 0;
 
-  function renderPegs(container, state, isInteractive = false) {
-    container.innerHTML = '';
+  function renderPegs(targetContainer, state, isInteractive = false) {
+    targetContainer.innerHTML = '';
     state.forEach((pegBalls, pegIdx) => {
-      const pegEl = document.createElement('div');
-      pegEl.className = `tower-peg-col ${isInteractive ? 'interactive' : ''} ${selectedPeg === pegIdx ? 'selected' : ''}`;
+      const pegEl = document.createElement(isInteractive ? 'button' : 'div');
+      if (isInteractive) {
+        pegEl.type = 'button';
+        pegEl.disabled = isPreplanning || isTransitioning;
+        pegEl.setAttribute('aria-label', `${pegIdx + 1}`);
+      }
+      pegEl.className = `tower-peg-col ${isInteractive ? 'interactive' : 'mini'} ${selectedPeg === pegIdx ? 'selected' : ''}`;
       pegEl.dataset.peg = pegIdx;
 
       const pole = document.createElement('div');
-      pole.className = 'tower-pole';
+      pole.className = 'tower-rod-stem';
       pegEl.appendChild(pole);
 
       const stack = document.createElement('div');
@@ -174,12 +292,12 @@ export function mount(root, params, onFinish) {
         pegEl.addEventListener('click', () => onPegClick(pegIdx));
       }
 
-      container.appendChild(pegEl);
+      targetContainer.appendChild(pegEl);
     });
   }
 
   function onPegClick(pegIdx) {
-    if (isCancelled || !puzzle || isTransitioning) return;
+    if (isCancelled || !puzzle || isTransitioning || isPreplanning) return;
 
     if (selectedPeg === null) {
       if (stateCurrent[pegIdx].length > 0) {
@@ -190,14 +308,13 @@ export function mount(root, params, onFinish) {
       selectedPeg = null;
       renderCurrent();
     } else {
-      // Move top ball from selectedPeg to pegIdx
       stateHistory.push(stateCurrent.map(p => [...p]));
       const ball = stateCurrent[selectedPeg].pop();
       stateCurrent[pegIdx].push(ball);
       currentMoves++;
       selectedPeg = null;
 
-      const movesCountEl = root.querySelector('#tower-moves-count');
+      const movesCountEl = stageWrap.querySelector('#tower-moves-count');
       if (movesCountEl) movesCountEl.textContent = currentMoves;
 
       renderCurrent();
@@ -206,29 +323,58 @@ export function mount(root, params, onFinish) {
   }
 
   function renderCurrent() {
-    const curContainer = root.querySelector('#tower-current-pegs');
+    const curContainer = stageWrap.querySelector('#tower-current-pegs');
     if (curContainer) renderPegs(curContainer, stateCurrent, true);
   }
 
+  function failTrialTimeout() {
+    if (isCancelled || isTransitioning) return;
+    isTransitioning = true;
+    isPreplanning = false;
+    clearTrialTimers();
+    trialScores.push(0);
+    tracker.registerMiss();
+    updateHUD(1);
+    playWrong();
+    triggerHaptic('error');
+    triggerScreenShake(stageWrap);
+    renderCurrent();
+
+    currentTrial++;
+    if (currentTrial < totalTrials) {
+      safeTimeout(loadTrial, 750);
+    } else {
+      safeTimeout(finishGame, 800);
+    }
+  }
+
   function checkWin() {
-    const serialize = (s) => s.map(p => p.join(',')).join('|');
-    if (serialize(stateCurrent) === serialize(puzzle.target)) {
-      // Solved!
+    if (serializeState(stateCurrent) === serializeState(puzzle.target)) {
       isTransitioning = true;
-      const rt = Date.now() - trialStartTime;
+      clearTrialTimers();
+      const rt = performance.now() - trialStartTime;
       trialRts.push(rt);
 
       const optimal = puzzle.minMoves;
       const efficiency = Math.max(0.2, Math.min(1.0, optimal / Math.max(optimal, currentMoves)));
       trialScores.push(efficiency);
 
-      playCorrect();
-      tracker.add(efficiency >= 0.9 ? 1 : 0, rt);
-      showFloatingScore(root, `+${Math.round(efficiency * 100)}`, true);
+      if (efficiency >= 0.75) {
+        const res = tracker.registerHit(rt, Math.max(6000, optimal * 1500));
+        updateHUD(res.multiplier);
+        playCorrect(res.combo);
+        if (res.milestoneReached) playComboMilestone(res.multiplier);
+        triggerHaptic('success');
+        showFloatingScore(stageWrap, `+${res.earned}`, res.multiplier > 1);
+      } else {
+        tracker.score += Math.round(efficiency * 80);
+        updateHUD(tracker.getMultiplier());
+        playCorrect(1);
+        triggerHaptic('light');
+        showFloatingScore(stageWrap, `+${Math.round(efficiency * 80)}`);
+      }
 
       currentTrial++;
-      if (params.onProgress) params.onProgress(currentTrial, totalTrials);
-
       if (currentTrial < totalTrials) {
         safeTimeout(loadTrial, 700);
       } else {
@@ -237,32 +383,87 @@ export function mount(root, params, onFinish) {
     }
   }
 
+  function startTrialTimerIfNeeded() {
+    if (!cfg.limitMs) return;
+    const limitMs = cfg.limitMs;
+    const startMs = performance.now();
+    if (timerFill) timerFill.style.width = '100%';
+    const tick = () => {
+      if (isCancelled || isTransitioning) return;
+      const elapsed = performance.now() - startMs;
+      const rem = Math.max(0, 1 - (elapsed / limitMs));
+      if (timerFill) timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
+      if (elapsed >= limitMs) {
+        failTrialTimeout();
+      } else {
+        limitRafId = requestAnimationFrame(tick);
+      }
+    };
+    limitRafId = requestAnimationFrame(tick);
+  }
+
   function loadTrial() {
     if (isCancelled) return;
+    clearTrialTimers();
     isTransitioning = false;
-    puzzle = generatePuzzle(cfg.ballsCount, cfg.minMoves, cfg.pegsCount || 3);
+    isPreplanning = false;
+
+    if (params.onProgress) params.onProgress(currentTrial + 1, totalTrials);
+
+    puzzle = generatePuzzle(cfg.ballsCount, cfg.minMoves, pegsCount);
     stateCurrent = puzzle.start.map(p => [...p]);
     stateHistory = [];
     currentMoves = 0;
     selectedPeg = null;
-    trialStartTime = Date.now();
 
-    const movesCountEl = root.querySelector('#tower-moves-count');
+    const movesCountEl = stageWrap.querySelector('#tower-moves-count');
     if (movesCountEl) movesCountEl.textContent = '0';
-    const minMovesEl = root.querySelector('#tower-min-moves');
+    const minMovesEl = stageWrap.querySelector('#tower-min-moves');
     if (minMovesEl) minMovesEl.textContent = puzzle.minMoves;
 
-    const targetContainer = root.querySelector('#tower-target-pegs');
+    const targetContainer = stageWrap.querySelector('#tower-target-pegs');
     if (targetContainer) renderPegs(targetContainer, puzzle.target, false);
 
-    const targetBox = root.querySelector('#tower-target-box');
+    const targetBox = stageWrap.querySelector('#tower-target-box');
     if (targetBox) {
       targetBox.classList.remove('blind-hidden');
       if (cfg.blind) {
-        safeTimeout(() => {
-          if (targetBox) targetBox.classList.add('blind-hidden');
+        blindTimer = safeTimeout(() => {
+          blindTimer = null;
+          if (!isCancelled && !isTransitioning && targetBox) {
+            targetBox.classList.add('blind-hidden');
+          }
         }, cfg.previewMs || 4000);
       }
+    }
+
+    if (cfg.preplan) {
+      isPreplanning = true;
+      let secLeft = 5;
+      promptEl.textContent = t('tower.preplanWait', { sec: secLeft });
+      preplanInterval = setInterval(() => {
+        if (isCancelled || isTransitioning) {
+          clearInterval(preplanInterval);
+          preplanInterval = null;
+          return;
+        }
+        secLeft--;
+        if (secLeft > 0) {
+          promptEl.textContent = t('tower.preplanWait', { sec: secLeft });
+        } else {
+          clearInterval(preplanInterval);
+          preplanInterval = null;
+          isPreplanning = false;
+          promptEl.textContent = t('tower.prompt');
+          trialStartTime = performance.now();
+          renderCurrent();
+          startTrialTimerIfNeeded();
+        }
+      }, 1000);
+    } else {
+      promptEl.textContent = t('tower.prompt');
+      trialStartTime = performance.now();
+      startTrialTimerIfNeeded();
     }
 
     renderCurrent();
@@ -270,7 +471,7 @@ export function mount(root, params, onFinish) {
   }
 
   function renderControls() {
-    const ctrl = root.querySelector('#tower-controls');
+    const ctrl = stageWrap.querySelector('#tower-controls');
     if (!ctrl) return;
     ctrl.innerHTML = '';
 
@@ -280,43 +481,60 @@ export function mount(root, params, onFinish) {
       undoBtn.className = 'btn btn-secondary';
       undoBtn.textContent = `↩ ${t('tower.undo')}`;
       undoBtn.addEventListener('click', () => {
-        if (stateHistory.length > 0) {
-          stateCurrent = stateHistory.pop();
-          currentMoves = Math.max(0, currentMoves - 1);
-          selectedPeg = null;
-          const movesCountEl = root.querySelector('#tower-moves-count');
-          if (movesCountEl) movesCountEl.textContent = currentMoves;
-          renderCurrent();
-        }
+        if (isCancelled || isTransitioning || isPreplanning || stateHistory.length === 0) return;
+        stateCurrent = stateHistory.pop();
+        currentMoves = Math.max(0, currentMoves - 1);
+        selectedPeg = null;
+        const movesCountEl = stageWrap.querySelector('#tower-moves-count');
+        if (movesCountEl) movesCountEl.textContent = currentMoves;
+        renderCurrent();
       });
       ctrl.appendChild(undoBtn);
-    }
 
-    const resetBtn = document.createElement('button');
-    resetBtn.type = 'button';
-    resetBtn.className = 'btn btn-secondary';
-    resetBtn.textContent = `↺ ${t('tower.reset')}`;
-    resetBtn.addEventListener('click', () => {
-      stateCurrent = puzzle.start.map(p => [...p]);
-      stateHistory = [];
-      selectedPeg = null;
-      currentMoves = 0;
-      const movesCountEl = root.querySelector('#tower-moves-count');
-      if (movesCountEl) movesCountEl.textContent = '0';
-      renderCurrent();
-    });
-    ctrl.appendChild(resetBtn);
+      const resetBtn = document.createElement('button');
+      resetBtn.type = 'button';
+      resetBtn.className = 'btn btn-secondary';
+      resetBtn.textContent = `↺ ${t('tower.reset')}`;
+      resetBtn.addEventListener('click', () => {
+        if (isCancelled || isTransitioning || isPreplanning) return;
+        stateCurrent = puzzle.start.map(p => [...p]);
+        stateHistory = [];
+        selectedPeg = null;
+        currentMoves = 0;
+        const movesCountEl = stageWrap.querySelector('#tower-moves-count');
+        if (movesCountEl) movesCountEl.textContent = '0';
+        renderCurrent();
+      });
+      ctrl.appendChild(resetBtn);
+    }
   }
 
+  function onKeyDown(e) {
+    if (isCancelled || isTransitioning || isPreplanning || e.repeat) return;
+    const pegIdx = parseInt(e.key, 10) - 1;
+    if (pegIdx >= 0 && pegIdx < pegsCount) {
+      e.preventDefault();
+      onPegClick(pegIdx);
+    }
+  }
+  window.addEventListener('keydown', onKeyDown);
+
   function finishGame() {
+    if (isCancelled) return;
+    isTransitioning = true;
+    clearTrialTimers();
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
-    const correctRatio = trialScores.length > 0
-      ? (trialScores.reduce((a, b) => a + b, 0) / totalTrials)
+    const correctRatio = totalTrials > 0
+      ? Math.min(1, trialScores.reduce((a, b) => a + b, 0) / totalTrials)
       : 0;
-    const medianRtMs = calculateMedian(trialRts) || 4000;
-    const score = computeScore(correctRatio, level, 10);
+    const medianRtMs = calculateMedian(trialRts);
+    const speedBonus = medianRtMs !== null
+      ? Math.max(0, Math.min(20, Math.round((8000 - medianRtMs) / 250)))
+      : 0;
+    const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
       onFinish({
@@ -336,8 +554,11 @@ export function mount(root, params, onFinish) {
 
   return function unmount() {
     isCancelled = true;
+    isTransitioning = true;
     cancelCountdown();
-    activeTimeouts.forEach(clearTimeout);
+    clearTrialTimers();
+    clearAllTimeouts();
+    window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';
   };
 }

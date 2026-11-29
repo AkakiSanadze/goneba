@@ -35,6 +35,8 @@ export function mount(root, params, onFinish) {
   let isCancelled = false;
   let intervalTimer = null;
   let animFrame = null;
+  let twoDigitTimer = null;
+  let pendingFirstDigit = null;
   let activeTimeouts = [];
 
   function safeTimeout(fn, ms) {
@@ -46,48 +48,83 @@ export function mount(root, params, onFinish) {
     return tid;
   }
 
-  root.innerHTML = `
-    <div class="pasat-container">
-      <div class="pasat-rule-pill" id="pasat-rule-pill"></div>
-      
-      <div class="pasat-display-card card" id="pasat-card">
-        <div class="pasat-cadence-bar-wrap">
-          <div class="pasat-cadence-bar" id="pasat-bar"></div>
-        </div>
-        <div class="pasat-number" id="pasat-number">—</div>
-        <div class="pasat-hint" id="pasat-hint">${t('pasat.first_cue') || 'დაიმახსოვრე პირველი ციფრი'}</div>
-      </div>
+  function clearAllTimeouts() {
+    activeTimeouts.forEach(clearTimeout);
+    activeTimeouts = [];
+  }
 
-      <div class="pasat-keypad" id="pasat-keypad"></div>
+  root.innerHTML = '';
+  const container = document.createElement('div');
+  container.className = 'game-workspace pasat-container';
 
-      <div class="pasat-status-row" id="pasat-status"></div>
+  // HUD bar
+  const hudBar = document.createElement('div');
+  hudBar.className = 'game-hud-bar';
+  hudBar.innerHTML = `
+    <div class="game-hud-score">
+      <span class="game-hud-score-label">${t('gameplay.score')}</span>
+      <span id="pas-hud-score" class="game-hud-score-val">0</span>
+    </div>
+    <div id="pas-hud-combo" class="game-hud-combo">
+      <span>🔥</span>
+      <span id="pas-hud-combo-val">1x</span>
     </div>
   `;
+  container.appendChild(hudBar);
 
-  const keypadEl = root.querySelector('#pasat-keypad');
-  const maxAns = (rule === 'abs_diff') ? 9 : 18;
-  const keys = [];
-  for (let i = 0; i <= maxAns; i++) {
-    keys.push(i);
-  }
+  const mainInner = document.createElement('div');
+  mainInner.className = 'pasat-container';
+  mainInner.innerHTML = `
+    <div class="pasat-rule-pill" id="pasat-rule-pill"></div>
+    <div class="pasat-display-card card" id="pasat-card">
+      <div class="pasat-cadence-bar-wrap">
+        <div class="pasat-cadence-bar" id="pasat-bar"></div>
+      </div>
+      <div class="pasat-number" id="pasat-number">—</div>
+      <div class="pasat-hint" id="pasat-hint">${t('pasat.first_cue')}</div>
+    </div>
+    <div class="pasat-keypad" id="pasat-keypad"></div>
+    <div class="pasat-status-row" id="pasat-status"></div>
+  `;
+  container.appendChild(mainInner);
+  root.appendChild(container);
 
-  keys.forEach(k => {
-    const btn = document.createElement('button');
-    btn.className = 'btn btn-secondary pasat-key-btn';
-    btn.textContent = k;
-    btn.dataset.val = k;
-    btn.addEventListener('click', () => handleInput(k));
-    keypadEl.appendChild(btn);
-  });
+  const scoreValEl = hudBar.querySelector('#pas-hud-score');
+  const comboEl = hudBar.querySelector('#pas-hud-combo');
+  const comboValEl = hudBar.querySelector('#pas-hud-combo-val');
+  const keypadEl = mainInner.querySelector('#pasat-keypad');
+  const ruleEl = mainInner.querySelector('#pasat-rule-pill');
+  const numEl = mainInner.querySelector('#pasat-number');
+  const hintEl = mainInner.querySelector('#pasat-hint');
+  const statusEl = mainInner.querySelector('#pasat-status');
+  const barEl = mainInner.querySelector('#pasat-bar');
 
-  function handleKeyDown(e) {
-    if (isCancelled) return;
-    const num = parseInt(e.key, 10);
-    if (!isNaN(num) && num >= 0 && num <= maxAns) {
-      handleInput(num);
+  function updateHUD(multiplier) {
+    if (scoreValEl) scoreValEl.textContent = tracker.score;
+    if (comboValEl) comboValEl.textContent = `${multiplier}x`;
+    if (comboEl) {
+      if (multiplier >= 4) {
+        comboEl.className = 'game-hud-combo active max-combo';
+      } else if (multiplier > 1) {
+        comboEl.className = 'game-hud-combo active';
+      } else {
+        comboEl.className = 'game-hud-combo';
+      }
     }
   }
-  window.addEventListener('keydown', handleKeyDown);
+
+  // Only render mathematically possible answer buttons
+  const minAns = (rule === 'abs_diff' || rule === 'color_cued_op') ? 0 : 2;
+  const maxAns = rule === 'abs_diff' ? Math.max(1, maxDigit - 1) : maxDigit * 2;
+  for (let i = minAns; i <= maxAns; i++) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn btn-secondary pasat-key-btn';
+    btn.textContent = `${i}`;
+    btn.dataset.val = i;
+    btn.addEventListener('click', () => handleInput(i));
+    keypadEl.appendChild(btn);
+  }
 
   let stream = [];
   let stepIndex = 0;
@@ -95,18 +132,17 @@ export function mount(root, params, onFinish) {
   let answeredThisStep = false;
   let correctCount = 0;
   let totalEvaluated = 0;
-  let reactionTimes = [];
+  const reactionTimes = [];
   let stepStartTime = 0;
 
-  const ruleEl = root.querySelector('#pasat-rule-pill');
   if (rule === 'abs_diff') {
-    ruleEl.textContent = t('pasat.rule_diff') || 'წესი: სხვაობა (|მიმდინარე − წინა|)';
+    ruleEl.textContent = t('pasat.rule_diff');
   } else if (rule === 'sum_2back') {
-    ruleEl.textContent = t('pasat.rule_2back') || 'წესი: 2 ნაბიჯით წინა ციფრთან შეკრება';
+    ruleEl.textContent = t('pasat.rule_2back');
   } else if (rule === 'color_cued_op') {
-    ruleEl.textContent = t('pasat.rule_cued') || 'მწვანე = ჯამი (+) | წითელი = სხვაობა (−)';
+    ruleEl.textContent = t('pasat.rule_cued');
   } else {
-    ruleEl.textContent = t('pasat.rule_sum') || 'წესი: მიმდინარე + წინა ციფრი';
+    ruleEl.textContent = t('pasat.rule_sum');
   }
 
   for (let i = 0; i < totalTrials + 3; i++) {
@@ -117,11 +153,76 @@ export function mount(root, params, onFinish) {
     stream.push(d);
   }
 
+  function flushPendingKey() {
+    if (twoDigitTimer) {
+      clearTimeout(twoDigitTimer);
+      twoDigitTimer = null;
+    }
+    if (pendingFirstDigit !== null) {
+      const val = parseInt(pendingFirstDigit, 10);
+      pendingFirstDigit = null;
+      if (val >= minAns && val <= maxAns) {
+        handleInput(val);
+      }
+    }
+  }
+
+  function handleKeyDown(e) {
+    if (isCancelled || e.repeat || currentTargetAnswer === null || answeredThisStep) return;
+
+    if (e.key === 'Enter' && pendingFirstDigit !== null) {
+      e.preventDefault();
+      flushPendingKey();
+      return;
+    }
+
+    if (!/^[0-9]$/.test(e.key)) return;
+    e.preventDefault();
+
+    if (pendingFirstDigit !== null) {
+      clearTimeout(twoDigitTimer);
+      twoDigitTimer = null;
+      const combined = parseInt(pendingFirstDigit + e.key, 10);
+      pendingFirstDigit = null;
+      if (combined >= minAns && combined <= maxAns) {
+        handleInput(combined);
+      }
+      return;
+    }
+
+    // Buffer '1' briefly when two-digit answers (10..maxAns) are possible
+    if (e.key === '1' && maxAns >= 10) {
+      pendingFirstDigit = '1';
+      twoDigitTimer = safeTimeout(() => {
+        twoDigitTimer = null;
+        if (pendingFirstDigit !== null) {
+          const single = parseInt(pendingFirstDigit, 10);
+          pendingFirstDigit = null;
+          if (single >= minAns && single <= maxAns) handleInput(single);
+        }
+      }, 260);
+      return;
+    }
+
+    const num = parseInt(e.key, 10);
+    if (num >= minAns && num <= maxAns) {
+      handleInput(num);
+    }
+  }
+  window.addEventListener('keydown', handleKeyDown);
+
   function advanceStep() {
     if (isCancelled) return;
+    if (twoDigitTimer) {
+      clearTimeout(twoDigitTimer);
+      twoDigitTimer = null;
+      pendingFirstDigit = null;
+    }
 
-    if (stepIndex >= (rule === 'sum_2back' ? 2 : 1) && !answeredThisStep) {
-      tracker.addFailure();
+    // Only penalize un-answered steps when an answer was actually expected
+    if (currentTargetAnswer !== null && !answeredThisStep) {
+      tracker.registerMiss();
+      updateHUD(1);
       playWrong();
     }
 
@@ -130,24 +231,20 @@ export function mount(root, params, onFinish) {
       return;
     }
 
-    const numEl = root.querySelector('#pasat-number');
-    const hintEl = root.querySelector('#pasat-hint');
-    const statusEl = root.querySelector('#pasat-status');
-    const barEl = root.querySelector('#pasat-bar');
-
-    if (!numEl || !hintEl) return;
-
     answeredThisStep = false;
     const currentDigit = stream[stepIndex];
     let currentColor = 'var(--accent)';
     let currentOp = 'add';
 
     if (rule === 'color_cued_op') {
-      currentOp = (Math.random() < 0.5) ? 'add' : 'diff';
-      currentColor = (currentOp === 'add') ? '#10b981' : '#ef4444';
+      currentOp = Math.random() < 0.5 ? 'add' : 'diff';
+      currentColor = currentOp === 'add' ? '#10b981' : '#ef4444';
     }
 
-    numEl.textContent = currentDigit;
+    const opBadge = rule === 'color_cued_op' && stepIndex >= 1
+      ? `<span style="font-size:0.55em; vertical-align:middle; margin-inline-start:6px;">${currentOp === 'add' ? '(+)' : '(−)'}</span>`
+      : '';
+    numEl.innerHTML = `${currentDigit}${opBadge}`;
     numEl.style.color = currentColor;
     numEl.classList.remove('pulse');
     void numEl.offsetWidth;
@@ -158,22 +255,20 @@ export function mount(root, params, onFinish) {
     if (rule === 'sum_2back') {
       if (stepIndex >= 2) {
         totalEvaluated++;
-        const prevDigit = stream[stepIndex - 2];
-        currentTargetAnswer = currentDigit + prevDigit;
-        hintEl.textContent = t('pasat.sum_with_2back') || 'შეაჯამე 2 ნაბიჯით წინასთან';
+        currentTargetAnswer = currentDigit + stream[stepIndex - 2];
+        hintEl.textContent = t('pasat.sum_with_2back');
       } else {
         currentTargetAnswer = null;
-        hintEl.textContent = t('pasat.prep_2back') || `დაიმახსოვრე (#${stepIndex + 1})`;
+        hintEl.textContent = t('pasat.prep_2back');
       }
     } else if (rule === 'abs_diff') {
       if (stepIndex >= 1) {
         totalEvaluated++;
-        const prevDigit = stream[stepIndex - 1];
-        currentTargetAnswer = Math.abs(currentDigit - prevDigit);
-        hintEl.textContent = t('pasat.diff_with_prev') || 'სხვაობა წინასთან';
+        currentTargetAnswer = Math.abs(currentDigit - stream[stepIndex - 1]);
+        hintEl.textContent = t('pasat.diff_with_prev');
       } else {
         currentTargetAnswer = null;
-        hintEl.textContent = t('pasat.first_cue') || 'დაიმახსოვრე პირველი ციფრი';
+        hintEl.textContent = t('pasat.first_cue');
       }
     } else if (rule === 'color_cued_op') {
       if (stepIndex >= 1) {
@@ -181,24 +276,23 @@ export function mount(root, params, onFinish) {
         const prevDigit = stream[stepIndex - 1];
         if (currentOp === 'add') {
           currentTargetAnswer = currentDigit + prevDigit;
-          hintEl.textContent = t('pasat.op_add') || 'შეკრება (მწვანე: მიმდინარე + წინა)';
+          hintEl.textContent = t('pasat.op_add');
         } else {
           currentTargetAnswer = Math.abs(currentDigit - prevDigit);
-          hintEl.textContent = t('pasat.op_diff') || 'სხვაობა (წითელი: |მიმდინარე - წინა|)';
+          hintEl.textContent = t('pasat.op_diff');
         }
       } else {
         currentTargetAnswer = null;
-        hintEl.textContent = t('pasat.first_cue') || 'დაიმახსოვრე პირველი ციფრი';
+        hintEl.textContent = t('pasat.first_cue');
       }
     } else {
       if (stepIndex >= 1) {
         totalEvaluated++;
-        const prevDigit = stream[stepIndex - 1];
-        currentTargetAnswer = currentDigit + prevDigit;
-        hintEl.textContent = t('pasat.sum_with_prev') || 'შეაჯამე წინასთან';
+        currentTargetAnswer = currentDigit + stream[stepIndex - 1];
+        hintEl.textContent = t('pasat.sum_with_prev');
       } else {
         currentTargetAnswer = null;
-        hintEl.textContent = t('pasat.first_cue') || 'დაიმახსოვრე პირველი ციფრი';
+        hintEl.textContent = t('pasat.first_cue');
       }
     }
 
@@ -209,7 +303,7 @@ export function mount(root, params, onFinish) {
       statusEl.textContent = '...';
     }
 
-    stepStartTime = Date.now();
+    stepStartTime = performance.now();
     stepIndex++;
 
     const startTime = performance.now();
@@ -237,11 +331,17 @@ export function mount(root, params, onFinish) {
   function handleInput(val) {
     if (isCancelled || answeredThisStep || currentTargetAnswer === null) return;
     answeredThisStep = true;
-    const rt = Date.now() - stepStartTime;
+    if (twoDigitTimer) {
+      clearTimeout(twoDigitTimer);
+      twoDigitTimer = null;
+      pendingFirstDigit = null;
+    }
+
+    const rt = performance.now() - stepStartTime;
     reactionTimes.push(rt);
 
-    const isCorrect = (val === currentTargetAnswer);
-    const keyBtn = root.querySelector(`.pasat-key-btn[data-val="${val}"]`);
+    const isCorrect = val === currentTargetAnswer;
+    const keyBtn = keypadEl.querySelector(`.pasat-key-btn[data-val="${val}"]`);
 
     if (keyBtn) {
       keyBtn.classList.add(isCorrect ? 'btn-correct' : 'btn-wrong');
@@ -252,35 +352,43 @@ export function mount(root, params, onFinish) {
 
     if (isCorrect) {
       correctCount++;
-      const pts = tracker.addSuccess(rt);
-      playCorrect(tracker.combo);
-      if (tracker.combo % 3 === 0) playComboMilestone(tracker.combo);
+      const res = tracker.registerHit(rt, intervalMs);
+      updateHUD(res.multiplier);
+      playCorrect(res.combo);
+      if (res.milestoneReached) playComboMilestone(res.multiplier);
       triggerHaptic('success');
-      showFloatingScore(root, `+${pts}`, true);
+      showFloatingScore(mainInner, `+${res.earned}`, res.multiplier > 1);
     } else {
-      tracker.addFailure();
+      tracker.registerMiss();
+      updateHUD(1);
       playWrong();
-      triggerScreenShake(root);
+      triggerScreenShake(mainInner);
       triggerHaptic('error');
     }
 
     if (totalEvaluated >= totalTrials) {
-      if (intervalTimer) clearTimeout(intervalTimer);
+      if (intervalTimer) {
+        clearTimeout(intervalTimer);
+        intervalTimer = null;
+      }
       if (animFrame) cancelAnimationFrame(animFrame);
-      safeTimeout(finishGame, 800);
+      safeTimeout(finishGame, 750);
     }
   }
 
   function finishGame() {
+    if (isCancelled) return;
+    currentTargetAnswer = null;
     window.removeEventListener('keydown', handleKeyDown);
+    if (intervalTimer) clearTimeout(intervalTimer);
     if (animFrame) cancelAnimationFrame(animFrame);
     playComplete();
     triggerConfetti(root);
 
     const evaluatedCount = Math.max(1, totalEvaluated);
-    const correctRatio = evaluatedCount > 0 ? (correctCount / evaluatedCount) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 1200;
-    const speedBonus = Math.max(0, Math.min(20, Math.round((intervalMs - medianRtMs) / 100)));
+    const correctRatio = evaluatedCount > 0 ? Math.min(1, correctCount / evaluatedCount) : 0;
+    const medianRtMs = calculateMedian(reactionTimes);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((intervalMs - medianRtMs) / 100))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -304,8 +412,9 @@ export function mount(root, params, onFinish) {
     window.removeEventListener('keydown', handleKeyDown);
     cancelCountdown();
     if (intervalTimer) clearTimeout(intervalTimer);
+    if (twoDigitTimer) clearTimeout(twoDigitTimer);
     if (animFrame) cancelAnimationFrame(animFrame);
-    activeTimeouts.forEach(clearTimeout);
+    clearAllTimeouts();
     root.innerHTML = '';
   };
 }

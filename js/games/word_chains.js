@@ -1,5 +1,5 @@
 // Game 16: Word Categories (სიტყვების კატეგორია — Semantic Category Sorter)
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import {
   runCountdown,
   playCorrect,
@@ -11,7 +11,8 @@ import {
   showFloatingScore,
   triggerScreenShake,
   triggerHaptic,
-  triggerConfetti
+  triggerConfetti,
+  shuffleArray
 } from './base.js';
 import { clampLevel, getLevelConfig, computeScore } from '../levels.js';
 
@@ -25,49 +26,84 @@ export function defaultParams() {
 const CATEGORIES_DATA = {
   animal: {
     id: 'animal',
-    label: 'ცხოველი',
-    words: ['ძაღლი', 'კატა', 'მელა', 'დათვი', 'მგელი', 'ირემი', 'ლომი', 'ვეფხვი', 'სპილო', 'ჟირაფი', 'ზღარბი', 'ციყვი', 'არწივი', 'შველი', 'ტურა']
+    label: { ka: 'ცხოველი', en: 'Animal' },
+    basic: {
+      ka: ['ძაღლი', 'კატა', 'მელა', 'დათვი', 'მგელი', 'ირემი', 'ლომი', 'ვეფხვი', 'სპილო'],
+      en: ['Dog', 'Cat', 'Fox', 'Bear', 'Wolf', 'Deer', 'Lion', 'Tiger', 'Elephant']
+    },
+    advanced: {
+      ka: ['ჟირაფი', 'ზღარბი', 'ციყვი', 'არწივი', 'შველი', 'ტურა', 'ქამელეონი', 'პინგვინი', 'დელფინი'],
+      en: ['Chameleon', 'Hedgehog', 'Squirrel', 'Albatross', 'Platypus', 'Gazelle', 'Penguin', 'Dolphin']
+    }
   },
   plant: {
     id: 'plant',
-    label: 'მცენარე',
-    words: ['მუხა', 'ფიჭვი', 'ვარდი', 'ტიტა', 'გვირილა', 'იასამანი', 'კაკალი', 'წიფელი', 'ვაზი', 'ბროწეული', 'ალუბალი', 'ქერი', 'სოჭი', 'ენძელა']
+    label: { ka: 'მცენარე', en: 'Plant' },
+    basic: {
+      ka: ['მუხა', 'ფიჭვი', 'ვარდი', 'ტიტა', 'ვაზი', 'ალუბალი', 'ქერი', 'გვირილა'],
+      en: ['Oak', 'Pine', 'Rose', 'Tulip', 'Grapevine', 'Cherry', 'Daisy', 'Willow']
+    },
+    advanced: {
+      ka: ['იასამანი', 'წიფელი', 'ბროწეული', 'სოჭი', 'ენძელა', 'ევკალიპტი', 'ორქიდეა', 'სექვოია'],
+      en: ['Lavender', 'Orchid', 'Sequoia', 'Pomegranate', 'Eucalyptus', 'Magnolia', 'Cypress', 'Bamboo']
+    }
   },
   object: {
     id: 'object',
-    label: 'საგანი',
-    words: ['სკამი', 'მაგიდა', 'ჩაქუჩი', 'საათი', 'სარკე', 'წიგნი', 'კალამი', 'დანა', 'ფანქარი', 'გასაღები', 'ჭიქა', 'ჩანთა', 'თეფში', 'საწოლი']
+    label: { ka: 'საგანი', en: 'Object' },
+    basic: {
+      ka: ['სკამი', 'მაგიდა', 'საათი', 'სარკე', 'წიგნი', 'კალამი', 'ჭიქა', 'ჩანთა'],
+      en: ['Chair', 'Table', 'Clock', 'Mirror', 'Book', 'Pen', 'Glass', 'Bag']
+    },
+    advanced: {
+      ka: ['ჩაქუჩი', 'გასაღები', 'თერმომეტრი', 'კომპასი', 'ტელესკოპი', 'მიკროსკოპი', 'ლამპარი', 'ქოლგა'],
+      en: ['Compass', 'Telescope', 'Microscope', 'Barometer', 'Pendulum', 'Lantern', 'Metronome', 'Anchor']
+    }
   },
   emotion: {
     id: 'emotion',
-    label: 'გრძნობა',
-    words: ['სიხარული', 'სევდა', 'იმედი', 'შიში', 'აღტაცება', 'სიმშვიდე', 'სიყვარული', 'ნაღველი', 'სიამაყე', 'ხალისი', 'მღელვარება', 'რისხვა']
+    label: { ka: 'გრძნობა', en: 'Emotion' },
+    basic: {
+      ka: ['სიხარული', 'სევდა', 'იმედი', 'შიში', 'სიმშვიდე', 'სიყვარული', 'ხალისი'],
+      en: ['Joy', 'Sadness', 'Hope', 'Fear', 'Calm', 'Love', 'Cheer']
+    },
+    advanced: {
+      ka: ['აღტაცება', 'ნაღველი', 'სიამაყე', 'მღელვარება', 'რისხვა', 'ნოსტალგია', 'თანაგრძნობა', 'ეჭვი'],
+      en: ['Nostalgia', 'Empathy', 'Serenity', 'Awe', 'Melancholy', 'Gratitude', 'Anticipation', 'Wonder']
+    }
   },
   profession: {
     id: 'profession',
-    label: 'პროფესია',
-    words: ['ექიმი', 'მესაჭე', 'მებაღე', 'მზარეული', 'მხატვარი', 'მწერალი', 'მასწავლებელი', 'არქიტექტორი', 'ინჟინერი', 'მეზღვაური', 'მსახიობი']
+    label: { ka: 'პროფესია', en: 'Profession' },
+    basic: {
+      ka: ['ექიმი', 'მებაღე', 'მზარეული', 'მხატვარი', 'მწერალი', 'მასწავლებელი', 'მსახიობი'],
+      en: ['Doctor', 'Gardener', 'Chef', 'Painter', 'Writer', 'Teacher', 'Actor']
+    },
+    advanced: {
+      ka: ['არქიტექტორი', 'ინჟინერი', 'მეზღვაური', 'ასტრონომი', 'ქირურგი', 'დირიჟორი', 'არქეოლოგი', 'ბიოლოგი'],
+      en: ['Architect', 'Engineer', 'Astronomer', 'Conductor', 'Archaeologist', 'Surgeon', 'Biologist', 'Navigator']
+    }
   },
   place: {
     id: 'place',
-    label: 'ადგილი',
-    words: ['მთა', 'ტყე', 'მდინარე', 'ველი', 'ტბა', 'ზღვა', 'ქალაქი', 'სოფელი', 'ხეობა', 'უდაბნო', 'კუნძული', 'მღვიმე']
+    label: { ka: 'ადგილი', en: 'Place' },
+    basic: {
+      ka: ['მთა', 'ტყე', 'მდინარე', 'ველი', 'ტბა', 'ზღვა', 'ქალაქი', 'სოფელი'],
+      en: ['Mountain', 'Forest', 'River', 'Valley', 'Lake', 'Sea', 'City', 'Village']
+    },
+    advanced: {
+      ka: ['ხეობა', 'უდაბნო', 'კუნძული', 'მღვიმე', 'არქიპელაგი', 'პლატო', 'ფიორდი', 'ოაზისი'],
+      en: ['Archipelago', 'Plateau', 'Fjord', 'Oasis', 'Canyon', 'Peninsula', 'Glacier', 'Cavern']
+    }
   }
 };
-
-function shuffle(arr) {
-  const a = [...arr];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [a[i], a[j]] = [a[j], a[i]];
-  }
-  return a;
-}
 
 export function mount(root, params, onFinish) {
   const level = clampLevel(params.level);
   const cfg = getLevelConfig(id, level);
   const totalTrials = params.trials || 15;
+  const lang = getLang() === 'en' ? 'en' : 'ka';
+
   let isCancelled = false;
   let activeTimeouts = [];
 
@@ -91,10 +127,9 @@ export function mount(root, params, onFinish) {
   const reactionTimes = [];
   let trialStartTime = 0;
   let trialActive = false;
-  let timerInterval = null;
-  let currentWord = '';
-  let correctCatId = '';
-  let activeCategories = [];
+  let rafId = null;
+  let prevWord = '';
+  let correctCatIds = [];
 
   root.innerHTML = '';
   const container = document.createElement('div');
@@ -133,20 +168,17 @@ export function mount(root, params, onFinish) {
     }
   }
 
-  // Instruction banner
   const banner = document.createElement('div');
   banner.className = 'game-instruction-banner';
   banner.id = 'wc-banner';
   banner.textContent = t('gameplay.wordsPrompt');
   container.appendChild(banner);
 
-  // Word Card Area
   const wordCard = document.createElement('div');
   wordCard.className = 'wc-word-card card';
   wordCard.id = 'wc-word-card';
   container.appendChild(wordCard);
 
-  // Timer bar
   const timerTrack = document.createElement('div');
   timerTrack.className = 'game-timer-track';
   const timerFill = document.createElement('div');
@@ -154,12 +186,18 @@ export function mount(root, params, onFinish) {
   timerTrack.appendChild(timerFill);
   container.appendChild(timerTrack);
 
-  // Category Bins
   const binsBox = document.createElement('div');
   binsBox.className = 'wc-bins-box';
   container.appendChild(binsBox);
 
   root.appendChild(container);
+
+  function stopTimer() {
+    if (rafId !== null) {
+      cancelAnimationFrame(rafId);
+      rafId = null;
+    }
+  }
 
   function pickCategories() {
     const tier = cfg.vocabTier || 'concrete_common';
@@ -169,109 +207,111 @@ export function mount(root, params, onFinish) {
       pool = ['animal', 'plant'];
     } else if (tier === 'abstract') {
       pool = ['emotion', 'object'];
+    } else if (tier === 'cross_category') {
+      pool = shuffleArray(['animal', 'emotion', 'profession', 'place']).slice(0, cfg.categoriesCount || 4);
+    } else if ((cfg.categoriesCount || 2) >= 4) {
+      pool = shuffleArray(['animal', 'plant', 'object', 'emotion', 'profession', 'place']).slice(0, 4);
     } else if (cfg.categoriesCount === 3) {
-      pool = shuffle(['animal', 'plant', 'object', 'emotion', 'profession', 'place']).slice(0, 3);
-    } else if (cfg.categoriesCount >= 4) {
-      pool = shuffle(['animal', 'plant', 'object', 'emotion', 'profession', 'place']).slice(0, 4);
+      pool = shuffleArray(['animal', 'plant', 'object', 'emotion', 'profession', 'place']).slice(0, 3);
     } else {
-      pool = shuffle(['animal', 'plant', 'object', 'emotion']).slice(0, 2);
+      pool = shuffleArray(['animal', 'plant', 'object', 'emotion']).slice(0, 2);
     }
 
-    return pool.map(id => CATEGORIES_DATA[id]);
+    return pool.map(catId => CATEGORIES_DATA[catId]);
   }
 
-  activeCategories = pickCategories();
+  function getWordsForCategory(cat) {
+    const tier = cfg.vocabTier || 'concrete_common';
+    if (tier === 'concrete_common') return cat.basic[lang];
+    if (tier === 'advanced' || tier === 'blitz') return cat.advanced[lang];
+    return [...cat.basic[lang], ...cat.advanced[lang]];
+  }
+
+  const activeCategories = pickCategories();
+
+  // Render static bin buttons once on mount
+  binsBox.className = `wc-bins-box wc-cols-${activeCategories.length}`;
+  binsBox.innerHTML = activeCategories.map((cat, idx) => `
+    <button class="btn btn-secondary wc-bin-btn" type="button" data-cat="${cat.id}">
+      <span class="wc-bin-num" aria-hidden="true">[${idx + 1}]</span>
+      <span class="wc-bin-name">${cat.label[lang]}</span>
+    </button>
+  `).join('');
+
+  binsBox.querySelectorAll('.wc-bin-btn').forEach(b => {
+    b.addEventListener('click', () => handleAnswer(b.dataset.cat));
+  });
 
   function startTrial() {
+    if (isCancelled) return;
     trialActive = true;
     if (params.onProgress) {
       params.onProgress(currentTrial + 1, totalTrials);
     }
-    if (!activeCategories || activeCategories.length === 0) {
-      activeCategories = pickCategories();
-    }
 
-    // Pick target category and word
     const targetCat = activeCategories[Math.floor(Math.random() * activeCategories.length)];
-    currentWord = targetCat.words[Math.floor(Math.random() * targetCat.words.length)];
+    const wordPool = getWordsForCategory(targetCat).filter(w => w !== prevWord);
+    const chosenWord = wordPool[Math.floor(Math.random() * wordPool.length)] || getWordsForCategory(targetCat)[0];
+    prevWord = chosenWord;
 
     const isNegation = cfg.negationRule && Math.random() < 0.5;
+    wordCard.classList.toggle('is-negation', isNegation);
 
     if (isNegation) {
-      banner.textContent = t('twists.words.negation.title') + ': ' + t('twists.words.negation.desc');
-      // Player must pick a category that does NOT match targetCat!
-      const nonMatches = activeCategories.filter(c => c.id !== targetCat.id);
-      correctCatId = nonMatches.map(c => c.id); // Any non-matching category is valid
+      banner.textContent = `${t('twists.words.negation.title')}: ${t('twists.words.negation.desc')}`;
+      correctCatIds = activeCategories.filter(c => c.id !== targetCat.id).map(c => c.id);
+      wordCard.innerHTML = `
+        <span class="wc-negation-badge">${t('words.negationPrefix')}</span>
+        <div class="wc-word-label">${chosenWord}</div>
+      `;
     } else {
       banner.textContent = t('gameplay.wordsPrompt');
-      correctCatId = [targetCat.id];
+      correctCatIds = [targetCat.id];
+      wordCard.innerHTML = `<div class="wc-word-label">${chosenWord}</div>`;
     }
-
-    // Display Word
-    wordCard.innerHTML = `
-      <div class="wc-word-label">${currentWord}</div>
-    `;
-
-    // Render Category Bins
-    binsBox.className = `wc-bins-box wc-cols-${activeCategories.length}`;
-    binsBox.innerHTML = activeCategories.map((cat, idx) => `
-      <button class="btn btn-secondary wc-bin-btn" type="button" data-cat="${cat.id}">
-        <span class="wc-bin-num">[${idx + 1}]</span>
-        <span class="wc-bin-name">${cat.label}</span>
-      </button>
-    `).join('');
-
-    const btns = binsBox.querySelectorAll('.wc-bin-btn');
-    btns.forEach(b => {
-      b.addEventListener('click', () => handleAnswer(b.dataset.cat));
-    });
 
     trialStartTime = performance.now();
     timerFill.style.width = '100%';
 
     const limitMs = cfg.limitMs || 2500;
-    const startMs = performance.now();
-
-    clearInterval(timerInterval);
-    timerInterval = setInterval(() => {
-      if (!trialActive || isCancelled) {
-        clearInterval(timerInterval);
-        return;
-      }
-      const elapsed = performance.now() - startMs;
+    stopTimer();
+    const tick = () => {
+      if (!trialActive || isCancelled) return;
+      const elapsed = performance.now() - trialStartTime;
       const rem = Math.max(0, 1 - (elapsed / limitMs));
       timerFill.style.width = `${(rem * 100).toFixed(1)}%`;
-
       if (elapsed >= limitMs) {
-        clearInterval(timerInterval);
         handleAnswer(null, true);
+      } else {
+        rafId = requestAnimationFrame(tick);
       }
-    }, 20);
+    };
+    rafId = requestAnimationFrame(tick);
   }
 
   function handleAnswer(chosenCatId, isTimeout = false) {
     if (!trialActive || isCancelled) return;
     trialActive = false;
-    clearInterval(timerInterval);
+    stopTimer();
 
     const rt = performance.now() - trialStartTime;
-    const isCorrect = !isTimeout && correctCatId.includes(chosenCatId);
+    const isCorrect = !isTimeout && correctCatIds.includes(chosenCatId);
 
     if (isCorrect) {
       correctCount++;
       reactionTimes.push(rt);
       const res = tracker.registerHit(rt, cfg.limitMs || 2500);
-      playCorrect();
+      playCorrect(res.combo);
       triggerHaptic('success');
       showFloatingScore(wordCard, `+${res.earned}`);
-      if (res.multiplier > 1 && res.combo % 3 === 0) {
+      if (res.milestoneReached) {
         playComboMilestone(res.multiplier);
       }
       updateHUD(res.multiplier);
       wordCard.classList.add('correct-flash');
       safeTimeout(() => wordCard.classList.remove('correct-flash'), 250);
     } else {
-      const res = tracker.registerMiss();
+      tracker.registerMiss();
       playWrong();
       triggerHaptic('error');
       triggerScreenShake(wordCard);
@@ -289,13 +329,16 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
-    clearInterval(timerInterval);
+    if (isCancelled) return;
+    trialActive = false;
+    stopTimer();
+    window.removeEventListener('keydown', onKeyDown);
     playComplete();
     triggerConfetti(root);
 
     const correctRatio = totalTrials > 0 ? (correctCount / totalTrials) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 1500;
-    const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 40)));
+    const medianRtMs = calculateMedian(reactionTimes);
+    const speedBonus = medianRtMs !== null ? Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 40))) : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {
@@ -311,9 +354,10 @@ export function mount(root, params, onFinish) {
   }
 
   function onKeyDown(e) {
-    if (!trialActive) return;
+    if (!trialActive || isCancelled || e.repeat) return;
     const idx = parseInt(e.key, 10) - 1;
     if (idx >= 0 && idx < activeCategories.length) {
+      e.preventDefault();
       handleAnswer(activeCategories[idx].id);
     }
   }
@@ -326,8 +370,9 @@ export function mount(root, params, onFinish) {
 
   return function unmount() {
     isCancelled = true;
+    trialActive = false;
     cancelCountdown();
-    clearInterval(timerInterval);
+    stopTimer();
     clearAllTimeouts();
     window.removeEventListener('keydown', onKeyDown);
     root.innerHTML = '';

@@ -49,7 +49,6 @@ export function mount(root, params, onFinish) {
   const flashMs = cfg.flashMs;
   const isSequence = !!cfg.sequence;
 
-  // Score and state tracker
   const tracker = new ScoreTracker(120);
   let currentRound = 0;
   let correctRounds = 0;
@@ -60,13 +59,14 @@ export function mount(root, params, onFinish) {
   let selectedIndices = new Set();
   let seqTapIndex = 0;
   let roundActive = false;
+  let tileButtons = [];
 
   // Setup DOM container
   root.innerHTML = '';
   const container = document.createElement('div');
   container.className = 'game-workspace memory-game';
 
-  // In-Game Arcade HUD bar
+  // HUD bar
   const hudBar = document.createElement('div');
   hudBar.className = 'game-hud-bar';
   hudBar.innerHTML = `
@@ -105,14 +105,28 @@ export function mount(root, params, onFinish) {
   promptEl.setAttribute('aria-live', 'polite');
   container.appendChild(promptEl);
 
-  // Grid wrapper
+  // Grid wrapper (tiles rendered once and reused across rounds)
   const gridWrapper = document.createElement('div');
   gridWrapper.className = 'memory-grid-wrapper';
   const gridEl = document.createElement('div');
   gridEl.className = `memory-grid grid-size-${gridSize}`;
-  gridEl.setAttribute('role', 'grid');
+  gridEl.setAttribute('role', 'group');
+  gridEl.setAttribute('aria-label', t('games.memory.title'));
   gridWrapper.appendChild(gridEl);
   container.appendChild(gridWrapper);
+
+  for (let i = 0; i < totalTiles; i++) {
+    const row = Math.floor(i / gridSize) + 1;
+    const col = (i % gridSize) + 1;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'memory-tile';
+    btn.dataset.index = i;
+    btn.setAttribute('aria-label', `${row}, ${col}`);
+    btn.addEventListener('click', () => handleTileClick(i, btn));
+    gridEl.appendChild(btn);
+    tileButtons.push(btn);
+  }
 
   root.appendChild(container);
 
@@ -135,45 +149,25 @@ export function mount(root, params, onFinish) {
     return list;
   }
 
-  function renderGrid() {
-    gridEl.innerHTML = '';
-    for (let i = 0; i < totalTiles; i++) {
-      const row = Math.floor(i / gridSize) + 1;
-      const col = (i % gridSize) + 1;
-      const btn = document.createElement('button');
-      btn.type = 'button';
+  function resetTiles() {
+    tileButtons.forEach(btn => {
       btn.className = 'memory-tile';
-      btn.dataset.index = i;
-      btn.setAttribute('aria-label', `${row}, ${col}`);
-      btn.setAttribute('tabindex', '0');
-
-      btn.addEventListener('click', () => handleTileClick(i, btn));
-      btn.addEventListener('keydown', (e) => {
-        if (e.key === ' ' || e.key === 'Enter') {
-          e.preventDefault();
-          handleTileClick(i, btn);
-        }
-      });
-
-      gridEl.appendChild(btn);
-    }
+      btn.textContent = '';
+    });
   }
 
   function handleTileClick(index, btn) {
-    if (!roundActive || selectedIndices.has(index)) return;
+    if (!roundActive || selectedIndices.has(index) || isCancelled) return;
     selectedIndices.add(index);
 
     if (isSequence) {
-      // Sequence recall mode: must tap in exact order
       if (index === targetSequence[seqTapIndex]) {
-        // Correct step in sequence
         btn.textContent = `${seqTapIndex + 1}`;
         btn.classList.add('tile-correct', 'sequence-hit');
         triggerHaptic('light');
         seqTapIndex++;
 
         if (seqTapIndex === targetSequence.length) {
-          // Completed full sequence
           roundActive = false;
           const rt = performance.now() - roundStartTime;
           reactionTimes.push(rt);
@@ -182,7 +176,7 @@ export function mount(root, params, onFinish) {
           const res = tracker.registerHit(rt, flashMs * targetSequence.length * 2);
           updateHUD(res.multiplier);
           playCorrect(res.combo);
-          if (res.multiplier > 1 && res.combo % 3 === 0) {
+          if (res.milestoneReached) {
             playComboMilestone(res.multiplier);
           }
 
@@ -193,27 +187,27 @@ export function mount(root, params, onFinish) {
 
           safeTimeout(nextRound, 650);
         } else {
-          // Correct intermediate step
+          // Intermediate sequence step awards real combo-independent step bonus
+          const stepBonus = 25;
+          tracker.score += stepBonus;
+          updateHUD(tracker.multiplier);
           playCorrect(tracker.combo + 1);
-          showFloatingScore(btn, `+25`);
+          showFloatingScore(btn, `+${stepBonus}`);
         }
       } else {
-        // Tapped wrong tile / out of sequence order
         roundActive = false;
         btn.classList.add('tile-wrong');
         triggerHaptic('error');
         triggerScreenShake(container);
         playWrong();
 
-        const res = tracker.registerMiss();
-        updateHUD(res.multiplier);
+        tracker.registerMiss();
+        updateHUD(1);
 
-        // Reveal sequence numbers on targets
-        const buttons = gridEl.querySelectorAll('.memory-tile');
         targetSequence.forEach((idx, step) => {
-          buttons[idx].textContent = `${step + 1}`;
-          if (!buttons[idx].classList.contains('tile-correct')) {
-            buttons[idx].classList.add('tile-missed');
+          tileButtons[idx].textContent = `${step + 1}`;
+          if (!tileButtons[idx].classList.contains('tile-correct')) {
+            tileButtons[idx].classList.add('tile-missed');
           }
         });
 
@@ -223,7 +217,6 @@ export function mount(root, params, onFinish) {
         safeTimeout(nextRound, 900);
       }
     } else {
-      // Standard grid recall mode: any order
       if (targetIndices.has(index)) {
         btn.classList.add('tile-correct');
         triggerHaptic('light');
@@ -234,10 +227,10 @@ export function mount(root, params, onFinish) {
           reactionTimes.push(rt);
           correctRounds++;
 
-          const res = tracker.registerHit(rt, flashMs * 3);
+          const res = tracker.registerHit(rt, Math.max(2500, nTargets * 650));
           updateHUD(res.multiplier);
           playCorrect(res.combo);
-          if (res.multiplier > 1 && res.combo % 3 === 0) {
+          if (res.milestoneReached) {
             playComboMilestone(res.multiplier);
           }
 
@@ -257,13 +250,12 @@ export function mount(root, params, onFinish) {
         triggerScreenShake(container);
         playWrong();
 
-        const res = tracker.registerMiss();
-        updateHUD(res.multiplier);
+        tracker.registerMiss();
+        updateHUD(1);
 
-        const buttons = gridEl.querySelectorAll('.memory-tile');
         targetIndices.forEach(idx => {
           if (!selectedIndices.has(idx)) {
-            buttons[idx].classList.add('tile-missed');
+            tileButtons[idx].classList.add('tile-missed');
           }
         });
 
@@ -285,15 +277,13 @@ export function mount(root, params, onFinish) {
     targetSequence = pickRandomTargets();
     targetIndices = new Set(targetSequence);
 
-    renderGrid();
+    resetTiles();
     promptEl.textContent = t('gameplay.tapWhenReady');
     promptEl.className = 'game-instruction-banner';
 
     if (isSequence) {
-      // Flash sequence: light up one tile at a time with 150ms gap
       safeTimeout(() => {
         if (isCancelled) return;
-        const buttons = gridEl.querySelectorAll('.memory-tile');
         const gapMs = 150;
 
         targetSequence.forEach((targetIdx, step) => {
@@ -302,43 +292,39 @@ export function mount(root, params, onFinish) {
 
           safeTimeout(() => {
             if (isCancelled) return;
-            buttons[targetIdx].classList.add('tile-flash');
+            tileButtons[targetIdx].classList.add('tile-flash');
           }, onDelay);
 
           safeTimeout(() => {
             if (isCancelled) return;
-            buttons[targetIdx].classList.remove('tile-flash');
+            tileButtons[targetIdx].classList.remove('tile-flash');
           }, offDelay);
         });
 
-        // After entire sequence flashes, start interactive phase
         const totalFlashDuration = targetSequence.length * (flashMs + gapMs);
         safeTimeout(() => {
           if (isCancelled) return;
           roundActive = true;
           roundStartTime = performance.now();
-          promptEl.textContent = 'გაიმეორე თანმიმდევრობით (ნაბიჯ-ნაბიჯ)!';
+          promptEl.textContent = t('gameplay.memoryRecallSeq');
         }, totalFlashDuration);
       }, 350);
-
     } else {
-      // Standard mode: flash all targets at once
       safeTimeout(() => {
         if (isCancelled) return;
-        const buttons = gridEl.querySelectorAll('.memory-tile');
         targetIndices.forEach(idx => {
-          buttons[idx].classList.add('tile-flash');
+          tileButtons[idx].classList.add('tile-flash');
         });
 
         safeTimeout(() => {
           if (isCancelled) return;
           targetIndices.forEach(idx => {
-            buttons[idx].classList.remove('tile-flash');
+            tileButtons[idx].classList.remove('tile-flash');
           });
 
           roundActive = true;
           roundStartTime = performance.now();
-          promptEl.textContent = 'მონიშნე დამახსოვრებული უჯრები!';
+          promptEl.textContent = t('gameplay.memoryRecallGrid');
         }, flashMs);
       }, 350);
     }
@@ -354,12 +340,16 @@ export function mount(root, params, onFinish) {
   }
 
   function finishGame() {
+    if (isCancelled) return;
+    roundActive = false;
     playComplete();
     triggerConfetti(root);
     const correctRatio = totalRounds > 0 ? (correctRounds / totalRounds) : 0;
-    const medianRtMs = calculateMedian(reactionTimes) || 1200;
-
-    const speedBonus = Math.max(0, Math.min(20, Math.round((2000 - medianRtMs) / 50)));
+    const medianRtMs = calculateMedian(reactionTimes);
+    const refMs = Math.max(2200, nTargets * 700);
+    const speedBonus = medianRtMs !== null
+      ? Math.max(0, Math.min(20, Math.round((refMs - medianRtMs) / (nTargets * 25))))
+      : 0;
     const score = computeScore(correctRatio, level, speedBonus);
 
     if (onFinish) {

@@ -1,43 +1,47 @@
-// Vector SVG visual artwork for all 20 cognitive games in „გონება“ (Mind Gym)
+// Vector SVG visual artwork for all 30 cognitive games in „გონება“ (Mind Gym)
 // 100% standalone, zero network requests, retina-crisp vectors
+import { getLang } from './i18n.js';
 
-export const GAME_THEMES = {
-  memory: { primary: '#06b6d4', secondary: '#3b82f6', bg: 'linear-gradient(135deg, #083344 0%, #0e7490 100%)' },
-  attention: { primary: '#ef4444', secondary: '#10b981', bg: 'linear-gradient(135deg, #450a0a 0%, #b91c1c 100%)' },
-  speed: { primary: '#f59e0b', secondary: '#f97316', bg: 'linear-gradient(135deg, #451a03 0%, #d97706 100%)' },
-  logic: { primary: '#8b5cf6', secondary: '#d946ef', bg: 'linear-gradient(135deg, #2e1065 0%, #7c3aed 100%)' },
-  spatial: { primary: '#3b82f6', secondary: '#06b6d4', bg: 'linear-gradient(135deg, #172554 0%, #2563eb 100%)' },
-  flexibility: { primary: '#ec4899', secondary: '#a855f7', bg: 'linear-gradient(135deg, #500724 0%, #db2777 100%)' },
-  math: { primary: '#10b981', secondary: '#84cc16', bg: 'linear-gradient(135deg, #022c22 0%, #059669 100%)' },
-  nback: { primary: '#0284c7', secondary: '#6366f1', bg: 'linear-gradient(135deg, #0c2340 0%, #0284c7 100%)' },
-  divided: { primary: '#d97706', secondary: '#64748b', bg: 'linear-gradient(135deg, #3f2208 0%, #b45309 100%)' },
-  language: { primary: '#f43f5e', secondary: '#fb7185', bg: 'linear-gradient(135deg, #4c0519 0%, #e11d48 100%)' },
-  visual_search: { primary: '#0ea5e9', secondary: '#64748b', bg: 'linear-gradient(135deg, #082f49 0%, #0284c7 100%)' },
-  memory_faces: { primary: '#a855f7', secondary: '#ec4899', bg: 'linear-gradient(135deg, #3b0764 0%, #9333ea 100%)' },
-  inhibition: { primary: '#22c55e', secondary: '#ef4444', bg: 'linear-gradient(135deg, #14532d 0%, #15803d 100%)' },
-  spatial_path: { primary: '#14b8a6', secondary: '#eab308', bg: 'linear-gradient(135deg, #042f2e 0%, #0d9488 100%)' },
-  estimation: { primary: '#3b82f6', secondary: '#eab308', bg: 'linear-gradient(135deg, #1e1b4b 0%, #312e81 100%)' },
-  word_chains: { primary: '#f97316', secondary: '#f59e0b', bg: 'linear-gradient(135deg, #431407 0%, #c2410c 100%)' },
-  color_flow: { primary: '#3b82f6', secondary: '#ef4444', bg: 'linear-gradient(135deg, #1e293b 0%, #0f172a 100%)' },
-  rhythm_tempo: { primary: '#a855f7', secondary: '#06b6d4', bg: 'linear-gradient(135deg, #311042 0%, #7e22ce 100%)' },
-  spatial_folding: { primary: '#6366f1', secondary: '#38bdf8', bg: 'linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%)' },
-  prioritizer: { primary: '#ef4444', secondary: '#f59e0b', bg: 'linear-gradient(135deg, #450a0a 0%, #991b1b 100%)' },
-  tower: { primary: '#f59e0b', secondary: '#ef4444', bg: 'linear-gradient(135deg, #451a03 0%, #b45309 100%)' },
-  raven: { primary: '#8b5cf6', secondary: '#06b6d4', bg: 'linear-gradient(135deg, #1e1b4b 0%, #6d28d9 100%)' },
-  mot: { primary: '#0ea5e9', secondary: '#10b981', bg: 'linear-gradient(135deg, #082f49 0%, #0369a1 100%)' },
-  codebreaker: { primary: '#ec4899', secondary: '#f59e0b', bg: 'linear-gradient(135deg, #500724 0%, #be185d 100%)' },
-  ospan: { primary: '#3b82f6', secondary: '#a855f7', bg: 'linear-gradient(135deg, #172554 0%, #1d4ed8 100%)' },
-  syllogism: { primary: '#10b981', secondary: '#6366f1', bg: 'linear-gradient(135deg, #064e3b 0%, #047857 100%)' },
-  set_game: { primary: '#f43f5e', secondary: '#eab308', bg: 'linear-gradient(135deg, #4c0519 0%, #be123c 100%)' },
-  cube_net: { primary: '#6366f1', secondary: '#14b8a6', bg: 'linear-gradient(135deg, #1e1b4b 0%, #4338ca 100%)' },
-  pasat: { primary: '#f97316', secondary: '#3b82f6', bg: 'linear-gradient(135deg, #431407 0%, #c2410c 100%)' },
-  simon: { primary: '#22c55e', secondary: '#ef4444', bg: 'linear-gradient(135deg, #14532d 0%, #16a34a 100%)' }
+let svgUid = 0;
+
+const GAME_THEMES = {
+  memory: { primary: '#06b6d4', secondary: '#3b82f6' },
+  attention: { primary: '#ef4444', secondary: '#10b981' },
+  speed: { primary: '#f59e0b', secondary: '#f97316' },
+  logic: { primary: '#8b5cf6', secondary: '#d946ef' },
+  spatial: { primary: '#3b82f6', secondary: '#06b6d4' },
+  flexibility: { primary: '#ec4899', secondary: '#a855f7' },
+  math: { primary: '#10b981', secondary: '#84cc16' },
+  nback: { primary: '#0284c7', secondary: '#6366f1' },
+  divided: { primary: '#d97706', secondary: '#64748b' },
+  language: { primary: '#f43f5e', secondary: '#fb7185' },
+  visual_search: { primary: '#0ea5e9', secondary: '#64748b' },
+  memory_faces: { primary: '#a855f7', secondary: '#ec4899' },
+  inhibition: { primary: '#22c55e', secondary: '#ef4444' },
+  spatial_path: { primary: '#14b8a6', secondary: '#eab308' },
+  estimation: { primary: '#3b82f6', secondary: '#eab308' },
+  word_chains: { primary: '#f97316', secondary: '#f59e0b' },
+  color_flow: { primary: '#3b82f6', secondary: '#ef4444' },
+  rhythm_tempo: { primary: '#a855f7', secondary: '#06b6d4' },
+  spatial_folding: { primary: '#6366f1', secondary: '#38bdf8' },
+  prioritizer: { primary: '#ef4444', secondary: '#f59e0b' },
+  tower: { primary: '#f59e0b', secondary: '#ef4444' },
+  raven: { primary: '#8b5cf6', secondary: '#06b6d4' },
+  mot: { primary: '#0ea5e9', secondary: '#10b981' },
+  codebreaker: { primary: '#ec4899', secondary: '#f59e0b' },
+  ospan: { primary: '#3b82f6', secondary: '#a855f7' },
+  syllogism: { primary: '#10b981', secondary: '#6366f1' },
+  set_game: { primary: '#f43f5e', secondary: '#eab308' },
+  cube_net: { primary: '#6366f1', secondary: '#14b8a6' },
+  pasat: { primary: '#f97316', secondary: '#3b82f6' },
+  simon: { primary: '#22c55e', secondary: '#ef4444' }
 };
 
 export function getGameVisualSVG(gameId, size = 64) {
   const theme = GAME_THEMES[gameId] || { primary: '#0a84ff', secondary: '#60a5fa' };
   const p = theme.primary;
   const s = theme.secondary;
+  const gradId = `bg-grad-${gameId}-${++svgUid}`;
 
   let innerArtwork = '';
 
@@ -72,7 +76,7 @@ export function getGameVisualSVG(gameId, size = 64) {
       innerArtwork = `
         <circle cx="42" cy="42" r="28" fill="none" stroke="${s}" stroke-width="2" stroke-dasharray="4,4" opacity="0.6" />
         <circle cx="42" cy="42" r="19" fill="${p}" fill-opacity="0.2" stroke="${p}" stroke-width="2" />
-        <path d="M44 18 L28 44 L40 44 L38 66 L56 38 L44 38 Z" fill="#ffffff" filter="drop-shadow(0 2px 4px rgba(0,0,0,0.3))" />
+        <path d="M44 18 L28 44 L40 44 L38 66 L56 38 L44 38 Z" fill="#ffffff" style="filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3))" />
       `;
       break;
 
@@ -150,17 +154,18 @@ export function getGameVisualSVG(gameId, size = 64) {
       `;
       break;
 
-    case 'language':
-      // Scrambled & assembled Georgian letter tiles
+    case 'language': {
+      const isEn = getLang() === 'en';
       innerArtwork = `
         <rect x="18" y="20" width="22" height="22" rx="6" fill="${p}" />
-        <text x="29" y="36" font-family="-apple-system, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">ა</text>
+        <text x="29" y="36" font-family="-apple-system, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">${isEn ? 'A' : 'ა'}</text>
         <rect x="44" y="24" width="22" height="22" rx="6" fill="${s}" />
-        <text x="55" y="40" font-family="-apple-system, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">ბ</text>
+        <text x="55" y="40" font-family="-apple-system, sans-serif" font-size="14" font-weight="900" fill="#ffffff" text-anchor="middle">${isEn ? 'B' : 'ბ'}</text>
         <rect x="30" y="44" width="24" height="22" rx="6" fill="#ffffff" />
-        <text x="42" y="60" font-family="-apple-system, sans-serif" font-size="15" font-weight="900" fill="${p}" text-anchor="middle">გ</text>
+        <text x="42" y="60" font-family="-apple-system, sans-serif" font-size="15" font-weight="900" fill="${p}" text-anchor="middle">${isEn ? 'C' : 'გ'}</text>
       `;
       break;
+    }
 
     case 'visual_search':
       // Spotlight highlighting target arrow among flankers
@@ -444,12 +449,12 @@ export function getGameVisualSVG(gameId, size = 64) {
   return `
     <svg class="game-visual-svg" width="${size}" height="${size}" viewBox="0 0 84 84" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
-        <radialGradient id="bg-grad-${gameId}" cx="42" cy="42" r="42" gradientUnits="userSpaceOnUse">
+        <radialGradient id="${gradId}" cx="42" cy="42" r="42" gradientUnits="userSpaceOnUse">
           <stop stop-color="${p}" stop-opacity="0.32" />
           <stop offset="1" stop-color="${s}" stop-opacity="0.08" />
         </radialGradient>
       </defs>
-      <rect width="84" height="84" rx="20" fill="url(#bg-grad-${gameId})" />
+      <rect width="84" height="84" rx="20" fill="url(#${gradId})" />
       <rect width="84" height="84" rx="20" stroke="rgba(255, 255, 255, 0.12)" stroke-width="1.5" />
       ${innerArtwork}
     </svg>

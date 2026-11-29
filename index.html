@@ -83,11 +83,11 @@
           <span class="topbar-date" id="home-date"></span>
         </div>
         <div class="topbar-status">
-          <div class="streak-indicator" title="Streak">
+          <div class="streak-indicator" data-i18n-title="nav.streakTitle" title="სერია">
             <span class="streak-flame" aria-hidden="true">🔥</span>
             <span id="home-streak-count" class="streak-number">0</span>
           </div>
-          <div class="freeze-indicator" title="Freeze">
+          <div class="freeze-indicator" data-i18n-title="nav.freezeTitle" title="გაყინვა">
             <span class="freeze-icon" aria-hidden="true">❄️</span>
             <span id="home-freeze-count" class="freeze-number">1</span>
           </div>
@@ -185,6 +185,7 @@
     <!-- ABORT CONFIRMATION MODAL -->
     <div id="modal-abort-confirm" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-abort-text">
       <div class="modal-dialog card">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <p id="modal-abort-text" class="modal-message" data-i18n="ui.exitConfirm"></p>
         <div class="modal-actions">
           <button id="btn-cancel-abort" class="btn btn-secondary" type="button" data-i18n="ui.cancel"></button>
@@ -284,6 +285,7 @@
     <!-- iOS INSTALL STEP-BY-STEP GUIDE MODAL -->
     <div id="modal-ios-install" class="modal-ios-install" role="dialog" aria-modal="true" aria-labelledby="ios-guide-title">
       <div class="modal-ios-sheet">
+        <div class="sheet-handle" aria-hidden="true"></div>
         <div class="ios-guide-header">
           <img src="icons/icon-192.png" alt="გონება" class="ios-guide-icon" width="52" height="52">
           <div>
