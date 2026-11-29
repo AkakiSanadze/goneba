@@ -16,8 +16,7 @@ import {
   importAllData,
   resetAllData,
   DOMAINS,
-  PLAYABLE_DOMAINS,
-  COGNITIVE_DOMAINS
+  PLAYABLE_DOMAINS
 } from './db.js';
 import {
   getTodayUTC,
@@ -129,17 +128,14 @@ const VIEW_DEPTH = {
 let activeGameUnmount = null;
 let currentGameContext = null;
 let resultStarTimers = [];
+let currentViewId = 'view-home';
+const tabScrollPositions = new Map();
 
 function clearResultStarTimers() {
   if (resultStarTimers.length) {
     resultStarTimers.forEach(clearTimeout);
     resultStarTimers = [];
   }
-}
-
-function clearResultStarTimers() {
-  for (const tid of resultStarTimers) clearTimeout(tid);
-  resultStarTimers = [];
 }
 
 function getTransitionDirection(fromId, toId) {
@@ -160,9 +156,6 @@ function prefersReducedMotion() {
 export function showView(viewId, pushHistory = true) {
   clearResultStarTimers();
   document.querySelectorAll('.floating-score-popup, .confetti-container').forEach(el => el.remove());
-  if (viewId !== 'view-result') {
-    clearResultStarTimers();
-  }
 
   const prevViewId = currentViewId;
   const prevViewEl = document.querySelector('.view.active');
@@ -1419,13 +1412,6 @@ function renderHeatmapCard(sessions) {
     }
   });
 
-  // Align grid to Monday..Sunday across 4 calendar weeks ending this Sunday
-  const today = new Date();
-  const todayStr = today.toISOString().slice(0, 10);
-  const monIndex = (today.getUTCDay() + 6) % 7; // Mon=0 .. Sun=6
-  const startOffset = 21 + monIndex; // Monday 3 weeks ago
-  const startMs = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()) - startOffset * 86400000;
-
   const days = [];
   const todayStr = getTodayUTC();
   const todayDate = new Date(todayStr + 'T00:00:00Z');
@@ -1522,15 +1508,6 @@ export async function renderStats() {
     getAllSessions(),
     getStreak()
   ]);
-
-  // Group sessions per domain in memory (avoids 30 separate IDB transactions)
-  const sessionsByDomain = new Map();
-  for (const sess of sessions) {
-    if (!sessionsByDomain.has(sess.domain)) {
-      sessionsByDomain.set(sess.domain, []);
-    }
-    sessionsByDomain.get(sess.domain).push(sess);
-  }
 
   container.innerHTML = '';
 

@@ -132,31 +132,15 @@ function seedDefaults(db) {
       }
     };
 
-  // Ensure default skills in a single batch read + write transaction
-  const existingSkills = await getAllRecords(db, 'skills');
-  const existingDomains = new Set(existingSkills.map(s => s.domain));
-  const missingDomains = DOMAINS.filter(d => !existingDomains.has(d));
-  if (missingDomains.length > 0) {
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction('skills', 'readwrite');
-      const store = tx.objectStore('skills');
-      for (const domain of missingDomains) {
-        store.put({
-          domain,
-          rating: 1000,
-          rd: 200,
-          played: 0,
-          lastPlayedAt: null,
-          bestScore: 0,
-          maxUnlockedLevel: 1,
-          levelStars: {}
-        });
+    const skillsReq = skillsStore.getAll();
+    skillsReq.onsuccess = () => {
+      const existingDomains = new Set((skillsReq.result || []).map(s => s.domain));
+      for (const domain of DOMAINS) {
+        if (!existingDomains.has(domain)) {
+          skillsStore.put(createDefaultSkill(domain));
+        }
       }
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-      tx.onabort = () => reject(tx.error || new Error('seedDefaults transaction aborted'));
-    });
-  }
+    };
 
     const streakReq = streakStore.get('local');
     streakReq.onsuccess = () => {
@@ -403,32 +387,6 @@ export async function importAllData(payload) {
   }
   if (dailyPlans !== undefined && (!Array.isArray(dailyPlans) || dailyPlans.some(dp => !isPlainObject(dp) || typeof dp.dayUTC !== 'string' || !dp.dayUTC))) {
     throw new Error('Invalid backup file: dailyPlans');
-  }
-
-  const db = await openDB();
-
-  // Clear current stores only after full validation passes
-  await clearStore(db, 'profile');
-  await clearStore(db, 'skills');
-  await clearStore(db, 'sessions');
-  await clearStore(db, 'streak');
-  await clearStore(db, 'dailyPlan');
-
-  // Restore profile
-  if (profile) {
-    await putRecord(db, 'profile', profile);
-  }
-  if (skills !== undefined && !Array.isArray(skills)) {
-    throw new Error('Invalid skills in backup');
-  }
-  if (sessions !== undefined && !Array.isArray(sessions)) {
-    throw new Error('Invalid sessions in backup');
-  }
-  if (streak !== undefined && streak !== null && typeof streak !== 'object') {
-    throw new Error('Invalid streak in backup');
-  }
-  if (dailyPlans !== undefined && !Array.isArray(dailyPlans)) {
-    throw new Error('Invalid dailyPlans in backup');
   }
 
   const validSkills = (skills || []).filter(sk => sk && typeof sk === 'object' && typeof sk.domain === 'string');

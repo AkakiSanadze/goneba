@@ -4,11 +4,14 @@ import {
   runCountdown,
   playCorrect,
   playWrong,
+  playComboMilestone,
   playComplete,
   calculateMedian,
+  shuffleArray,
   ScoreTracker,
   showFloatingScore,
   triggerScreenShake,
+  triggerHaptic,
   triggerConfetti
 } from './base.js';
 import { clampLevel, getLevelConfig, computeScore } from '../levels.js';

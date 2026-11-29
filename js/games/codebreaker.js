@@ -4,6 +4,7 @@ import {
   runCountdown,
   playCorrect,
   playWrong,
+  playComboMilestone,
   playComplete,
   calculateMedian,
   shuffleArray,
